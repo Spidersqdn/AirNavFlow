@@ -4998,12 +4998,18 @@ function updateRouteNotams(){
   }).join('');
 }
 
-var st=document.getElementById('status'),lastPlace='',offRoutePts=[],offRouteMapEditIndex=null,offRouteMapEditDraft=null;
+var st=document.getElementById('status'),lastPlace='',offRoutePts=[],offRouteMapEditIndex=null,offRouteMapEditDraft=null,impRouteMapEditIndex=null,impRouteMapEditDraft=null;
 map.on('mousemove',function(e){
   var l=e.latlng.wrap();
   if(offRouteMapEditIndex!==null && offRoutePts[offRouteMapEditIndex]){
     var ep=offRoutePts[offRouteMapEditIndex];
     st.textContent='EDIT ON MAP: drag '+(ep.name||('OFF '+(offRouteMapEditIndex+1)))+
+      ' | '+formatDDM(l.lat,true)+' / '+formatDDM(l.lng,false);
+    return;
+  }
+  if(impRouteMapEditIndex!==null && importedRoutePts[impRouteMapEditIndex]){
+    var ip=importedRoutePts[impRouteMapEditIndex];
+    st.textContent='EDIT ON MAP: drag '+(ip.name||('IMP '+(impRouteMapEditIndex+1)))+
       ' | '+formatDDM(l.lat,true)+' / '+formatDDM(l.lng,false);
     return;
   }
@@ -7500,7 +7506,7 @@ function readKmzFile(file){
 var IMPROUTE_KEY='fp-imported-route-v1',importedRoutePts=[];
 function saveImportedRoute(){
   try{localStorage.setItem(IMPROUTE_KEY,JSON.stringify(importedRoutePts.map(function(p){
-    return {lat:p.lat,lng:p.lng,name:p.name||'',remark:p.remark||'',place:p.place||'',refIcao:(p.refIcao||'').toUpperCase()};
+    return {lat:p.lat,lng:p.lng,name:p.name||'',remark:p.remark||'',sym:p.sym||'',to:p.to||'',ld:p.ld||'',place:p.place||'',refIcao:(p.refIcao||'').toUpperCase()};
   })));}catch(e){}
 }
 function loadImportedRoute(){
@@ -7518,16 +7524,48 @@ function geocodeImportedRoute(p){
     saveImportedRoute();drawImportedRouteMarkers();
   }).catch(function(){});
 }
+function getImpRouteEditPoint(index,p){
+  if(impRouteMapEditIndex===index && impRouteMapEditDraft){
+    return {lat:impRouteMapEditDraft.lat,lng:impRouteMapEditDraft.lng,name:p.name||'',place:p.place||'',refIcao:p.refIcao||''};
+  }
+  return p;
+}
+function cancelImpRouteMapEdit(){
+  impRouteMapEditIndex=null;
+  impRouteMapEditDraft=null;
+  drawImportedRouteMarkers();
+  st.textContent=idleStatusText();
+}
 function openImportedRoutePopup(marker,p,index){
-  var ap=(p.refIcao&&APX[p.refIcao])?APX[p.refIcao]:nearestAirportForPoint(p),rd='—',icao=ap?ap[0]:'';
-  if(ap){var ref={lat:ap[4],lng:ap[5]},r=Math.round(course(ref,p))%360;rd=esc(ap[0])+' R'+String(r).padStart(3,'0')+'°T / '+dist(ref,p).toFixed(1)+' NM';}
+  var editPoint=getImpRouteEditPoint(index,p);
+  var radialInfo=currentOffRouteRadial(editPoint);
+  if(!p.refIcao && radialInfo.icao){
+    p.refIcao=radialInfo.icao;
+    saveImportedRoute();
+  }
   var label=p.name||('IMP '+(index+1));
-  var html='<div class="wp-editor"><h4>Imported ROUTE · '+esc(label)+'</h4>'+wpCoordHtml(p)+
+  var html='<div class="wp-editor"><h4>Imported ROUTE · '+esc(label)+'</h4>'+wpCoordHtml(editPoint)+
     (p.place?'<div style="font-size:11px;color:var(--mute);margin-bottom:4px">'+esc(p.place)+'</div>':'')+
-    '<div style="font-size:11px;color:var(--cyan);margin-bottom:6px">Radial/DME: '+rd+'</div>'+
     '<label>Name<input id="impEditName" type="text" value="'+esc(p.name||'')+'"></label>'+
     '<label>หมายเหตุ / Remark<input id="impEditRemark" type="text" maxlength="60" value="'+esc(p.remark||'')+'"></label>'+
+    '<label>สัญลักษณ์ / Symbol<select id="impEditSym" onchange="mmSymToggle(this)">'+['','E','H'].map(function(v){return '<option value="'+v+'"'+((p.sym||'')===v?' selected':'')+'>'+(v===''?'▲ Waypoint':v==='E'?'E (EMER)':'H (Helipad)')+'</option>';}).join('')+'</select></label>'+
+    '<div class="wp-sym-rwy" style="display:'+(p.sym?'':'none')+'"><label>ร่อนลง (L/D)°<input id="impEditLd" type="text" inputmode="numeric" maxlength="3" value="'+esc(p.ld||'')+'"></label><label>วิ่งขึ้น (T/O)°<input id="impEditTo" type="text" inputmode="numeric" maxlength="3" value="'+esc(p.to||'')+'"></label></div>'+
+    '<div class="wp-edit-tabs offroute-tabs">'+
+      '<button type="button" id="impEditLatBtn" class="active">LAT / LONG</button>'+
+      '<button type="button" id="impEditRadBtn">RADIAL / DME</button>'+
+      '<button type="button" id="impEditMapBtn" class="offroute-map-edit-btn">EDIT ON MAP</button>'+
+    '</div>'+
+    '<div id="impEditLat" class="wp-edit-mode on">'+
+      '<label>Latitude 6 digits (DDMMmm)<input id="impEditLatVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lat,true))+'"></label>'+
+      '<label>Longitude 7 digits (DDDMMmm)<input id="impEditLngVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lng,false))+'"></label>'+
+    '</div>'+
+    '<div id="impEditRad" class="wp-edit-mode">'+
+      '<label>Reference Airport (ICAO)<input id="impEditRefIcao" type="text" value="'+esc(radialInfo.icao)+'" placeholder="VTBD"></label>'+
+      '<label>Radial (°)<input id="impEditRadial" type="number" min="0" max="359.9" step="0.1" value="'+radialInfo.radial.toFixed(1)+'"></label>'+
+      '<label>DME (NM)<input id="impEditDme" type="number" min="0" step="0.1" value="'+radialInfo.dme.toFixed(1)+'"></label>'+
+    '</div>'+
     '<div class="wp-editor-actions offroute-edit-actions" style="margin-top:8px">'+
+      '<button type="button" class="offroute-save" id="impEditSave">Save</button>'+
       '<button type="button" class="offroute-addroute" id="impAddMain">+ เส้นทางหลัก</button>'+
       '<button type="button" class="offroute-addroute" id="impAddAlt" style="background:#3b82f6!important;border-color:#3b82f6!important;color:#fff!important">+ เส้นทางสำรอง</button>'+
     '</div>'+
@@ -7540,16 +7578,94 @@ function openImportedRoutePopup(marker,p,index){
   marker.unbindPopup();marker.bindPopup(html,{closeButton:true});
   marker.once('popupopen',function(e){
     var root=e.popup.getElement();if(!root)return;
-    function sync(){
-      var nm=root.querySelector('#impEditName').value.trim(),rm=root.querySelector('#impEditRemark').value.trim();
-      if(nm!==p.name||rm!==p.remark){p.name=nm;p.remark=rm;saveImportedRoute();drawImportedRouteMarkers();}
-      return {nm:nm||label,rm:rm};
+    var mode='latlon',committed=false,launchingMapEdit=false;
+    var latBtn=root.querySelector('#impEditLatBtn'),radBtn=root.querySelector('#impEditRadBtn'),mapBtn=root.querySelector('#impEditMapBtn');
+    var latBox=root.querySelector('#impEditLat'),radBox=root.querySelector('#impEditRad');
+    var refInput=root.querySelector('#impEditRefIcao'),radialInput=root.querySelector('#impEditRadial'),dmeInput=root.querySelector('#impEditDme');
+    function currentDraftPoint(){return getImpRouteEditPoint(index,p);}
+    function setMode(next){
+      mode=next;var isLat=mode==='latlon';
+      latBtn.classList.toggle('active',isLat);radBtn.classList.toggle('active',!isLat);
+      latBox.classList.toggle('on',isLat);radBox.classList.toggle('on',!isLat);
     }
-    root.querySelector('#impAddMain').onclick=function(){var v=sync();addPtToRoute('main',p.lat,p.lng,v.nm,icao,v.rm);map.closePopup();st.textContent='เพิ่ม '+v.nm+' เข้าเส้นทางหลักแล้ว';};
-    root.querySelector('#impAddAlt').onclick=function(){var v=sync();addPtToRoute('alt',p.lat,p.lng,v.nm,icao,v.rm);map.closePopup();st.textContent='เพิ่ม '+v.nm+' เข้าเส้นทางสำรองแล้ว';};
-    root.querySelector('#impAddOff').onclick=function(){var v=sync();addOffRoutePt(p.lat,p.lng,v.nm,icao,v.rm);map.closePopup();st.textContent='เพิ่ม '+v.nm+' เข้า OFF-ROUTE Wpt แล้ว';};
+    function refreshRadialFromRef(){
+      var ic=refInput.value.trim().toUpperCase(),ap=APX[ic];if(!ap)return;
+      var ep=currentDraftPoint(),ref={lat:ap[4],lng:ap[5]};
+      radialInput.value=course(ref,ep).toFixed(1);dmeInput.value=dist(ref,ep).toFixed(1);
+    }
+    latBtn.onclick=function(){setMode('latlon');};
+    radBtn.onclick=function(){setMode('radial');refreshRadialFromRef();};
+    refInput.addEventListener('change',refreshRadialFromRef);
+    refInput.addEventListener('blur',refreshRadialFromRef);
+    mapBtn.onclick=function(){
+      if(measureActive)setMeasureMode(false);
+      var ep=currentDraftPoint();
+      impRouteMapEditIndex=index;impRouteMapEditDraft={lat:ep.lat,lng:ep.lng};
+      launchingMapEdit=true;map.closePopup();drawImportedRouteMarkers();
+      st.textContent='EDIT ON MAP: drag '+(p.name||('IMP '+(index+1)))+' • press Save to confirm';
+    };
+    function commitEdit(){
+      var name=root.querySelector('#impEditName').value.trim(),lat,lng;
+      if(impRouteMapEditIndex===index && impRouteMapEditDraft){
+        lat=impRouteMapEditDraft.lat;lng=impRouteMapEditDraft.lng;
+        var draftIcao=refInput.value.trim().toUpperCase();
+        if(draftIcao && APX[draftIcao])p.refIcao=draftIcao;
+      }else if(mode==='latlon'){
+        lat=readCoordBox(root.querySelector('#impEditLatVal'),true,editPoint.lat);
+        lng=readCoordBox(root.querySelector('#impEditLngVal'),false,editPoint.lng);
+        if(!isFinite(lat)||!isFinite(lng)){
+          alert("Invalid coordinates. e.g. 135475 / 0994500 (or N13 54.750 / E099 45.000)");
+          return null;
+        }
+      }else{
+        var ic=refInput.value.trim().toUpperCase(),ap=APX[ic],radial=parseFloat(radialInput.value),dme=parseFloat(dmeInput.value);
+        if(!ap){alert('Reference airport ICAO not found in database');return null;}
+        if(!isFinite(radial)||radial<0||radial>=360){alert('Radial must be between 0 and 359.9 degrees');return null;}
+        if(!isFinite(dme)||dme<0){alert('DME must be 0 NM or greater');return null;}
+        var rp=waypointFromRadialDme(ap[4],ap[5],radial,dme);
+        lat=rp[0];lng=rp[1];p.refIcao=ic;
+        if(!name)name=ic+' R'+String(Math.round(radial)).padStart(3,'0')+'/'+dme.toFixed(1);
+      }
+      var moved=Math.abs(lat-p.lat)>1e-7||Math.abs(lng-p.lng)>1e-7;
+      committed=true;
+      p.name=name;
+      p.remark=root.querySelector('#impEditRemark').value.trim();
+      p.sym=root.querySelector('#impEditSym').value||'';
+      p.ld=p.sym?root.querySelector('#impEditLd').value.replace(/\D/g,'').slice(0,3):'';
+      p.to=p.sym?root.querySelector('#impEditTo').value.replace(/\D/g,'').slice(0,3):'';
+      p.lat=lat;p.lng=lng;
+      if(moved)p.place='';
+      impRouteMapEditIndex=null;impRouteMapEditDraft=null;
+      saveImportedRoute();drawImportedRouteMarkers();
+      if(moved)geocodeImportedRoute(p);
+      var ap2=(p.refIcao&&APX[p.refIcao])?APX[p.refIcao]:nearestAirportForPoint(p);
+      return {nm:p.name||label,rm:p.remark,icao:ap2?ap2[0]:''};
+    }
+    root.querySelector('#impEditSave').onclick=function(){
+      if(!commitEdit())return;
+      map.closePopup();st.textContent='Imported ROUTE Wpt saved';
+    };
+    root.querySelector('#impAddMain').onclick=function(){
+      var v=commitEdit();if(!v)return;
+      var np=addPtToRoute('main',p.lat,p.lng,v.nm,v.icao,v.rm);
+      if(np&&p.sym){np.sym=p.sym;np.ld=p.ld||'';np.to=p.to||'';saveRoute();}
+      map.closePopup();st.textContent='เพิ่ม '+v.nm+' เข้าเส้นทางหลักแล้ว';
+    };
+    root.querySelector('#impAddAlt').onclick=function(){
+      var v=commitEdit();if(!v)return;
+      var np=addPtToRoute('alt',p.lat,p.lng,v.nm,v.icao,v.rm);
+      if(np&&p.sym){np.sym=p.sym;np.ld=p.ld||'';np.to=p.to||'';saveRoute();}
+      map.closePopup();st.textContent='เพิ่ม '+v.nm+' เข้าเส้นทางสำรองแล้ว';
+    };
+    root.querySelector('#impAddOff').onclick=function(){
+      var v=commitEdit();if(!v)return;
+      addOffRoutePt(p.lat,p.lng,v.nm,v.icao,v.rm);
+      var last=offRoutePts[offRoutePts.length-1];
+      if(last&&p.sym){last.sym=p.sym;last.ld=p.ld||'';last.to=p.to||'';saveOffRoute();drawOffRouteMarkers();}
+      map.closePopup();st.textContent='เพิ่ม '+v.nm+' เข้า OFF-ROUTE Wpt แล้ว';
+    };
     root.querySelector('#impAddAll').onclick=function(){
-      sync();
+      if(!commitEdit())return;
       if(!map.hasLayer(offRouteLayer))offRouteLayer.addTo(map);
       offRoutePts=offRoutePts||[];
       var added=[];
@@ -7557,7 +7673,7 @@ function openImportedRoutePopup(marker,p,index){
         var nm=q.name||('IMP '+(j+1));
         if(offRoutePts.some(function(o){return dist(o,q)<0.05&&(o.name||'')===nm;}))return;
         var a=(q.refIcao&&APX[q.refIcao])?APX[q.refIcao]:nearestAirportForPoint(q);
-        var n={lat:q.lat,lng:q.lng,name:nm,remark:q.remark||'',place:q.place||'',refIcao:a?a[0]:''};
+        var n={lat:q.lat,lng:q.lng,name:nm,remark:q.remark||'',sym:q.sym||'',to:q.to||'',ld:q.ld||'',place:q.place||'',refIcao:a?a[0]:''};
         offRoutePts.push(n);added.push(n);
       });
       if(added.length){
@@ -7566,8 +7682,12 @@ function openImportedRoutePopup(marker,p,index){
       }
       map.closePopup();st.textContent='เพิ่ม Imported ROUTE ทั้งหมด ('+added.length+' จุด) เข้า OFF-ROUTE Wpt แล้ว';
     };
-    root.querySelector('#impDelete').onclick=function(){importedRoutePts.splice(index,1);saveImportedRoute();map.closePopup();drawImportedRouteMarkers();};
-    root.querySelector('#impClearAll').onclick=function(){if(!confirm('ลบจุดทั้งหมดใน Imported ROUTE ('+importedRoutePts.length+' จุด)?'))return;importedRoutePts=[];saveImportedRoute();map.closePopup();drawImportedRouteMarkers();};
+    root.querySelector('#impDelete').onclick=function(){committed=true;impRouteMapEditIndex=null;impRouteMapEditDraft=null;importedRoutePts.splice(index,1);saveImportedRoute();map.closePopup();drawImportedRouteMarkers();};
+    root.querySelector('#impClearAll').onclick=function(){if(!confirm('ลบจุดทั้งหมดใน Imported ROUTE ('+importedRoutePts.length+' จุด)?'))return;committed=true;impRouteMapEditIndex=null;impRouteMapEditDraft=null;importedRoutePts=[];saveImportedRoute();map.closePopup();drawImportedRouteMarkers();};
+    marker.once('popupclose',function(){
+      if(launchingMapEdit)return;
+      if(!committed && impRouteMapEditIndex===index && impRouteMapEditDraft)cancelImpRouteMapEdit();
+    });
   });
   marker.openPopup();
 }
@@ -7575,10 +7695,28 @@ function drawImportedRouteMarkers(){
   importedRouteLayer.clearLayers();
   importedRoutePts.forEach(function(p,i){
     var label=p.name||('IMP '+(i+1));
-    var m=L.marker([p.lat,p.lng],{
-      icon:L.divIcon({className:'',html:'<div class="offroute-pin imp-route-pin">'+esc(label)+'</div>',iconSize:null,iconAnchor:[15,12]})
+    var isMapEdit=impRouteMapEditIndex===i;
+    var displayPoint=getImpRouteEditPoint(i,p);
+    var m=L.marker([displayPoint.lat,displayPoint.lng],{
+      draggable:isMapEdit,
+      autoPan:isMapEdit,
+      icon:L.divIcon({className:'',html:'<div class="offroute-pin imp-route-pin'+(isMapEdit?' map-edit':'')+'">'+esc(label)+'</div>',iconSize:null,iconAnchor:[15,12]})
     });
-    m.bindTooltip('<span class="offroute-tooltip">Imported ROUTE: '+esc(label)+(p.remark?'<br>'+esc(p.remark):'')+wpCoordHtml(p)+'</span>',{direction:'top',offset:[0,-10]});
+    m.bindTooltip('<span class="offroute-tooltip">Imported ROUTE: '+esc(label)+(p.remark?'<br>'+esc(p.remark):'')+wpCoordHtml(displayPoint)+(isMapEdit?'<br>DRAG TO MOVE • Save to confirm':'')+'</span>',{direction:'top',offset:[0,-10]});
+    if(isMapEdit){
+      m.on('drag',function(e){
+        var ll=e.target.getLatLng().wrap();
+        if(!impRouteMapEditDraft)impRouteMapEditDraft={lat:p.lat,lng:p.lng};
+        impRouteMapEditDraft.lat=ll.lat;impRouteMapEditDraft.lng=ll.lng;
+        st.textContent='EDIT ON MAP: '+formatDDM(ll.lat,true)+' / '+formatDDM(ll.lng,false)+' • press Save to confirm';
+      });
+      m.on('dragend',function(e){
+        var ll=e.target.getLatLng().wrap();
+        if(!impRouteMapEditDraft)impRouteMapEditDraft={lat:p.lat,lng:p.lng};
+        impRouteMapEditDraft.lat=ll.lat;impRouteMapEditDraft.lng=ll.lng;
+        setTimeout(function(){openImportedRoutePopup(m,p,i);},0);
+      });
+    }
     m.on('click',function(){openImportedRoutePopup(m,p,i);});
     m.addTo(importedRouteLayer);
   });
@@ -7631,7 +7769,7 @@ function importRouteKmz(file){
         pts=r.route;elevCache={};
       }
     }
-    pendingInsertIndex=null;routeMapEditIndex=null;routeMapEditDraft=null;
+    pendingInsertIndex=null;routeMapEditIndex=null;routeMapEditDraft=null;impRouteMapEditIndex=null;impRouteMapEditDraft=null;
     updateInsertModeBanner();
     importedRoutePts=importedRoutePts||[];
     r.off=r.off.filter(function(p){ /* skip points already in Imported ROUTE */
@@ -10445,6 +10583,11 @@ map.on('click',function(e){
 
   if(offRouteMapEditIndex!==null){
     st.textContent='EDIT ON MAP: drag the selected OFF-ROUTE Wpt • press Save to confirm';
+    return;
+  }
+
+  if(impRouteMapEditIndex!==null){
+    st.textContent='EDIT ON MAP: drag the selected Imported ROUTE Wpt • press Save to confirm';
     return;
   }
 
