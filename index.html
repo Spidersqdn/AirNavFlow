@@ -8098,17 +8098,22 @@ function mmDrawBox(ctx,b,lines,pad,align,border,col){
   ctx.restore();
 }
 
-/* shortest distance (NM) from a point to the route legs */
+/* shortest distance (NM) from a point to the route legs (both main and alternate when both are present) */
 function mmOffNm(){try{var v=+localStorage.getItem('fp-mm-nm');return v===20||v===10?v:30;}catch(e){return 30;}}   /* SPD: off-route radius 30 (default) / 20 / 10 NM, remembered on this device */
 function mmNmFromRoute(p){
   var best=Infinity,c=Math.cos(p.lat*Math.PI/180);
   function xy(a){return {x:a.lng*60*c,y:a.lat*60};}
   var o=xy(p);
-  for(var k=1;k<pts.length;k++){
-    var a=xy(pts[k-1]),b=xy(pts[k]),dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy;
-    var t=L2?Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.y-a.y)*dy)/L2)):0;
-    best=Math.min(best,Math.hypot(o.x-a.x-t*dx,o.y-a.y-t*dy));
+  function scan(r){
+    if(!r||r.length<2)return;
+    for(var k=1;k<r.length;k++){
+      if(!isFinite(r[k-1].lat)||!isFinite(r[k-1].lng)||!isFinite(r[k].lat)||!isFinite(r[k].lng))continue;
+      var a=xy(r[k-1]),b=xy(r[k]),dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy;
+      var t=L2?Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.y-a.y)*dy)/L2)):0;
+      best=Math.min(best,Math.hypot(o.x-a.x-t*dx,o.y-a.y-t*dy));
+    }
   }
+  scan(pts);scan(otherPts);
   return best;
 }
 function buildMiniMap(opt){
@@ -8130,6 +8135,7 @@ function buildMiniMap(opt){
   function LH(sz){return Math.round(sz*1.2);}   /* line height with room for Thai marks so text stays inside its box */
   /* route + nearby off-route points in world px at z=0 */
   var ALT=(otherPts||[]).filter(function(p){return isFinite(p.lat)&&isFinite(p.lng);});   /* the other route (main / alternate): dashed on the sheet */
+  var allRte=pts.concat(ALT.length>=2?ALT:[]);
   /* off-route pool: OFF-ROUTE Wpt + Imported ROUTE (deduped) */
   var allOffs=(function(){
     var out=[],src=(offRoutePts||[]).concat(importedRoutePts||[]);
@@ -8144,11 +8150,11 @@ function buildMiniMap(opt){
   /* SPD 14 NOV: off-route waypoints within 30 NM of the route are shown, and the sheet is framed to include them */
   var OFF_NM=mmOffNm(),OFF_IN=allOffs.filter(function(p){
     var nm=(p.name||'').toUpperCase().trim();
-    if(pts.some(function(r){return dist(r,p)<0.05||(nm&&(r.name||'').toUpperCase().trim()===nm);}))return false;
+    if(allRte.some(function(r){return dist(r,p)<0.05||(nm&&(r.name||'').toUpperCase().trim()===nm);}))return false;
     return mmNmFromRoute(p)<=OFF_NM;
   });
   /* SPD 14 NOV: airports within the same radius also set the frame (before, only route + off-route points did, so nearby airports could fall outside) */
-  var rteAD={};pts.forEach(function(p){rteAD[(p.name||'').toUpperCase()]=1;});
+  var rteAD={};allRte.forEach(function(p){rteAD[(p.name||'').toUpperCase()]=1;});
   var AD_IN=AP.filter(function(a){return !rteAD[a[0]]&&isFinite(a[4])&&isFinite(a[5])&&mmNmFromRoute({lat:a[4],lng:a[5]})<=OFF_NM;}).map(function(a){return {lat:a[4],lng:a[5]};});
   var MUST=OFF_IN.concat(AD_IN);
   var all=pts.concat(ALT,MUST).map(function(p){return mmWorld(p.lat,p.lng,0);});
@@ -8368,23 +8374,11 @@ function buildMiniMap(opt){
     }
 
     /* ---- off-route waypoints inside the frame ---- */
-    /* off-route points: drop duplicates of route points and anything more than 30 NM from the route (SPD 14 NOV, was 20) */
-    function nmFromRoute(p){
-      var best=Infinity,c=Math.cos(p.lat*rad);
-      function xy(a){return {x:a.lng*60*c,y:a.lat*60};}
-      var o=xy(p);
-      for(var k=1;k<pts.length;k++){
-        var a=xy(pts[k-1]),b=xy(pts[k]),dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy;
-        var t=L2?Math.max(0,Math.min(1,((o.x-a.x)*dx+(o.y-a.y)*dy)/L2)):0;
-        best=Math.min(best,Math.hypot(o.x-a.x-t*dx,o.y-a.y-t*dy));
-      }
-      return best;
-    }
+    /* off-route points: drop duplicates of route points and anything more than OFF_NM from main or alternate route */
     var offCand=allOffs.filter(function(p){
-      var nm=(p.name||'').toUpperCase();
-      nm=nm.trim();
-      if(pts.some(function(r){return dist(r,p)<0.05||(nm&&(r.name||'').toUpperCase().trim()===nm);}))return false;
-      return nmFromRoute(p)<=OFF_NM;
+      var nm=(p.name||'').toUpperCase().trim();
+      if(allRte.some(function(r){return dist(r,p)<0.05||(nm&&(r.name||'').toUpperCase().trim()===nm);}))return false;
+      return mmNmFromRoute(p)<=OFF_NM;
     }).map(function(p){return {p:p,q:px(p)};}).filter(function(o){return o.q.x>20*S&&o.q.x<W-20*S&&o.q.y>HEAD+20*S&&o.q.y<H-20*S;});
     var offs=offCand.filter(function(o){return !offSkip[mmOffKey(o.p)];});
     mmMapOffs=offs.map(function(o){return o.p;});   /* SPD: table lists only the off-route points shown on this MINI MAP */
