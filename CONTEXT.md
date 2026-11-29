@@ -95,8 +95,8 @@ KM/                   knowledge notes; start at KM/README.md
 - **Lat/Long input:** digits only, LAT 6 = DDMMmm, LONG 7 = DDDMMmm, no N/E; old format accepted.
 - **Main/alternate route:** row เส้นทางหลัก | ⇄ | เส้นทางสำรอง | ✕. Globals `pts` (active), `otherPts`,
   `routeActive`; storage `fp-route-v1` {alt, active}. Waypoint `remark` field (Landmark column).
-- **Button grid 3x3:** BACK | CLEAR ROUTE | RULER / MINI MAP | MSN CARD | NOTAM / SLIDE | EXPORT | IMPORT.
-- **MINI MAP:** A4 map (contour, 201 Sqn emblem, waypoint boxes, nearby ADs, profile, DIST/FT),
+- **Button grid 3x3:** BACK | CLEAR ROUTE | RULER / MINI MAP | MSN CARD | NOTAM / SLIDE | EXPORT | IMPORT (yellow).
+- **MINI MAP:** A4 map (contour, 201 Sqn emblem, waypoint boxes incl. Imported ROUTE, nearby ADs, profile, DIST/FT),
   editable title, table view + editor (undo, align), PDF / PPT (pptx, TH SarabunPSK) / แชร์.
   Style: main route black line, alt blue dashed; route Wpts green triangles; off-route light blue
   #4da3ff; leg label "180°<XX.X NM>360°"; table heading rows main green / alt blue / off-route 2F80ED.
@@ -104,7 +104,7 @@ KM/                   knowledge notes; start at KM/README.md
 - **MSN CARD:** PNG Pilot Mission Data Card, ELEV column, FUEL default 2200, IAS/FUEL card-only.
 - **SLIDE:** 16:9 MISSION OVERVIEW on satellite, TH SarabunPSK, editable fields, PNG + PPT.
 - **NOTAM (replaced WINDY, v184):** 16:9 NOTAM slides for main + alternate route; NOTAM_DB active at chosen time (B)..C), default now, v185), area edge or A) aerodrome ≤ buf NM (default 20, v186) of any leg; FIR-wide optional; untick list (fp-notam-slide-v1). Slide 1 route map with all NOTAM areas (v189) + list grouped ต้นทาง / เส้นทาง+สนามบินใกล้เคียง / ปลายทาง (by A) airport), then one slide per NOTAM (own zoomed map + full text) (v187). Titles: OVERVIEW NOTAM / "ICAO name" of the airport / เส้นทางบิน (v188). PDF 960x540 pt (mmPdfBlob pw/ph) / PPT (picture + editable text) / แชร์.
-- **EXPORT/IMPORT:** KMZ / KML / GPX / CSV; export 1 All / 2 within 20 NM / 3 FalCon2CP.
+- **EXPORT/IMPORT:** KMZ / KML / GPX / CSV; export 1 All / 2 within 20 NM / 3 FalCon2CP. IMPORT puts off-route + dep/arr endpoints in Imported ROUTE layer (popup: + เส้นทางหลัก / + เส้นทางสำรอง / Add Wpt / Add All / Delete / Clear All).
 - **MAP box** (yellow): IMPORT MAP (user .pmtiles/PDF/image overlay, opacity inside frame only),
   built-in "ENROUTE (AIP)", row VIEW | SET MAP | SHOW MAP (replaced HIDE ENROUTE), opacity slider,
   "copy file into app" option removed (read in place).
@@ -116,7 +116,7 @@ KM/                   knowledge notes; start at KM/README.md
   line 2 opacity). Two chart pages on the map at once (cbSlots dep/arr); MAP box mirrors umapSel.
 - **NAVIGATION TRACKING** panel (yellow) above profile: TRACK (Wake Lock) | PPOS | ROUTE | RESET |
   EXPORT; DISTANCE NM, GROUND SPEED KT, FLIGHT TIME, ALTITUDE. PWA stops when backgrounded.
-  Phone portrait (≤820px): panel moves to bottom strip #navDock (always visible).
+  Phone portrait (≤820px): map 60% on top, menu + bottom strip #navDock 40% below.
   iPad/touch tablet (≥700px both sides, any orientation): dock fixed at screen bottom (landscape = 1 row).
   Phone portrait is full screen: map under status bar, height --app-h (screen height in iOS Home Screen app).
 - **Desktop menu width:** drag #panelResizer (menu/map edge), saved fp-panel-w-v1; double-click = 390px.

@@ -787,6 +787,12 @@ td button{padding:0 7px;line-height:22px;color:var(--red);background:none;border
   #panel{width:100%;height:33.333vh;height:33.333dvh;border-right:none;border-top:1px solid var(--line)}
   #mapwrap{flex:1;min-height:0}
 }
+/* Phone portrait: map = 60% of the screen, panel + navDock = 40% */
+@media (orientation:portrait) and (max-width:820px){
+  #mapwrap{flex:0 0 60%}
+  body.panel-hidden #mapwrap{flex:1}
+  #panel{flex:1;height:auto;min-height:0}
+}
 @media (max-width:760px){
   .big{font-size:30px}
 }
@@ -1711,6 +1717,12 @@ td .wp-delete{
   padding:10px 9px;
   font-size:12.5px;
   line-height:1.2;
+}
+#importKmz{
+  background:var(--amber);
+  border-color:var(--amber);
+  color:#1a1200;
+  font-weight:700;
 }
 
 
@@ -7520,7 +7532,8 @@ function openImportedRoutePopup(marker,p,index){
       '<button type="button" class="offroute-addroute" id="impAddAlt" style="background:#3b82f6!important;border-color:#3b82f6!important;color:#fff!important">+ เส้นทางสำรอง</button>'+
     '</div>'+
     '<div class="wp-editor-actions offroute-edit-actions" style="margin-top:6px">'+
-      '<button type="button" class="offroute-save" id="impAddOff">Add Off-ROUTE W.Pt</button>'+
+      '<button type="button" class="offroute-save" id="impAddOff">Add Wpt</button>'+
+      '<button type="button" class="offroute-save" id="impAddAll" title="เพิ่มทุกจุดใน Imported ROUTE เข้า OFF-ROUTE Wpt">Add All</button>'+
       '<button type="button" class="offroute-delete" id="impDelete" style="flex:0 0 auto;padding:0 10px">Delete</button>'+
       '<button type="button" class="offroute-delete" id="impClearAll" style="flex:0 0 auto;padding:0 10px" title="ล้างจุดทั้งหมดใน Imported ROUTE">Clear All</button>'+
     '</div></div>';
@@ -7535,6 +7548,24 @@ function openImportedRoutePopup(marker,p,index){
     root.querySelector('#impAddMain').onclick=function(){var v=sync();addPtToRoute('main',p.lat,p.lng,v.nm,icao,v.rm);map.closePopup();st.textContent='เพิ่ม '+v.nm+' เข้าเส้นทางหลักแล้ว';};
     root.querySelector('#impAddAlt').onclick=function(){var v=sync();addPtToRoute('alt',p.lat,p.lng,v.nm,icao,v.rm);map.closePopup();st.textContent='เพิ่ม '+v.nm+' เข้าเส้นทางสำรองแล้ว';};
     root.querySelector('#impAddOff').onclick=function(){var v=sync();addOffRoutePt(p.lat,p.lng,v.nm,icao,v.rm);map.closePopup();st.textContent='เพิ่ม '+v.nm+' เข้า OFF-ROUTE Wpt แล้ว';};
+    root.querySelector('#impAddAll').onclick=function(){
+      sync();
+      if(!map.hasLayer(offRouteLayer))offRouteLayer.addTo(map);
+      offRoutePts=offRoutePts||[];
+      var added=[];
+      importedRoutePts.forEach(function(q,j){
+        var nm=q.name||('IMP '+(j+1));
+        if(offRoutePts.some(function(o){return dist(o,q)<0.05&&(o.name||'')===nm;}))return;
+        var a=(q.refIcao&&APX[q.refIcao])?APX[q.refIcao]:nearestAirportForPoint(q);
+        var n={lat:q.lat,lng:q.lng,name:nm,remark:q.remark||'',place:q.place||'',refIcao:a?a[0]:''};
+        offRoutePts.push(n);added.push(n);
+      });
+      if(added.length){
+        saveOffRoute();drawOffRouteMarkers();
+        if(navigator.onLine&&added.length<=40)added.forEach(function(n,k){if(!n.place)setTimeout(function(){geocodeOffRoute(n);},k*1100);});
+      }
+      map.closePopup();st.textContent='เพิ่ม Imported ROUTE ทั้งหมด ('+added.length+' จุด) เข้า OFF-ROUTE Wpt แล้ว';
+    };
     root.querySelector('#impDelete').onclick=function(){importedRoutePts.splice(index,1);saveImportedRoute();map.closePopup();drawImportedRouteMarkers();};
     root.querySelector('#impClearAll').onclick=function(){if(!confirm('ลบจุดทั้งหมดใน Imported ROUTE ('+importedRoutePts.length+' จุด)?'))return;importedRoutePts=[];saveImportedRoute();map.closePopup();drawImportedRouteMarkers();};
   });
@@ -7584,12 +7615,21 @@ function importRouteKmz(file){
   }).then(function(mode){
     if(mode==='cancel')return;
     if(mode==='off'){r.off=r.route.concat(r.off);r.route=[];}
-    else if(mode==='append'){
-      var last=pts[pts.length-1];
-      if(last&&r.route.length&&dist(last,r.route[0])<0.05)r.route.shift(); /* same joining point */
-      pts=pts.concat(r.route);
-    }else{
-      pts=r.route;elevCache={};
+    else{
+      if(r.route.length){
+        var dep=r.route[0],arr=r.route[r.route.length-1];
+        function mkEnd(p,def){return {lat:p.lat,lng:p.lng,name:p.name||def,remark:p.remark||'',place:p.place||'',refIcao:p.refIcao||''};}
+        var ends=[mkEnd(dep,'START')];
+        if(r.route.length>1&&(dist(dep,arr)>=0.05||(dep.name||'')!==(arr.name||'')))ends.push(mkEnd(arr,'END'));
+        r.off=ends.concat(r.off);
+      }
+      if(mode==='append'){
+        var last=pts[pts.length-1];
+        if(last&&r.route.length&&dist(last,r.route[0])<0.05)r.route.shift(); /* same joining point */
+        pts=pts.concat(r.route);
+      }else{
+        pts=r.route;elevCache={};
+      }
     }
     pendingInsertIndex=null;routeMapEditIndex=null;routeMapEditDraft=null;
     updateInsertModeBanner();
@@ -7952,9 +7992,19 @@ function buildMiniMap(opt){
   function LH(sz){return Math.round(sz*1.2);}   /* line height with room for Thai marks so text stays inside its box */
   /* route + nearby off-route points in world px at z=0 */
   var ALT=(otherPts||[]).filter(function(p){return isFinite(p.lat)&&isFinite(p.lng);});   /* the other route (main / alternate): dashed on the sheet */
+  /* off-route pool: OFF-ROUTE Wpt + Imported ROUTE (deduped) */
+  var allOffs=(function(){
+    var out=[],src=(offRoutePts||[]).concat(importedRoutePts||[]);
+    src.forEach(function(p){
+      if(!p||!isFinite(p.lat)||!isFinite(p.lng))return;
+      var nm=(p.name||'').toUpperCase().trim();
+      if(out.some(function(q){return dist(q,p)<0.05&&((q.name||'').toUpperCase().trim()===nm||!nm);}))return;
+      out.push(p);
+    });
+    return out;
+  })();
   /* SPD 14 NOV: off-route waypoints within 30 NM of the route are shown, and the sheet is framed to include them */
-  var OFF_NM=mmOffNm(),OFF_IN=(offRoutePts||[]).filter(function(p){
-    if(!isFinite(p.lat)||!isFinite(p.lng))return false;   /* unticked points still count, so they stay in the WPt list */
+  var OFF_NM=mmOffNm(),OFF_IN=allOffs.filter(function(p){
     var nm=(p.name||'').toUpperCase().trim();
     if(pts.some(function(r){return dist(r,p)<0.05||(nm&&(r.name||'').toUpperCase().trim()===nm);}))return false;
     return mmNmFromRoute(p)<=OFF_NM;
@@ -7977,11 +8027,11 @@ function buildMiniMap(opt){
   var cxW=(minX+maxX)/2*sc,cyW=(minY+maxY)/2*sc;
   /* nudge the route toward the side away from the AD boxes column (portrait: boxes left) */
   if(spanY>=spanX)cxW-=W*0.06;
-  /* make sure every point that must be shown sits inside the map with room for its symbol: zoom out a little until it does */
+  /* make sure every point that must be shown sits inside the map with room for its symbol + box: zoom out until it does */
   (function(){
-    var mg=60*S;
-    function ok(){return pts.concat(MUST).every(function(p){var q=mmWorld(p.lat,p.lng,z);var x=q.x-cxW+W/2,y=q.y-cyW+MH/2+HEAD;return x>mg&&x<W-mg&&y>HEAD+mg&&y<HEAD+MH-mg;});}
-    for(var g=0;g<40&&z>5&&!ok();g++){
+    var mg=70*S,fitPts=pts.concat(ALT,MUST);
+    function ok(){return fitPts.every(function(p){var q=mmWorld(p.lat,p.lng,z);var x=q.x-cxW+W/2,y=q.y-cyW+MH/2+HEAD;return x>mg&&x<W-mg&&y>HEAD+mg&&y<HEAD+MH-mg;});}
+    for(var g=0;g<120&&z>4&&!ok();g++){
       z-=0.05;sc=Math.pow(2,z);cxW=(minX+maxX)/2*sc;cyW=(minY+maxY)/2*sc;if(spanY>=spanX)cxW-=W*0.06;
     }
   })();
@@ -8016,7 +8066,7 @@ function buildMiniMap(opt){
   }).then(function(){
     return mmLoadImg('icons/sqn201.png',4000).then(function(im){logo=im;});
   }).then(function(){
-    var symP=(offRoutePts||[]).concat(otherPts||[]).filter(function(p){return (p.sym==='E'||p.sym==='H')&&isFinite(p.lat)&&isFinite(p.lng);});   /* SPD 14 NOV: E / H boxes show ELEV */
+    var symP=allOffs.concat(otherPts||[]).filter(function(p){return (p.sym==='E'||p.sym==='H')&&isFinite(p.lat)&&isFinite(p.lng);});   /* SPD 14 NOV: E / H boxes show ELEV */
     return mmElevFt(pts.concat(prof.pts,symP)).then(function(e){elevFt=e.slice(0,pts.length);profFt=e.slice(pts.length,pts.length+prof.pts.length);
       symP.forEach(function(p,k){p._mmFt=e[pts.length+prof.pts.length+k];});});
   }).then(function(){
@@ -8061,7 +8111,7 @@ function buildMiniMap(opt){
     var P=pts.map(px),boxes=[],segs=[];
     for(var i=1;i<P.length;i++)segs.push([P[i-1],P[i]]);
     function free(b,ignoreSegs,overLeg){   /* overLeg: last resort, may cover a leg label (never another box) */
-      if(b.x<4||b.y<HEAD+4||b.x+b.w>W-4||b.y+b.h>H-4)return false;
+      if(b.x<6*S||b.y<HEAD+6*S||b.x+b.w>W-6*S||b.y+b.h>H-6*S)return false;
       for(var k=0;k<boxes.length;k++)if(!(overLeg&&boxes[k].leg)&&mmBoxOverlap(b,boxes[k]))return false;
       if(!ignoreSegs)for(var s=0;s<segs.length;s++)if(mmSegHitsBox(segs[s][0],segs[s][1],b))return false;
       if(!ignoreSegs)for(var ld=0;ld<leaders.length;ld++)if(mmSegHitsBox(leaders[ld][0],leaders[ld][1],b))return false;   /* never sit on another box's leader line */
@@ -8192,7 +8242,7 @@ function buildMiniMap(opt){
       }
       return best;
     }
-    var offCand=(offRoutePts||[]).filter(function(p){
+    var offCand=allOffs.filter(function(p){
       var nm=(p.name||'').toUpperCase();
       nm=nm.trim();
       if(pts.some(function(r){return dist(r,p)<0.05||(nm&&(r.name||'').toUpperCase().trim()===nm);}))return false;
@@ -8342,6 +8392,12 @@ function buildMiniMap(opt){
     offs.forEach(function(o){ring(o.q,10*S,'#4da3ff',o.p.sym);});   /* SPD: light-blue triangle */
 
     /* ---- waypoint info boxes (route + off-route) ---- */
+    function clampBox(b){
+      var mg=6*S;
+      b.x=Math.max(mg,Math.min(W-mg-b.w,b.x));
+      b.y=Math.max(HEAD+mg,Math.min(H-mg-b.h,b.y));
+      return b;
+    }
     function wpBox(p,q,i,small,sz,noTag){
       var id=(p.name||'').toUpperCase();
       /* off-route point: name, lat, long, radial; TH SarabunPSK 2 pt smaller than route points, all black */
@@ -8376,12 +8432,12 @@ function buildMiniMap(opt){
       /* still no room: nearest free spot anywhere on the sheet (a leader line joins it to the point) */
       if(!placed){
         var best=null,bd=Infinity,st=8*S;
-        for(var pass=0;pass<2&&!best;pass++)   /* first avoid the route line, then accept crossing it */
-        for(var gy=HEAD+6*S;gy+m.h<H-4;gy+=st)for(var gx=6*S;gx+m.w<W-4;gx+=st){
+        for(var pass=0;pass<3&&!best;pass++)   /* 0: avoid route & leader crossing, 1: allow route crossing, 2: allow over leg label */
+        for(var gy=HEAD+6*S;gy+m.h<=H-6*S;gy+=st)for(var gx=6*S;gx+m.w<=W-6*S;gx+=st){
           var cx2=gx+m.w/2,cy2=gy+m.h/2,dd=(cx2-q.x)*(cx2-q.x)+(cy2-q.y)*(cy2-q.y);
           if(dd>=bd)continue;
           var b3={x:gx,y:gy,w:m.w,h:m.h};
-          if(free(b3,pass===1)&&leadOk(q,b3)){best=b3;bd=dd;}
+          if(free(b3,pass>=1,pass>=2)&&(pass>=2||leadOk(q,b3))){best=b3;bd=dd;}
         }
         placed=best;
       }
@@ -8392,9 +8448,11 @@ function buildMiniMap(opt){
         [[38,4],[-38,4],[38,-1],[-38,-1],[14,4],[-14,4]].forEach(function(o){
           if(tb)return;var bb={x:o[0]>0?q.x+o[0]*S:q.x+o[0]*S-tw,y:o[1]>0?q.y+o[1]*S:q.y-th-4*S,w:tw,h:th};if(free(bb,false))tb=bb;
         });
-        if(tb){boxes.push(tb);mmMeasure(ctx,[lines[0]],0);DB(ctx,tb,[{t:t,f:lines[0].f,lh:th,sz:lines[0].sz,c:lines[0].c,asc:lines[0].asc,desc:lines[0].desc}],0,'center',1.5*S);}
+        if(!tb)tb=clampBox({x:q.x+10*S,y:q.y+4*S,w:tw,h:th});
+        boxes.push(tb);mmMeasure(ctx,[lines[0]],0);DB(ctx,tb,[{t:t,f:lines[0].f,lh:th,sz:lines[0].sz,c:lines[0].c,asc:lines[0].asc,desc:lines[0].desc}],0,'center',1.5*S);
         return false;
       }
+      clampBox(placed);
       boxes.push(placed);
       /* leader line when the box ended up far from its point */
       var bx=Math.max(placed.x,Math.min(q.x,placed.x+placed.w)),by=Math.max(placed.y,Math.min(q.y,placed.y+placed.h));
@@ -8415,6 +8473,7 @@ function buildMiniMap(opt){
         if(placed)return;var b={x:q.x+o[0]*S,y:q.y+o[1]*S,w:w,h:h};if(free(b,false))placed=b;
       });
       if(!placed)placed={x:q.x+16*S,y:q.y+8*S,w:w,h:h};
+      clampBox(placed);
       boxes.push(placed);
       if(REC){REC.push({k:'box',tag:{font:ctx.font,t:t},x:placed.x,y:placed.y,w:w,h:h,pad:0,border:1.5*S,col:'#1f2fd6',mid:true,lines:[{t:t,sz:sz,b:true,c:'#1f2fd6',u:'',lh:h,ctr:true}]});return;}
       ctx.fillStyle='#fff';ctx.fillRect(placed.x,placed.y,w,h);ctx.strokeStyle='#1f2fd6';ctx.lineWidth=1.5*S;ctx.strokeRect(placed.x,placed.y,w,h);
@@ -8515,7 +8574,7 @@ function buildMiniMap(opt){
           limit=b.y-gap;
         }
         list.forEach(function(it){
-          if(it.b.y<HEAD+E||hits(it.b)){it.b=null;left.push(it);}else boxes.push(it.b);
+          if(it.b.y<HEAD+E||it.b.y+it.b.h>H-E||hits(it.b)){it.b=null;left.push(it);}else boxes.push(it.b);
         });
         return left;
       }
@@ -8537,7 +8596,7 @@ function buildMiniMap(opt){
           limit=b.x-gap;
         }
         list.forEach(function(it){
-          if(it.b.x<E||hits(it.b)){it.b=null;left.push(it);}else boxes.push(it.b);
+          if(it.b.x<E||it.b.x+it.b.w>W-E||hits(it.b)){it.b=null;left.push(it);}else boxes.push(it.b);
         });
         return left;
       }
@@ -8551,14 +8610,15 @@ function buildMiniMap(opt){
       });
       rest.forEach(function(it){   /* last resort: nearest free spot, same content */
         var best=null,bd=Infinity,st=8*S,m=it.m;
-        for(var pass=0;pass<2&&!best;pass++)
-        for(var gy=HEAD+E;gy+m.h<H-E;gy+=st)for(var gx=E;gx+m.w<W-E;gx+=st){
+        for(var pass=0;pass<3&&!best;pass++)
+        for(var gy=HEAD+E;gy+m.h<=H-E;gy+=st)for(var gx=E;gx+m.w<=W-E;gx+=st){
           var dd=Math.pow(gx+m.w/2-it.q.x,2)+Math.pow(gy+m.h/2-it.q.y,2);if(dd>=bd)continue;
-          var b={x:gx,y:gy,w:m.w,h:m.h};if(free(b,pass>0)){best=b;bd=dd;}
+          var b={x:gx,y:gy,w:m.w,h:m.h};if(free(b,pass>=1,pass>=2)){best=b;bd=dd;}
         }
-        it.b=best||{x:E,y:H-E-m.h,w:m.w,h:m.h};boxes.push(it.b);
+        it.b=clampBox(best||{x:E,y:H-E-m.h,w:m.w,h:m.h});boxes.push(it.b);
       });
       items.forEach(function(it){   /* leader lines first, boxes on top */
+        clampBox(it.b);
         var b=it.b,q=it.q,bx,by;
         if((q.y<b.y||q.y>b.y+b.h)&&q.x>b.x-40*S&&q.x<b.x+b.w+40*S){bx=Math.max(b.x+6*S,Math.min(q.x,b.x+b.w-6*S));by=q.y<b.y?b.y:b.y+b.h;}   /* point above / below: leave from the top / bottom edge */
         else{bx=b.x+b.w/2<q.x?b.x+b.w:b.x;by=Math.max(b.y+6*S,Math.min(q.y,b.y+b.h-6*S));}
@@ -8692,7 +8752,7 @@ function mmRwyGet(){try{var o=JSON.parse(localStorage.getItem('fp-mm-rwy')||'nul
 /* REF typed by SPD: airport ICAO, or any route / off-route waypoint name -> [ident,..,..,..,lat,lng] like APX rows */
 function mmRefPt(id){
   id=(id||'').toUpperCase().trim();if(!id)return null;if(APX[id])return APX[id];
-  var p=pts.concat(offRoutePts||[]).filter(function(q){return (q.name||'').toUpperCase().trim()===id;})[0];
+  var p=pts.concat(offRoutePts||[],importedRoutePts||[]).filter(function(q){return (q.name||'').toUpperCase().trim()===id;})[0];
   return p?[id,'','','',+p.lat,+p.lng]:null;
 }
 function mmRwySet(o){try{o.k=mmRouteKey();if(o.to||o.ld||o.pto||o.pld||o.ref||o.pref)localStorage.setItem('fp-mm-rwy',JSON.stringify(o));else localStorage.removeItem('fp-mm-rwy');}catch(e){}}
@@ -8702,7 +8762,7 @@ function mmBuildSheet(skip){return buildMiniMap({skip:skip,layers:true}).then(mm
 
 /* ---- editable waypoint table (rows / columns / merged cells / text), kept per route + off-route set ---- */
 var mmMapOffs=null;
-function mmTblOffs(){return mmMapOffs||offRoutePts||[];}
+function mmTblOffs(){return mmMapOffs||(offRoutePts||[]).concat(importedRoutePts||[]);}
 function mmTblKey(){return mmRouteKey()+'|'+(otherPts||[]).map(function(p){return (p.name||'')+'@'+(+p.lat).toFixed(3)+','+(+p.lng).toFixed(3);}).join(';')+'|'+mmTblOffs().map(function(p){return (p.name||'')+'@'+(+p.lat).toFixed(3)+','+(+p.lng).toFixed(3)+':'+(p.remark||'');}).join(';');}
 function mmTblDefault(){
   var rows=mmTableRows(mmTblOffs()),a=[];
