@@ -8132,7 +8132,7 @@ function mmDrawBox(ctx,b,lines,pad,align,border,col){
 }
 
 /* shortest distance (NM) from a point to the route legs (both main and alternate when both are present) */
-function mmOffNm(){try{var v=Number(localStorage.getItem('fp-mm-nm'));return isFinite(v)&&v>0?v:30;}catch(e){return 30;}}   /* positive radius in NM, remembered on this device */
+function mmOffNm(){try{var v=Number(localStorage.getItem('fp-mm-nm'));return isFinite(v)&&v>0?v:10;}catch(e){return 10;}}   /* positive radius in NM, remembered on this device */
 function mmNmFromRoute(p){
   var best=Infinity,c=Math.cos(p.lat*Math.PI/180);
   function xy(a){return {x:a.lng*60*c,y:a.lat*60};}
