@@ -1309,6 +1309,12 @@ td button{padding:0 7px;line-height:22px;color:var(--red);background:none;border
 }
 #miniMapModal .mm-radius{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 #miniMapModal .mm-radius input{width:5em;min-height:36px;padding:5px;font-size:16px}
+#miniMapModal #mmMapBar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(76px,1fr);gap:4px;padding-left:8px;padding-right:8px}
+#miniMapModal #mmMapBar>button{min-width:0;white-space:nowrap;padding-left:3px;padding-right:3px}
+#miniMapModal #mmMapBar .mm-radius{min-width:0;gap:3px}
+#miniMapModal #mmMapBar .mm-radius input{width:0;min-width:0;flex:1}
+#miniMapModal #mmMoveHint{grid-column:1 / -1}
+@media(max-width:820px){#miniMapModal #mmMapBar>button{font-size:clamp(10px,2.7vw,14px)}}
 #miniMapModal .mm-rwy{white-space:nowrap;font-size:13px}
 #miniMapModal .mm-rwy input{width:3.2em;padding:4px;font:600 14px system-ui,sans-serif;text-align:center;border-radius:5px;border:1px solid #666d76;background:#15181c;color:#fff}
 #miniMapModal .mm-rwy input.mm-ref{width:5.5em;font-size:13px}
@@ -8197,7 +8203,14 @@ function buildMiniMap(opt){
   });
   /* SPD 14 NOV: airports within the same radius also set the frame (before, only route + off-route points did, so nearby airports could fall outside) */
   var rteAD={};allRte.forEach(function(p){rteAD[(p.name||'').toUpperCase()]=1;});
-  var AD_IN=AP.filter(function(a){return !rteAD[a[0]]&&isFinite(a[4])&&isFinite(a[5])&&mmNmFromRoute({lat:a[4],lng:a[5]})<=OFF_NM;}).map(function(a){return {lat:a[4],lng:a[5]};});
+  var airportChoices=AP.filter(function(a){
+    return !rteAD[a[0]]&&isFinite(a[4])&&isFinite(a[5])&&!allRte.some(function(p){return dist(p,{lat:a[4],lng:a[5]})<0.05;});
+  }).map(function(a){
+    var p={lat:a[4],lng:a[5],name:a[0],airportName:a[2],mmAirport:true};
+    p.routeNm=mmNmFromRoute(p);return p;
+  }).sort(function(a,b){return a.routeNm-b.routeNm||a.name.localeCompare(b.name);})
+    .filter(function(p,i){return i<2||p.routeNm<=OFF_NM;});
+  var AD_IN=airportChoices.filter(function(p){return !offSkip[mmOffKey(p)];});
   var MUST=OFF_IN.concat(AD_IN);
   var all=pts.concat(ALT,MUST).map(function(p){return mmWorld(p.lat,p.lng,0);});
   var minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
@@ -8554,7 +8567,7 @@ function buildMiniMap(opt){
       ring(q,10*S,GRN,ALT[i].sym);
     });
     /* nearby airports inside the sheet that are not on the route: symbol now, info box after the waypoint boxes */
-    var nearAD=AP.filter(function(a){return !(a[0] in adIdx);}).map(function(a){return {id:a[0],q:px({lat:a[4],lng:a[5]})};})
+    var nearAD=AD_IN.filter(function(p){return !(p.name in adIdx);}).map(function(p){return {id:p.name,q:px(p)};})
       .filter(function(o){return o.q.x>40*S&&o.q.x<W-40*S&&o.q.y>HEAD+40*S&&o.q.y<HEAD+MH-40*S;});   /* above the profile strip */
     offs.forEach(function(o){symPts.push(o.q);});
     AQ.forEach(function(q){symPts.push(q);});
@@ -8853,6 +8866,7 @@ function buildMiniMap(opt){
     }
     if(REC)layerPic('North arrow',NA.x,NA.y,NA.w,NA.h,northArrow);else northArrow();
     if(!REC){ctx.strokeStyle='#111';ctx.lineWidth=3*S;ctx.strokeRect(0,0,W,HF);}   /* PPT: frame is an outline shape */
+    cv.mmAirports=airportChoices;
     cv.mmOffs=offCand.map(function(o){return o.p;});   /* off-route points that fall inside this sheet (for the WPt list) */
     if(REC){cv.mmShapes=REC;cv.mmW=W;cv.mmH=HF;}
     return cv;
@@ -8928,7 +8942,7 @@ function mmDrawLayers(cv,c2,pos){
 function mmRenderLayers(c2){
   var L=c2.mmShapes||[],items=L.filter(function(o){return o.k==='pic';});if(c2.mmBase)items.push(c2.mmBase);
   return Promise.all(items.map(function(o){return new Promise(function(res){var im=new Image();im.onload=function(){o._im=im;res();};im.onerror=function(){res();};im.src=o.url;});})).then(function(){
-    var cv=document.createElement('canvas');cv.width=c2.mmW;cv.height=c2.mmH;cv.mmL=c2;cv.mmOffs=c2.mmOffs;
+    var cv=document.createElement('canvas');cv.width=c2.mmW;cv.height=c2.mmH;cv.mmL=c2;cv.mmOffs=c2.mmOffs;cv.mmAirports=c2.mmAirports;
     mmDrawLayers(cv,c2,mmPosGet());return cv;
   });
 }
@@ -9029,7 +9043,7 @@ function mmTblPages(m){
   return pages;
 }
 function mmTableSheet(sheet,pm,pg,np){   /* pm = one page of the table (default: page 1) */
-  var SH=sheet.height,W=sheet.width,cv=document.createElement('canvas');cv.width=W;cv.height=SH;cv.mmOffs=sheet.mmOffs;
+  var SH=sheet.height,W=sheet.width,cv=document.createElement('canvas');cv.width=W;cv.height=SH;cv.mmOffs=sheet.mmOffs;cv.mmAirports=sheet.mmAirports;
   var c=cv.getContext('2d'),HEAD=122,S=2;
   c.fillStyle='#fff';c.fillRect(0,0,W,SH);
   c.drawImage(sheet,0,0,W,HEAD,0,0,W,HEAD);   /* same title bar: title, UPDATE, badge */
@@ -9142,12 +9156,12 @@ function showMiniMap(cv){
   var dep=(pts[0].name||'START').replace(/[^A-Za-z0-9_-]+/g,'_'),arr=(pts[pts.length-1].name||'END').replace(/[^A-Za-z0-9_-]+/g,'_');
   var fbase='MiniMap_'+dep+'_'+arr;
   var d=document.createElement('div');d.id='miniMapModal';
-  var offList=(sheet.mmOffs||[]).filter(function(p){return isFinite(p.lat)&&isFinite(p.lng);}),skip=mmOffSkip(),skipSet={};   /* only points inside this sheet */
+  var offList=(sheet.mmOffs||[]).concat(sheet.mmAirports||[]).filter(function(p){return isFinite(p.lat)&&isFinite(p.lng);}),skip=mmOffSkip(),skipSet={};   /* only points inside this sheet */
   skip.forEach(function(k){skipSet[k]=1;});
   var nOn=offList.filter(function(p){return !skipSet[mmOffKey(p)];}).length;
   var wpt=offList.length?'<details class="mm-wpt" id="mmWpt"'+(mmWptOpen?' open':'')+'><summary>WPt ('+nOn+'/'+offList.length+')</summary><div class="mm-wpt-list">'+
     '<label><input type="checkbox" id="mmWptAll"'+(nOn===offList.length?' checked':'')+'> <b>ทั้งหมด</b></label>'+
-    offList.map(function(p,i){return '<label><input type="checkbox" data-i="'+i+'"'+(skipSet[mmOffKey(p)]?'':' checked')+'> '+esc(p.name||('WPt '+(i+1)))+'</label>';}).join('')+
+    offList.map(function(p,i){return '<label><input type="checkbox" data-i="'+i+'"'+(skipSet[mmOffKey(p)]?'':' checked')+'> '+esc(p.mmAirport?'สนามบิน · '+p.name+' '+p.airportName+' ('+p.routeNm.toFixed(1)+' NM)':p.name||('WPt '+(i+1)))+'</label>';}).join('')+
     '</div></details> ':'';
   d.innerHTML='<div class="mm-card"><div class="mm-bar"><input id="mmTitleIn" type="text" maxlength="60" placeholder="'+esc(mmTitleDef())+'" style="flex:1;min-width:0;padding:5px 8px;font:600 14px system-ui,sans-serif;border-radius:6px;border:1px solid #666d76;background:#15181c;color:#fff"><button type="button" id="mmClose" class="mm-x">✕</button><span class="mm-btns">'+wpt+
     '<span class="mm-view" style="display:inline-flex;border-radius:6px;overflow:hidden;border:1px solid #666d76"><button type="button" data-v="map" style="border:0;border-radius:0">MINI MAP</button><button type="button" data-v="table" style="border:0;border-radius:0">ตาราง</button></span> '+
@@ -9601,7 +9615,7 @@ function mmPptxShapes(list,k,media){
     return sp('Title',o,null,null,0,o.anchor==='b'?'b':'t',para({t:o.t,sz:o.sz,b:o.b,c:o.c,lh:o.sz*1.2,ctr:false}));
   }).join('');
 }
-function mmOffKey(p){return (p.name||'')+'|'+(+p.lat).toFixed(4)+'|'+(+p.lng).toFixed(4);}
+function mmOffKey(p){return (p.mmAirport?'airport|':'')+(p.name||'')+'|'+(+p.lat).toFixed(4)+'|'+(+p.lng).toFixed(4);}
 function mmOffSkip(){try{var a=JSON.parse(localStorage.getItem('fp-mm-offx')||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
 function exportMiniMap(){
   if(pts.length<2){alert('ต้องมี waypoint อย่างน้อย 2 จุดก่อน export MINI MAP');return;}
