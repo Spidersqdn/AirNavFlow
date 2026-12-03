@@ -775,7 +775,7 @@ td button{padding:0 7px;line-height:22px;color:var(--red);background:none;border
 .wp-rmk{font-weight:400;font-style:italic;opacity:.85}
 .wp-coord{font-size:11px;color:var(--mute);font-family:ui-monospace,Menlo,Consolas,monospace;line-height:1.35;white-space:nowrap}
 .wp-editor .wp-coord,.offroute-tooltip .wp-coord,.mapinfo-popup .wp-coord{color:inherit;opacity:.85;margin:2px 0 4px}
-.ap h4{margin:0 0 4px;font-size:14px}.ap div{font-size:12px;line-height:1.5}.ap button{margin-top:6px;background:#f5b335;color:#1a1200;border:none;font-weight:600;padding:5px 10px}
+.ap h4{margin:0 0 4px;font-size:14px}.ap div{font-size:12px;line-height:1.5}.ap .ap-info{margin-top:6px;max-height:240px;max-height:min(240px,34vh);overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px}.ap .ap-sec{margin:6px 0 2px;font-size:11px;font-weight:700;color:#1f6fb2;border-bottom:1px solid #d5dde5;line-height:1.4}.ap .ap-row{font-size:11.5px;line-height:1.4;font-family:var(--mono);color:#222}.ap .ap-row b{font-family:var(--sans);font-weight:700;color:#111;margin-right:4px}.ap button{margin-top:8px;background:#f5b335;color:#1a1200;border:none;font-weight:600;padding:5px 10px}
 .airspace-popup h4{margin:0 0 5px;font-size:13px;font-family:var(--mono)}
 .airspace-popup pre{background:#30343a;color:#f1f3f5;padding:6px;border-radius:4px;font-size:11px;white-space:pre-wrap;max-height:160px;overflow:auto;font-family:var(--mono);border:1px solid #666d76}
 .notam-pin{width:22px;height:22px;border-radius:50%;background:#ff4d4d;color:#fff;border:2px solid #fff;text-align:center;font:bold 14px/18px sans-serif;box-shadow:0 1px 5px rgba(0,0,0,.5)}
@@ -4403,22 +4403,56 @@ var AP=[
 
 var APX={};
 AP.forEach(function(a){ APX[a[0]]=a; });
+var aptMarkers=[];
+var AD_NAV_RE=/^(NDB|VOR|DVOR|ILS|LOC|DME|TAC|TACAN|VORTAC|VOR\/DME|DVOR\/DME|NDB\/DME|GP)$/;
+var AD_COMM_RE=/^(TWR|GND|APP|DEP|DEL|ATIS|CTAF|RADIO|AFIS|INFO|UNICOM|FSS|ACC|CTR|OPS|RAMP|GROUND|TOWER|APPROACH)$/;
+function buildAirportPopup(a){
+  var extra=a[7]?'<br><span style="color:#8fa8bd">'+esc(a[7])+'</span>':'';
+  var info=(typeof AD_INFO!=='undefined'&&AD_INFO[a[0]])||[];
+  var comms=[],navs=[];
+  info.forEach(function(r){
+    var k=(r[0]||'').toUpperCase(),v=r[1]||'';
+    if(AD_NAV_RE.test(k))navs.push([r[0],v]);
+    else if(AD_COMM_RE.test(k)||(k!=='CTZ'&&k!=='MORSE'&&/\d/.test(v)))comms.push([r[0],v]);
+  });
+  function rowsHtml(list){
+    return list.map(function(r){
+      return '<div class="ap-row">'+(r[0]?'<b>'+esc(r[0])+'</b>':'')+esc(r[1])+'</div>';
+    }).join('');
+  }
+  var detail='';
+  if(comms.length)detail+='<div class="ap-sec">ความถี่ติดต่อ</div>'+rowsHtml(comms);
+  if(navs.length)detail+='<div class="ap-sec">เครื่องช่วยเดินอากาศ</div>'+rowsHtml(navs);
+  return '<div class="ap"><h4>'+esc(a[0])+(a[1]?' / '+esc(a[1]):'')+'</h4>'+
+    '<div>'+esc(a[2])+' จ.'+esc(a[3])+
+    (a[6]?'<br>AD Elev '+a[6]+' ft':'')+extra+'</div>'+
+    (detail?'<div class="ap-info">'+detail+'</div>':'')+
+    '<button type="button">Add ROUTE</button></div>';
+}
+function wireAirportPopup(popup,a){
+  var el=popup&&popup.getElement();
+  if(!el)return;
+  var infoEl=el.querySelector('.ap-info');
+  if(infoEl)L.DomEvent.disableScrollPropagation(infoEl);
+  var btn=el.querySelector('button');
+  if(btn) btn.onclick=function(){addPt(a[4],a[5],a[0]);map.closePopup();};
+}
+function refreshOpenAirportPopups(){
+  aptMarkers.forEach(function(it){
+    if(it.m.isPopupOpen()){
+      it.m.getPopup().update();
+      wireAirportPopup(it.m.getPopup(),it.a);
+    }
+  });
+}
 
 AP.forEach(function(a){
   var m=L.marker([a[4],a[5]],{
     icon:L.divIcon({className:'',html:'<span class="apt">✈ '+esc(a[0])+'</span>',iconSize:[0,0]})
   }).addTo(aptLayer);
-  var extra=a[7]?'<br><span style="color:#8fa8bd">'+esc(a[7])+'</span>':'';
-  m.bindPopup(
-    '<div class="ap"><h4>'+esc(a[0])+(a[1]?' / '+esc(a[1]):'')+'</h4>'+
-    '<div>'+esc(a[2])+' จ.'+esc(a[3])+
-    (a[6]?'<br>AD Elev '+a[6]+' ft':'')+extra+'</div>'+
-    '<button type="button">Add ROUTE</button></div>'
-  );
-  m.on('popupopen',function(e){
-    var btn=e.popup.getElement().querySelector('button');
-    if(btn) btn.onclick=function(){addPt(a[4],a[5],a[0]);map.closePopup();};
-  });
+  m.bindPopup(function(){return buildAirportPopup(a);},{maxWidth:300});
+  m.on('popupopen',function(e){wireAirportPopup(e.popup,a);});
+  aptMarkers.push({m:m,a:a});
 });
 
 /*
@@ -7840,6 +7874,7 @@ function loadAdInfoFile(){
       (got[id]=got[id]||[]).push([(f[1]||'').toUpperCase(),f.slice(2).join(' | ')]);
     });
     AD_INFO=got;
+    refreshOpenAirportPopups();
   }).catch(function(){});
 }
 var RWY_INFO={};   /* ICAO -> [[endA,endB],...] from DataBase/CoWork/RWY.txt, end = {id,brg,dim,lat,lng} */
