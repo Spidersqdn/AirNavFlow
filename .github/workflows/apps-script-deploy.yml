@@ -1,0 +1,29 @@
+name: Apps Script deploy
+# Pushes GoogleAppScripts/ to the Google Apps Script project when it changes on main.
+# Secrets: CLASPRC_JSON (contents of ~/.clasprc.json), APPS_SCRIPT_ID.
+on:
+  push:
+    branches: [main]
+    paths: ['GoogleAppScripts/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g @google/clasp
+      - name: Configure clasp
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+        run: |
+          umask 077
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          printf '{"scriptId":"%s","rootDir":""}' "$APPS_SCRIPT_ID" > GoogleAppScripts/.clasp.json
+      - run: clasp push --force
+        working-directory: GoogleAppScripts
