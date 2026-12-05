@@ -25,9 +25,10 @@ manifest.webmanifest, icons/
 data/*.txt            editable data, pipe-separated "a | b | c", "#" = comment
 notam/                NOTAMyyMMMdd.txt + latest.txt (written by automation)
 map/                  empty fallback; real pmtiles live in DataBase
-tools/                notam-gmail.gs (Apps Script) + AUTOMATION-TH.md
+gas/                  deployed Google Apps Script source and manifest
+tools/                notam-gmail.gs (manual setup) + AUTOMATION-TH.md
 KM/                   knowledge notes; start at KM/README.md
-.github/workflows/    build-map-and-deploy.yml, cowork-sync.yml, notam-import.yml
+.github/workflows/    build-map-and-deploy.yml, cowork-sync.yml, notam-import.yml, apps-script-deploy.yml
 .github/scripts/      notam_import.py
 ```
 
@@ -64,11 +65,12 @@ KM/                   knowledge notes; start at KM/README.md
 | build-map-and-deploy | DataBase | push, 2nd of month, manual | build pmtiles, indexes, deploy |
 | cowork-sync | AirNavFlow | every 6 h | copy CoWork files to data/, redeploy |
 | notam-import | AirNavFlow | push to notam/inbox/**, daily 01:00 UTC | convert NOTAM, keep 3 days |
+| apps-script-deploy | AirNavFlow | changes under gas/ on main / manual | push Apps Script source with clasp |
 | aip-watch | DataBase | Mon 07:00 + 11:00 UTC | new AIRAC -> CoWork/AIP/ + Issue |
 
 - Pages Source = "GitHub Actions" in both repos.
 - A push made with `GITHUB_TOKEN` does not trigger other workflows: call `gh workflow run` after.
-- NOTAM path: Google Apps Script (`tools/notam-gmail.gs`, hourly) reads Gmail from
+- NOTAM path: Google Apps Script (`gas/Code.js`, hourly) reads Gmail from
   `rtafbaseopr@gmail.com` (.docx attachment) -> commits `notam/inbox/<id>.json` -> notam-import
   writes `notam/NOTAMyyMMMdd.txt` + `latest.txt`; app auto-loads into layer "Imported NOTAM".
 - AEROTHAI NOTAM site needs login: never use or ask for credentials.
