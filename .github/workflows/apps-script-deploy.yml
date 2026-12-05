@@ -1,10 +1,10 @@
 name: Apps Script deploy
-# Pushes GoogleAppScripts/ to the Google Apps Script project when it changes on main.
+# Pushes gas/ to the Google Apps Script project when it changes on main.
 # Secrets: CLASPRC_JSON (contents of ~/.clasprc.json), APPS_SCRIPT_ID.
 on:
   push:
     branches: [main]
-    paths: ['GoogleAppScripts/**']
+    paths: ['gas/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,6 +24,6 @@ jobs:
         run: |
           umask 077
           printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
-          printf '{"scriptId":"%s","rootDir":""}' "$APPS_SCRIPT_ID" > GoogleAppScripts/.clasp.json
+          printf '{"scriptId":"%s","rootDir":""}' "$APPS_SCRIPT_ID" > gas/.clasp.json
       - run: clasp push --force
-        working-directory: GoogleAppScripts
+        working-directory: gas
