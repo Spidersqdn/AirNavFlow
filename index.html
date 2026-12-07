@@ -695,9 +695,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
   --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;background:var(--ink);color:var(--text);font-family:var(--sans)}
-body{display:flex;flex-direction:row;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
-#panel{width:var(--panel-w,390px);flex:none;display:flex;flex-direction:column;background:#3d4249;border-right:1px solid var(--line);overflow-y:auto}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--ink);color:var(--text);font-family:var(--sans)}
+body{position:fixed;top:0;left:0;right:0;width:100%;display:flex;flex-direction:row;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+#panel{width:var(--panel-w,390px);flex:none;display:flex;flex-direction:column;background:#3d4249;border-right:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #mapwrap{flex:1;position:relative;min-width:0}
 #map{position:absolute;inset:0;background:#555b63;cursor:crosshair}
 header{padding:16px 18px 12px;border-bottom:1px solid var(--line)}
@@ -796,9 +796,10 @@ td button{padding:0 7px;line-height:22px;color:var(--red);background:none;border
 @media (max-width:760px){
   .big{font-size:30px}
 }
-/* Touch menu: allow scrolling, but no page pinch/double-tap zoom or iOS input zoom. */
+/* Touch menu: allow scrolling inside #panel only; lock non-scrollable chrome so dragging never moves the app. */
 @media (any-pointer:coarse){
-  #panel,#navDock,.nav-track{touch-action:pan-x pan-y}
+  #panel{touch-action:pan-y}
+  #navDock,#panelToggle,#status{touch-action:none}
   html,body{touch-action:manipulation}
   #panel input,#panel select,#panel textarea{font-size:16px}
 }
@@ -4196,6 +4197,23 @@ var map=L.map('map',{center:[13.5,101],zoom:6,layers:[sat],worldCopyJump:true});
     try{map.invalidateSize();}catch(e){}
   }
   fit();window.addEventListener('resize',fit);window.addEventListener('orientationchange',function(){setTimeout(fit,300);});
+})();
+/* Prevent iOS Safari / standalone PWA from dragging or rubber-banding the whole app on touch drag */
+(function(){
+  document.addEventListener('touchmove',function(e){
+    if(e.touches.length>1)return;
+    var el=e.target;
+    if(el&&el.nodeType!==1)el=el.parentElement;
+    if(el&&el.closest&&el.closest('#map,#chartViewer,#mmLive,input[type="range"],textarea'))return;
+    while(el&&el!==document.body&&el!==document.documentElement){
+      var st=window.getComputedStyle(el);
+      var oy=st.overflowY,ox=st.overflowX;
+      if(((oy==='auto'||oy==='scroll')&&el.scrollHeight>el.clientHeight)||
+         ((ox==='auto'||ox==='scroll')&&el.scrollWidth>el.clientWidth))return;
+      el=el.parentElement;
+    }
+    e.preventDefault();
+  },{passive:false});
 })();
 /* Desktop: drag #panelResizer to set the menu width; phone portrait: NAVIGATION TRACKING moves to #navDock */
 (function(){
