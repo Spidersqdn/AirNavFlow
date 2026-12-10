@@ -1,3 +1,5 @@
 <strings>
     <string id="AppName">AirNavFlow</string>
+    <string id="RouteTitle">ROUTE</string>
+    <string id="RoutePrompt">Paste from AirNavFlow EXPORT GARMIN</string>
 </strings>

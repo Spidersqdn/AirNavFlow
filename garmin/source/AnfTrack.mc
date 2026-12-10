@@ -3,6 +3,7 @@
 // UP = TRACK start/pause, DOWN = ROUTE (flown track on MAP) on/off, hold UP = menu: EXPORT (save activity
 // to Garmin Connect, export GPX there) / RESET / SYNC DATA.
 import Toybox.Activity;
+import Toybox.Application;
 import Toybox.ActivityRecording;
 import Toybox.Graphics;
 import Toybox.Lang;
@@ -32,8 +33,64 @@ class AnfTrack {
     var mVsi = null;        // ft/min
     var mHist = [];         // [[ms, ft], ...] last ~6 s for VSI
     var mHdgM = null;       // heading, degrees magnetic
+    var mWpts = [];         // route from Settings: [[name, lat, lon], ...]
+    var mNext = 0;          // index of the next waypoint
+    var mNextNm = null;
+    var mNextBrg = null;    // degrees true
 
     function initialize() {
+        loadRoute();
+    }
+
+    // "NAME lat lon;NAME lat lon" from AirNavFlow EXPORT GARMIN (copied to the clipboard there)
+    function loadRoute() {
+        mWpts = [];
+        mNext = 0;
+        var txt = Application.Properties.getValue("route");
+        if (txt == null || !(txt instanceof String)) { return; }
+        var parts = split(txt, ";");
+        for (var i = 0; i < parts.size(); i++) {
+            var f = split(parts[i], " ");
+            if (f.size() >= 3) {
+                var la = f[1].toFloat();
+                var lo = f[2].toFloat();
+                if (la != null && lo != null) { mWpts.add([f[0], la, lo]); }
+            }
+        }
+    }
+
+    function split(str, sep) {
+        var out = [];
+        var rest = str;
+        while (true) {
+            var k = rest.find(sep);
+            if (k == null) {
+                if (rest.length() > 0) { out.add(rest); }
+                break;
+            }
+            if (k > 0) { out.add(rest.substring(0, k)); }
+            rest = rest.substring(k + sep.length(), rest.length());
+        }
+        return out;
+    }
+
+    // next waypoint: passed when inside 0.5 NM, or when the following one is closer than this one is to it
+    function updateNext(lat, lon) {
+        if (lat == null || mNext >= mWpts.size()) { mNextNm = null; mNextBrg = null; return; }
+        var w = mWpts[mNext];
+        var d = nm(lat, lon, w[1], w[2]);
+        if (d < 0.5 && mNext < mWpts.size() - 1) {
+            mNext += 1;
+            w = mWpts[mNext];
+            d = nm(lat, lon, w[1], w[2]);
+        }
+        mNextNm = d;
+        var r = Math.PI / 180.0;
+        var dl = (w[2] - lon) * r;
+        var y = Math.sin(dl) * Math.cos(w[1] * r);
+        var x = Math.cos(lat * r) * Math.sin(w[1] * r) - Math.sin(lat * r) * Math.cos(w[1] * r) * Math.cos(dl);
+        var b = Math.toDegrees(Math.atan2(y, x));
+        mNextBrg = b < 0 ? b + 360 : b;
     }
 
     function onPos(info as Position.Info, lat, lon, gsKt) {
@@ -41,6 +98,7 @@ class AnfTrack {
         if (info.altitude != null) {
             mAltFt = info.altitude * 3.28084;
         }
+        updateNext(lat, lon);
         if (!mOn || lat == null) { return; }
         if (mPrev == null) {
             mPrev = [lat, lon];
@@ -123,6 +181,32 @@ class AnfTrack {
         mMsg = "RESET";
     }
 
+    // planned route on MAP: white line, next waypoint green
+    function drawWpts(dc, cx, cy, kx, ky, lat0, lon0) {
+        if (mWpts.size() == 0) { return; }
+        dc.setPenWidth(2);
+        var px = null;
+        var py = null;
+        for (var i = 0; i < mWpts.size(); i++) {
+            var w = mWpts[i];
+            var qx = cx + (w[2] - lon0) * kx;
+            var qy = cy - (w[1] - lat0) * ky;
+            if (px != null) {
+                dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+                dc.drawLine(px, py, qx, qy);
+            }
+            dc.setColor(i == mNext ? Graphics.COLOR_GREEN : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawRectangle(qx - 4, qy - 4, 9, 9);
+            if (i == mNext) {
+                dc.drawText(qx + 7, qy + 2, Graphics.FONT_XTINY, w[0], Graphics.TEXT_JUSTIFY_LEFT);
+                dc.drawLine(cx, cy, qx, qy);
+            }
+            px = qx;
+            py = qy;
+        }
+        dc.setPenWidth(1);
+    }
+
     // flown track on MAP (same flat projection as airspace)
     function drawPath(dc, cx, cy, kx, ky, lat0, lon0) {
         if (!mRoute || mPath.size() < 2) { return; }
@@ -189,6 +273,30 @@ class AnfTrack {
         dc.setColor(Graphics.COLOR_BLUE, Graphics.COLOR_TRANSPARENT);
         var py = cy - r + 14;
         dc.fillPolygon([[cx, py], [cx - 7, py + 18], [cx + 7, py + 18]]);
+
+        // green arrow on the bezel toward the next waypoint (clamped to the tape edge)
+        if (mNextBrg != null && mHdgM != null) {
+            var rel = mNextBrg - (mHdgM + MAG_VAR);
+            while (rel > 180) { rel -= 360; }
+            while (rel < -180) { rel += 360; }
+            var edge = rel > 70 || rel < -70;
+            if (rel > 70) { rel = 70; }
+            if (rel < -70) { rel = -70; }
+            var ar = Math.toRadians(rel);
+            var sx2 = Math.sin(ar);
+            var cy2 = Math.cos(ar);
+            // perpendicular for the arrow width
+            var nx = cy2;
+            var ny = sx2;
+            var tipR = r - 4;
+            var baseR = r - 30;
+            var tx = cx + tipR * sx2;
+            var ty = cy - tipR * cy2;
+            var bx = cx + baseR * sx2;
+            var by = cy - baseR * cy2;
+            dc.setColor(edge ? Graphics.COLOR_ORANGE : Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
+            dc.fillPolygon([[tx, ty], [bx + 9 * nx, by + 9 * ny], [bx - 9 * nx, by - 9 * ny]]);
+        }
     }
 
     function drawArrow(dc, x, y, up) {
@@ -252,8 +360,16 @@ class AnfTrack {
         }
         dc.drawText(cx, h * 0.815, NF, tt, VC);
 
-        // status
-        if (mOn) {
+        // next waypoint (green) and REC dot
+        if (mNextNm != null) {
+            var nt = mWpts[mNext][0] + " " + (mNextNm < 100 ? mNextNm.format("%.1f") : mNextNm.format("%d")) + "NM";
+            dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, h * 0.915, Graphics.FONT_XTINY, nt, VC);
+            if (mOn) {
+                dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+                dc.fillCircle(cx - dc.getTextWidthInPixels(nt, Graphics.FONT_XTINY) / 2 - 8, h * 0.915, 4);
+            }
+        } else if (mOn) {
             dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, h * 0.92, Graphics.FONT_XTINY, "REC", VC);
         } else if (!mMsg.equals("")) {

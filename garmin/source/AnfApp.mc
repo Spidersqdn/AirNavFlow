@@ -27,6 +27,14 @@ class AnfApp extends Application.AppBase {
         }
     }
 
+    // ROUTE pasted in Garmin Connect > Connect IQ apps > AirNavFlow > Settings
+    function onSettingsChanged() {
+        if (mView != null) {
+            mView.mTrk.loadRoute();
+            WatchUi.requestUpdate();
+        }
+    }
+
     function getInitialView() {
         mView = new AnfView();
         return [mView, new AnfDelegate(mView)];

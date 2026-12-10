@@ -14,6 +14,10 @@
 - TRACK (หน้าตาแบบ D2): วงทิศ + HDG °M, GS (KT) | BARO ALT (FT), UTC | VSI (ft/min), TIMER (เวลาบิน)
   - UP = TRACK เริ่ม/หยุด, DOWN = ROUTE (เส้นสีชมพูที่บินจริงบน MAP) เปิด/ปิด
   - กดค้าง UP = เมนู EXPORT (บันทึกเป็น Activity ใน Garmin Connect แล้ว export GPX จากที่นั่น) / RESET / SYNC DATA
+- **ลูกศรเขียวไป Next Waypoint** (หน้า TRACK บนวงทิศ, หน้า MAP เส้นขาว + จุดเขียว): ใส่เส้นทางครั้งเดียวต่อเที่ยว
+  1. AirNavFlow > EXPORT > GARMIN > กด EXPORT (แอปคัดลอกข้อความเส้นทางให้อัตโนมัติ)
+  2. Garmin Connect (มือถือ) > อุปกรณ์ > แอป Connect IQ > AirNavFlow > Settings > ROUTE > วาง > Save
+  3. ผ่านจุดเมื่อเข้าใกล้ 0.5 NM แล้วเปลี่ยนเป็นจุดถัดไปเอง (ลูกศรส้ม = Wpt อยู่นอกวงทิศ ±70°)
 - BRG เป็นทิศจริง (°T)
 
 ## Build + ติดตั้ง (Windows 11 ครั้งแรก)

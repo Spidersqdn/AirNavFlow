@@ -236,6 +236,7 @@ class AnfView extends WatchUi.View {
         }
 
         drawAirspace(dc, cx, cy, s, rng);
+        mTrk.drawWpts(dc, cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s, mLat, mLon);
         mTrk.drawPath(dc, cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s, mLat, mLon);
 
         // airports inside the range

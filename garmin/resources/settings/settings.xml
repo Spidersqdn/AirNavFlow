@@ -1,0 +1,5 @@
+<settings>
+    <setting propertyKey="@Properties.route" title="@Strings.RouteTitle" prompt="@Strings.RoutePrompt">
+        <settingConfig type="alphaNumeric"/>
+    </setting>
+</settings>
