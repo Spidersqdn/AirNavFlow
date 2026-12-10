@@ -37,6 +37,8 @@ class AnfTrack {
     var mOff = [];          // off-route Wpts (after '|'): [[name, lat, lon], ...]
     var mNext = 0;          // index of the next waypoint
     var mNextNm = null;
+    var mLat = null;        // last position
+    var mLon = null;
     var mNextBrg = null;    // degrees true
 
     function initialize() {
@@ -93,16 +95,31 @@ class AnfTrack {
             d = nm(lat, lon, w[1], w[2]);
         }
         mNextNm = d;
+        mNextBrg = brg(lat, lon, w[1], w[2]);
+    }
+
+    // initial great-circle bearing, degrees true
+    function brg(a1, o1, a2, o2) {
         var r = Math.PI / 180.0;
-        var dl = (w[2] - lon) * r;
-        var y = Math.sin(dl) * Math.cos(w[1] * r);
-        var x = Math.cos(lat * r) * Math.sin(w[1] * r) - Math.sin(lat * r) * Math.cos(w[1] * r) * Math.cos(dl);
+        var dl = (o2 - o1) * r;
+        var y = Math.sin(dl) * Math.cos(a2 * r);
+        var x = Math.cos(a1 * r) * Math.sin(a2 * r) - Math.sin(a1 * r) * Math.cos(a2 * r) * Math.cos(dl);
         var b = Math.toDegrees(Math.atan2(y, x));
-        mNextBrg = b < 0 ? b + 360 : b;
+        return b < 0 ? b + 360 : b;
+    }
+
+    // HSI page UP/DOWN: previous / next waypoint
+    function stepWpt(dir) {
+        if (mWpts.size() == 0) { return; }
+        mNext += dir;
+        if (mNext < 0) { mNext = 0; }
+        if (mNext >= mWpts.size()) { mNext = mWpts.size() - 1; }
+        updateNext(mLat, mLon);
     }
 
     function onPos(info as Position.Info, lat, lon, gsKt) {
         mGs = gsKt;
+        if (lat != null) { mLat = lat; mLon = lon; }
         if (info.altitude != null) {
             mAltFt = info.altitude * 3.28084;
         }

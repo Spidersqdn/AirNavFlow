@@ -21,7 +21,7 @@ class AnfView extends WatchUi.View {
     var mLon = null;
     var mHdg = null;    // degrees true, only when moving
     var mGsKt = 0.0;
-    var mMode = 0;      // 0 MAP, 1 NEAREST, 2 INFO, 3 TRACK
+    var mMode = 0;      // 0 MAP, 1 NEAREST, 2 INFO, 3 TRACK, 4 HSI
     var mTrk = null;
     var mTimer = null;
     var mBlink = true;  // own-ship dot on MAP
@@ -43,7 +43,7 @@ class AnfView extends WatchUi.View {
     function onTick() as Void {
         mTrk.tick();
         mBlink = !mBlink;
-        if (mMode == 3 || mMode == 0) { WatchUi.requestUpdate(); }
+        if (mMode == 3 || mMode == 0 || mMode == 4) { WatchUi.requestUpdate(); }
     }
 
     // ---------- data ----------
@@ -169,7 +169,7 @@ class AnfView extends WatchUi.View {
 
     // ---------- buttons ----------
     function nextMode() {
-        mMode = (mMode + 1) % 4;
+        mMode = (mMode + 1) % 5;
         mScroll = 0;
         WatchUi.requestUpdate();
     }
@@ -185,6 +185,8 @@ class AnfView extends WatchUi.View {
             if (mSel >= N_NEAR) { mSel = N_NEAR - 1; }
         } else if (mMode == 3) {
             if (dir < 0) { mTrk.toggle(); } else { mTrk.toggleRoute(); }
+        } else if (mMode == 4) {
+            mTrk.stepWpt(dir);
         } else {
             mScroll = mScroll + dir;
             if (mScroll < 0) { mScroll = 0; }
@@ -211,8 +213,10 @@ class AnfView extends WatchUi.View {
             drawNear(dc);
         } else if (mMode == 2) {
             drawInfo(dc);
-        } else {
+        } else if (mMode == 3) {
             mTrk.draw(dc);
+        } else {
+            drawHsi(dc, mTrk);
         }
     }
 

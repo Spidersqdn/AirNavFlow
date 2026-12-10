@@ -8,7 +8,7 @@
 **ข้อมูลสนามบิน:** แอป AirNavFlow บนนาฬิกา (โฟลเดอร์นี้)
 - ข้อมูลจาก `data/garmin-airports.json` (สร้างอัตโนมัติตอน deploy จาก AP ใน index.html + data/AD.txt + data/RWY.txt)
 - กดค้าง UP = SYNC (ต้องต่อมือถือที่มีเน็ต) ข้อมูลเก็บในนาฬิกา ใช้ตอนบินแบบออฟไลน์ได้
-- START = สลับหน้า MAP → NEAREST → INFO → TRACK
+- START = สลับหน้า MAP → NEAREST → INFO → TRACK → HSI
 - UP/DOWN: MAP = ซูม 5-80 NM | NEAREST = เลือกสนาม | INFO = เลื่อนบรรทัด
 - MAP: north-up, เครื่องบินม่วงในวงกลมขาว = สนามบิน, สามเหลี่ยมน้ำเงิน = Off-Route Wpt, จุดวงกลมเหลืองกระพริบ = เรา (เส้นเหลืองชี้ทิศ track เมื่อ GS > 5 kt), Airspace จาก AIRSPACES_DB: แดง = P, ส้ม = R, ชมพู = D
 - TRACK (หน้าตาแบบ D2): วงทิศ + HDG °M, GS (KT) | BARO ALT (FT), UTC | VSI (ft/min), TIMER (เวลาบิน)
@@ -18,6 +18,7 @@
   1. AirNavFlow > EXPORT > GARMIN > กด EXPORT (แอปคัดลอกข้อความเส้นทางให้อัตโนมัติ)
   2. Garmin Connect (มือถือ) > อุปกรณ์ > แอป Connect IQ > AirNavFlow > Settings > ROUTE > วาง > Save
   3. ผ่านจุดเมื่อเข้าใกล้ 0.5 NM แล้วเปลี่ยนเป็นจุดถัดไปเอง (ลูกศรส้ม = Wpt อยู่นอกวงทิศ ±70°)
+- HSI (แบบ D2): วงทิศหมุนตามหัว, ลูกศร course สีชมพูของ leg ปัจจุบัน + CDI (1 จุด = 1 NM), XTE, Wpt ถัดไป + NM, ETE, ฮ. Black Hawk กลางจอ; UP/DOWN = Wpt ก่อน/ถัดไป
 - BRG เป็นทิศจริง (°T)
 
 ## Build + ติดตั้ง (Windows 11 ครั้งแรก)

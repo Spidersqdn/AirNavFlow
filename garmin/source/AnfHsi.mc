@@ -1,0 +1,152 @@
+// Page 5 HSI (SPD 2026-12-10, like the D2 HSI page): heading-up compass card, magenta course arrow + CDI bar
+// on the active leg, heading box, GPS / XTE / next Wpt + NM / ETE, Black Hawk in the centre.
+// UP / DOWN = previous / next waypoint.
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Math;
+
+const HSI_MAG = 0xFF00FF;
+const CDI_NM_PER_DOT = 1.0;   // 2 dots each side = 2 NM full scale
+
+function hsiNorm(a) {
+    while (a < 0) { a += 360; }
+    while (a >= 360) { a -= 360; }
+    return a;
+}
+
+// [dtk deg true, xte NM (+ = right of course)] for the active leg
+function hsiLeg(trk) {
+    var n = trk.mNext;
+    if (trk.mLat == null || n >= trk.mWpts.size()) { return null; }
+    var b = trk.mWpts[n];
+    if (n == 0) {
+        return [trk.mNextBrg, 0.0];   // no previous point: direct to the first Wpt
+    }
+    var a = trk.mWpts[n - 1];
+    var r = Math.PI / 180.0;
+    var dtk = trk.brg(a[1], a[2], b[1], b[2]);
+    var d13 = trk.nm(a[1], a[2], trk.mLat, trk.mLon) / 3440.065;
+    var t13 = trk.brg(a[1], a[2], trk.mLat, trk.mLon);
+    var xte = Math.asin(Math.sin(d13) * Math.sin((t13 - dtk) * r)) * 3440.065;
+    return [dtk, xte];
+}
+
+function hsiHeli(dc, x, y, color) {
+    var body = [[0, -11], [2, -10], [3, -7], [3, 2], [1.5, 5], [1, 14], [4, 15], [4, 16.5], [-4, 16.5], [-4, 15], [-1, 14], [-1.5, 5], [-3, 2], [-3, -7], [-2, -10]];
+    var pts = [];
+    for (var i = 0; i < body.size(); i++) {
+        pts.add([x + body[i][0] * 1.2, y + body[i][1] * 1.2]);
+    }
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    dc.fillPolygon(pts);
+    dc.drawCircle(x, y, 15);
+    dc.setPenWidth(2);
+    dc.drawLine(x - 11, y - 11, x + 11, y + 11);
+    dc.drawLine(x - 11, y + 11, x + 11, y - 11);
+    dc.drawLine(x - 6, y + 16, x - 6, y + 23);   // tail rotor
+    dc.setPenWidth(1);
+}
+
+function drawHsi(dc, trk) {
+    var w = dc.getWidth();
+    var h = dc.getHeight();
+    var cx = w / 2;
+    var cy = h / 2;
+    var r = cx - 6;
+    var VC = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+    var hd = trk.mHdgM == null ? 0.0 : trk.mHdgM;
+
+    // compass card, heading up: bearing b (M) is drawn at screen angle b - hd
+    for (var b = 0; b < 360; b += 5) {
+        var a = Math.toRadians(b - hd);
+        var sx = Math.sin(a);
+        var cs = Math.cos(a);
+        var len = b % 10 == 0 ? 12 : 6;
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(cx + r * sx, cy - r * cs, cx + (r - len) * sx, cy - (r - len) * cs);
+        if (b % 30 == 0) {
+            var lbl = b == 0 ? "N" : (b == 90 ? "E" : (b == 180 ? "S" : (b == 270 ? "W" : (b / 10).toString())));
+            dc.setColor(b % 90 == 0 ? Graphics.COLOR_RED : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx + (r - 28) * sx, cy - (r - 28) * cs, Graphics.FONT_TINY, lbl, VC);
+        }
+    }
+    // inner ring
+    var ri = (r * 0.55).toNumber();
+    dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+    dc.drawCircle(cx, cy, ri);
+
+    // heading box + lubber line
+    var hb = hsiNorm(hd).toNumber().format("%03d") + "°";
+    var bw = dc.getTextWidthInPixels(hb, Graphics.FONT_TINY) + 10;
+    dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+    dc.fillRectangle(cx - bw / 2, 4, bw, 24);
+    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+    dc.drawRectangle(cx - bw / 2, 4, bw, 24);
+    dc.drawText(cx, 16, Graphics.FONT_TINY, hb, VC);
+    dc.fillPolygon([[cx, 34], [cx - 5, 28], [cx + 5, 28]]);
+
+    // course arrow + CDI
+    var leg = hsiLeg(trk);
+    if (leg != null && leg[0] != null) {
+        var crsM = hsiNorm(leg[0] - MAG_VAR);
+        var a2 = Math.toRadians(crsM - hd);
+        var ux = Math.sin(a2);
+        var uy = -Math.cos(a2);
+        var px = -uy;   // right of course on screen
+        var py = ux;
+        var dot = ri / 3.0;
+        // CDI dots
+        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        for (var k = -2; k <= 2; k++) {
+            if (k != 0) { dc.drawCircle(cx + k * dot * px, cy + k * dot * py, 3); }
+        }
+        dc.setColor(HSI_MAG, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(4);
+        // head (with arrowhead) and tail
+        dc.drawLine(cx + ri * 1.05 * ux, cy + ri * 1.05 * uy, cx + (r - 16) * ux, cy + (r - 16) * uy);
+        dc.drawLine(cx - ri * 1.05 * ux, cy - ri * 1.05 * uy, cx - (r - 6) * ux, cy - (r - 6) * uy);
+        var tx = cx + (r - 4) * ux;
+        var ty = cy + (r - 4) * uy;
+        dc.fillPolygon([[tx, ty], [tx - 18 * ux + 8 * px, ty - 18 * uy + 8 * py], [tx - 18 * ux - 8 * px, ty - 18 * uy - 8 * py]]);
+        // deviation bar: aircraft right of course -> bar shows left
+        var x = leg[1];
+        if (x > 2 * CDI_NM_PER_DOT) { x = 2 * CDI_NM_PER_DOT; }
+        if (x < -2 * CDI_NM_PER_DOT) { x = -2 * CDI_NM_PER_DOT; }
+        var off = -x / CDI_NM_PER_DOT * dot;
+        var ox = cx + off * px;
+        var oy = cy + off * py;
+        dc.drawLine(ox - ri * 0.95 * ux, oy - ri * 0.95 * uy, ox + ri * 0.95 * ux, oy + ri * 0.95 * uy);
+        dc.setPenWidth(1);
+    }
+
+    // centre: Black Hawk, nose up (heading-up display)
+    hsiHeli(dc, cx, cy, Graphics.COLOR_WHITE);
+
+    // corner data
+    var lx = w * 0.28;
+    var rx = w * 0.72;
+    dc.setColor(HSI_MAG, Graphics.COLOR_TRANSPARENT);
+    dc.drawText(lx, h * 0.36, Graphics.FONT_XTINY, "GPS", VC);
+    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+    dc.drawText(rx, h * 0.33, Graphics.FONT_XTINY, "XTE", VC);
+    dc.drawText(rx, h * 0.62, Graphics.FONT_XTINY, "ETE", VC);
+    dc.setColor(HSI_MAG, Graphics.COLOR_TRANSPARENT);
+    if (leg != null) {
+        var xa = leg[1] < 0 ? -leg[1] : leg[1];
+        dc.drawText(rx, h * 0.39, Graphics.FONT_XTINY, xa.format("%.1f") + "NM" + (leg[1] > 0.05 ? " R" : (leg[1] < -0.05 ? " L" : "")), VC);
+    } else {
+        dc.drawText(rx, h * 0.39, Graphics.FONT_XTINY, "---", VC);
+    }
+    if (trk.mNextNm != null) {
+        dc.drawText(lx, h * 0.62, Graphics.FONT_XTINY, trk.mWpts[trk.mNext][0], VC);
+        dc.drawText(lx, h * 0.68, Graphics.FONT_XTINY, trk.mNextNm.format("%.1f") + "NM", VC);
+        var ete = "--:--";
+        if (trk.mGs != null && trk.mGs > 5) {
+            var sec = (trk.mNextNm / trk.mGs * 3600).toNumber();
+            ete = sec >= 3600 ? (sec / 3600) + ":" + ((sec / 60) % 60).format("%02d") + "h" : (sec / 60) + ":" + (sec % 60).format("%02d");
+        }
+        dc.drawText(rx, h * 0.68, Graphics.FONT_XTINY, ete, VC);
+    } else {
+        dc.drawText(lx, h * 0.62, Graphics.FONT_XTINY, "NO ROUTE", VC);
+    }
+}

@@ -49,7 +49,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         mV = v;
     }
 
-    // START/SELECT: MAP -> NEAREST -> INFO -> TRACK -> MAP
+    // START/SELECT: MAP -> NEAREST -> INFO -> TRACK -> HSI -> MAP
     function onSelect() {
         mV.mPick = null;
         mV.nextMode();
