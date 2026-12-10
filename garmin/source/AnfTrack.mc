@@ -134,44 +134,43 @@ class AnfTrack {
         dc.setPenWidth(1);
     }
 
+    // 3 rows, small labels + big numbers: GS (KT) / DIST (NM) | ALT (FT) / FLT TIME
     function draw(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var cx = w / 2;
-        // header: TRACK state (yellow tone like the app panel)
-        dc.setColor(mOn ? Graphics.COLOR_RED : Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, 18, Graphics.FONT_XTINY, mOn ? "REC  TRACK ON" : "TRACK OFF", Graphics.TEXT_JUSTIFY_CENTER);
-
-        var bw = (w * 0.38).toNumber();
-        var bh = (h * 0.22).toNumber();
-        var gap = 6;
-        var x1 = cx - bw - gap / 2;
-        var x2 = cx + gap / 2;
-        var y1 = (h * 0.23).toNumber();
-        var y2 = y1 + bh + gap;
+        var VC = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         var t = seconds();
         var tt = (t / 3600).format("%02d") + ":" + ((t / 60) % 60).format("%02d") + ":" + (t % 60).format("%02d");
-        drawBox(dc, x1, y1, bw, bh, "DISTANCE", mDist.format("%.1f") + " NM");
-        drawBox(dc, x2, y1, bw, bh, "GS", mGs == null ? "--- KT" : mGs.toNumber() + " KT");
-        drawBox(dc, x1, y2, bw, bh, "ALTITUDE", mAltFt == null ? "--- FT" : mAltFt.toNumber() + " FT");
-        drawBox(dc, x2, y2, bw, bh, "FLT TIME", tt);
 
-        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, y2 + bh + 8, Graphics.FONT_XTINY, "UP TRACK  DN ROUTE " + (mRoute ? "ON" : "OFF"), Graphics.TEXT_JUSTIFY_CENTER);
-        dc.drawText(cx, y2 + bh + 30, Graphics.FONT_XTINY, "HOLD UP: EXPORT/RESET", Graphics.TEXT_JUSTIFY_CENTER);
-        if (!mMsg.equals("")) {
-            dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, h - 34, Graphics.FONT_XTINY, mMsg, Graphics.TEXT_JUSTIFY_CENTER);
-        }
-    }
+        // status
+        dc.setColor(mOn ? Graphics.COLOR_RED : Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, h * 0.07, Graphics.FONT_XTINY, mOn ? "REC" : (mRoute ? "TRACK OFF  ROUTE ON" : "TRACK OFF  ROUTE OFF"), VC);
 
-    function drawBox(dc, x, y, w, h, label, value) {
+        // separators
         dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawRoundedRectangle(x, y, w, h, 6);
+        dc.drawLine(w * 0.06, h * 0.40, w * 0.94, h * 0.40);
+        dc.drawLine(w * 0.06, h * 0.67, w * 0.94, h * 0.67);
+        dc.drawLine(cx, h * 0.42, cx, h * 0.65);
+
+        // labels
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x + w / 2, y + 2, Graphics.FONT_XTINY, label, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(cx, h * 0.15, Graphics.FONT_XTINY, "GS (KT)", VC);
+        dc.drawText(cx - w / 4, h * 0.45, Graphics.FONT_XTINY, "DIST (NM)", VC);
+        dc.drawText(cx + w / 4, h * 0.45, Graphics.FONT_XTINY, "ALT (FT)", VC);
+        dc.drawText(cx, h * 0.71, Graphics.FONT_XTINY, "FLT TIME", VC);
+
+        // numbers
         dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x + w / 2, y + h / 2 + 2, Graphics.FONT_TINY, value, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(cx, h * 0.29, Graphics.FONT_NUMBER_MEDIUM, mGs == null ? "---" : mGs.toNumber().toString(), VC);
+        dc.drawText(cx - w / 4, h * 0.57, Graphics.FONT_NUMBER_MILD, mDist.format("%.1f"), VC);
+        dc.drawText(cx + w / 4, h * 0.57, Graphics.FONT_NUMBER_MILD, mAltFt == null ? "---" : mAltFt.toNumber().toString(), VC);
+        dc.drawText(cx, h * 0.82, Graphics.FONT_NUMBER_MILD, tt, VC);
+
+        if (!mMsg.equals("") && !mMsg.equals("REC")) {
+            dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, h * 0.93, Graphics.FONT_XTINY, mMsg, VC);
+        }
     }
 }
 
