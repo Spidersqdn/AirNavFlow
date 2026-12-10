@@ -263,16 +263,16 @@ class AnfTrack {
             var len = deg % 10 == 0 ? 12 : 6;
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
             dc.drawLine(cx + r * sx, cy - r * cy0, cx + (r - len) * sx, cy - (r - len) * cy0);
-            if (deg % 30 == 0 && (off > 10 || off < -10)) {   // keep the pointer clear
+            if (deg % 30 == 0) {
                 var lbl = deg == 0 ? "N" : (deg == 90 ? "E" : (deg == 180 ? "S" : (deg == 270 ? "W" : (deg / 10).toString())));
                 dc.setColor(lbl.length() == 1 && deg % 90 == 0 ? Graphics.COLOR_BLUE : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
                 dc.drawText(cx + (r - 26) * sx, cy - (r - 26) * cy0, Graphics.FONT_XTINY, lbl, VC);
             }
         }
-        // pointer
+        // pointer, under the tape numbers (SPD)
         dc.setColor(Graphics.COLOR_BLUE, Graphics.COLOR_TRANSPARENT);
-        var py = cy - r + 14;
-        dc.fillPolygon([[cx, py], [cx - 7, py + 18], [cx + 7, py + 18]]);
+        var py = cy - r + 38;
+        dc.fillPolygon([[cx, py], [cx - 7, py + 15], [cx + 7, py + 15]]);
 
         // green arrow on the bezel toward the next waypoint (clamped to the tape edge)
         if (mNextBrg != null && mHdgM != null) {
@@ -288,14 +288,14 @@ class AnfTrack {
             // perpendicular for the arrow width
             var nx = cy2;
             var ny = sx2;
-            var tipR = r - 4;
-            var baseR = r - 30;
+            var tipR = r - 38;      // under the tape numbers, same ring as the pointer
+            var baseR = r - 53;
             var tx = cx + tipR * sx2;
             var ty = cy - tipR * cy2;
             var bx = cx + baseR * sx2;
             var by = cy - baseR * cy2;
             dc.setColor(edge ? Graphics.COLOR_ORANGE : Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
-            dc.fillPolygon([[tx, ty], [bx + 9 * nx, by + 9 * ny], [bx - 9 * nx, by - 9 * ny]]);
+            dc.fillPolygon([[tx, ty], [bx + 7 * nx, by + 7 * ny], [bx - 7 * nx, by - 7 * ny]]);
         }
     }
 
@@ -326,7 +326,7 @@ class AnfTrack {
         drawTape(dc, cx, h / 2, cx - 4);
 
         dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.29, Graphics.FONT_LARGE, mHdgM == null ? "---°M" : mHdgM.toNumber().format("%03d") + "°M", VC);
+        dc.drawText(cx, h * 0.31, Graphics.FONT_LARGE, mHdgM == null ? "---°M" : mHdgM.toNumber().format("%03d") + "°M", VC);
 
         // grid
         dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
