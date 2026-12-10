@@ -32,8 +32,16 @@ function hsiLeg(trk) {
     return [dtk, xte];
 }
 
-// Black Hawk top view (white silhouette from SPD's picture, resources/drawables/heli.png 52x78), nose up
+// Black Hawk top view (white silhouette from SPD's picture, resources/drawables/heli.png 26x39), nose up
 var gHeliBmp = null;
+var gCardFont = null;   // vector font for card labels turned toward the centre (null = plain text)
+
+function hsiCardFont() {
+    if (gCardFont == null && (Graphics has :getVectorFont)) {
+        gCardFont = Graphics.getVectorFont({ :face => ["RobotoCondensedBold", "RobotoRegular", "BionicBold"], :size => 26 });
+    }
+    return gCardFont;
+}
 
 function hsiHeli(dc, x, y) {
     if (gHeliBmp == null) {
@@ -58,11 +66,20 @@ function drawHsi(dc, trk) {
         var cs = Math.cos(a);
         var len = b % 10 == 0 ? 12 : 6;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(b % 10 == 0 ? 2 : 1);
         dc.drawLine(cx + r * sx, cy - r * cs, cx + (r - len) * sx, cy - (r - len) * cs);
+        dc.setPenWidth(1);
         if (b % 30 == 0) {
+            // like the D2 card: white, bold, each label turned so its foot points to the centre
             var lbl = b == 0 ? "N" : (b == 90 ? "E" : (b == 180 ? "S" : (b == 270 ? "W" : (b / 10).toString())));
-            dc.setColor(b % 90 == 0 ? Graphics.COLOR_RED : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx + (r - 28) * sx, cy - (r - 28) * cs, Graphics.FONT_TINY, lbl, VC);
+            var lxp = cx + (r - 30) * sx;
+            var lyp = cy - (r - 30) * cs;
+            var vf = hsiCardFont();
+            if (vf != null && (dc has :drawAngledText)) {
+                dc.drawAngledText(lxp, lyp, vf, lbl, VC, -(b - hd));
+            } else {
+                dc.drawText(lxp, lyp, Graphics.FONT_TINY, lbl, VC);
+            }
         }
     }
     // inner ring
@@ -121,14 +138,25 @@ function drawHsi(dc, trk) {
     var lx = w * 0.28;
     var rx = w * 0.72;
     dc.setColor(HSI_MAG, Graphics.COLOR_TRANSPARENT);
-    dc.drawText(lx, h * 0.36, Graphics.FONT_XTINY, "GPS", VC);
+    dc.drawText(lx, h * 0.36, Graphics.FONT_TINY, "GPS", VC);
     dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
     dc.drawText(rx, h * 0.33, Graphics.FONT_XTINY, "XTE", VC);
     dc.drawText(rx, h * 0.62, Graphics.FONT_XTINY, "ETE", VC);
     dc.setColor(HSI_MAG, Graphics.COLOR_TRANSPARENT);
     if (leg != null) {
         var xa = leg[1] < 0 ? -leg[1] : leg[1];
-        dc.drawText(rx, h * 0.39, Graphics.FONT_XTINY, xa.format("%.1f") + "NM" + (leg[1] > 0.05 ? " R" : (leg[1] < -0.05 ? " L" : "")), VC);
+        var xt = xa.format("%.1f") + "NM";
+        dc.drawText(rx + 6, h * 0.39, Graphics.FONT_XTINY, xt, VC);
+        // triangle pointing to the side the course is on (like the D2): aircraft right of course -> points left
+        if (xa > 0.05) {
+            var tx0 = rx + 6 - dc.getTextWidthInPixels(xt, Graphics.FONT_XTINY) / 2 - 8;
+            var ty0 = h * 0.39;
+            if (leg[1] > 0) {
+                dc.fillPolygon([[tx0 - 6, ty0], [tx0 + 3, ty0 - 6], [tx0 + 3, ty0 + 6]]);
+            } else {
+                dc.fillPolygon([[tx0 + 3, ty0], [tx0 - 6, ty0 - 6], [tx0 - 6, ty0 + 6]]);
+            }
+        }
     } else {
         dc.drawText(rx, h * 0.39, Graphics.FONT_XTINY, "---", VC);
     }
