@@ -11,7 +11,7 @@
 - START = สลับหน้า MAP → NEAREST → INFO → TRACK
 - UP/DOWN: MAP = ซูม 5-80 NM | NEAREST = เลือกสนาม | INFO = เลื่อนบรรทัด
 - MAP: north-up, จุดสีน้ำเงิน = สนามบิน, สามเหลี่ยมเหลือง = เรา (ชี้ทิศ track เมื่อ GS > 5 kt), Airspace จาก AIRSPACES_DB: แดง = P, ส้ม = R, ชมพู = D
-- TRACK (เหมือน NAVIGATION TRACKING ในแอป): DISTANCE NM, GS KT, ALTITUDE FT (GPS), FLIGHT TIME
+- TRACK (หน้าตาแบบ D2): วงทิศ + HDG °M, GS (KT) | BARO ALT (FT), UTC | VSI (ft/min), TIMER (เวลาบิน)
   - UP = TRACK เริ่ม/หยุด, DOWN = ROUTE (เส้นสีชมพูที่บินจริงบน MAP) เปิด/ปิด
   - กดค้าง UP = เมนู EXPORT (บันทึกเป็น Activity ใน Garmin Connect แล้ว export GPX จากที่นั่น) / RESET / SYNC DATA
 - BRG เป็นทิศจริง (°T)

@@ -38,6 +38,7 @@ class AnfView extends WatchUi.View {
     }
 
     function onTick() as Void {
+        mTrk.tick();
         if (mMode == 3) { WatchUi.requestUpdate(); }
     }
 

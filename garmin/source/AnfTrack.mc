@@ -1,4 +1,5 @@
-// Page 4 TRACK (like AirNavFlow NAVIGATION TRACKING): DISTANCE / GROUND SPEED / ALTITUDE / FLIGHT TIME.
+// Page 4 TRACK, laid out like the D2 flight page (SPD 2026-12-10): heading tape + HDG °M, GS | BARO ALT, UTC | VSI, TIMER.
+// DISTANCE is still counted (kept for EXPORT/ROUTE) but not shown.
 // UP = TRACK start/pause, DOWN = ROUTE (flown track on MAP) on/off, hold UP = menu: EXPORT (save activity
 // to Garmin Connect, export GPX there) / RESET / SYNC DATA.
 import Toybox.Activity;
@@ -8,9 +9,12 @@ import Toybox.Lang;
 import Toybox.Math;
 import Toybox.Position;
 import Toybox.System;
+import Toybox.Time;
+import Toybox.Time.Gregorian;
 import Toybox.WatchUi;
 
 const MAX_PATH = 600;
+const MAG_VAR = -0.6;   // deg, + = East. Central Thailand ~0.6 W [Unverified: check current AIP/WMM]
 
 class AnfTrack {
     var mOn = false;        // TRACK running
@@ -24,6 +28,10 @@ class AnfTrack {
     var mPath = [];         // [[lat, lon], ...] for ROUTE
     var mSession = null;
     var mMsg = "";
+    var mBaroFt = null;     // Activity altitude (barometric, auto-calibrated)
+    var mVsi = null;        // ft/min
+    var mHist = [];         // [[ms, ft], ...] last ~6 s for VSI
+    var mHdgM = null;       // heading, degrees magnetic
 
     function initialize() {
     }
@@ -134,42 +142,123 @@ class AnfTrack {
         dc.setPenWidth(1);
     }
 
-    // 3 rows, small labels + big numbers: GS (KT) / DIST (NM) | ALT (FT) / FLT TIME
+    // every second from the view: baro altitude, VSI, heading
+    function tick() {
+        var ai = Activity.getActivityInfo();
+        if (ai == null) { return; }
+        if (ai.altitude != null) {
+            mBaroFt = ai.altitude * 3.28084;
+            var now = System.getTimer();
+            mHist.add([now, mBaroFt]);
+            while (mHist.size() > 7) { mHist = mHist.slice(1, null); }
+            var dt = (now - mHist[0][0]) / 60000.0;   // minutes
+            if (dt > 0.05) {
+                mVsi = ((mBaroFt - mHist[0][1]) / dt / 10.0).toNumber() * 10;
+            }
+        }
+        if (ai.currentHeading != null) {
+            var hd = Math.toDegrees(ai.currentHeading) - MAG_VAR;
+            while (hd < 0) { hd += 360; }
+            while (hd >= 360) { hd -= 360; }
+            mHdgM = hd;
+        }
+    }
+
+    // heading tape on the top of the bezel, rotates with heading; pointer at 12 o'clock
+    function drawTape(dc, cx, cy, r) {
+        var VC = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+        var hd = mHdgM == null ? 0 : mHdgM;
+        var base = (hd / 5).toNumber() * 5;
+        for (var b = base - 70; b <= base + 70; b += 5) {
+            var off = b - hd;
+            if (off < -70 || off > 70) { continue; }
+            var a = Math.toRadians(off);
+            var sx = Math.sin(a);
+            var cy0 = Math.cos(a);
+            var deg = ((b % 360) + 360) % 360;
+            var len = deg % 10 == 0 ? 12 : 6;
+            dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(cx + r * sx, cy - r * cy0, cx + (r - len) * sx, cy - (r - len) * cy0);
+            if (deg % 30 == 0 && (off > 10 || off < -10)) {   // keep the pointer clear
+                var lbl = deg == 0 ? "N" : (deg == 90 ? "E" : (deg == 180 ? "S" : (deg == 270 ? "W" : (deg / 10).toString())));
+                dc.setColor(lbl.length() == 1 && deg % 90 == 0 ? Graphics.COLOR_BLUE : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(cx + (r - 26) * sx, cy - (r - 26) * cy0, Graphics.FONT_XTINY, lbl, VC);
+            }
+        }
+        // pointer
+        dc.setColor(Graphics.COLOR_BLUE, Graphics.COLOR_TRANSPARENT);
+        var py = cy - r + 14;
+        dc.fillPolygon([[cx, py], [cx - 7, py + 18], [cx + 7, py + 18]]);
+    }
+
+    function drawArrow(dc, x, y, up) {
+        if (up) {
+            dc.fillPolygon([[x, y - 9], [x - 5, y - 1], [x + 5, y - 1]]);
+            dc.fillRectangle(x - 1, y - 2, 3, 10);
+        } else {
+            dc.fillPolygon([[x, y + 9], [x - 5, y + 1], [x + 5, y + 1]]);
+            dc.fillRectangle(x - 1, y - 8, 3, 10);
+        }
+    }
+
+    // D2-style page: HDG / GS | BARO ALT / UTC | VSI / TIMER; small grey labels, big yellow numbers
     function draw(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var cx = w / 2;
         var VC = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+        var NF = Graphics.FONT_NUMBER_MILD;
         var t = seconds();
-        var tt = (t / 3600).format("%02d") + ":" + ((t / 60) % 60).format("%02d") + ":" + (t % 60).format("%02d");
+        var tt = (t / 3600).toString() + ":" + ((t / 60) % 60).format("%02d") + ":" + (t % 60).format("%02d");
+        var u = Gregorian.utcInfo(Time.now(), Time.FORMAT_SHORT);
+        var utc = u.hour.format("%02d") + ":" + u.min.format("%02d");
+        var lx = cx - w * 0.2;
+        var rx = cx + w * 0.2;
 
-        // status
-        dc.setColor(mOn ? Graphics.COLOR_RED : Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.07, Graphics.FONT_XTINY, mOn ? "REC" : (mRoute ? "TRACK OFF  ROUTE ON" : "TRACK OFF  ROUTE OFF"), VC);
+        drawTape(dc, cx, h / 2, cx - 4);
 
-        // separators
+        dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, h * 0.29, Graphics.FONT_LARGE, mHdgM == null ? "---°M" : mHdgM.toNumber().format("%03d") + "°M", VC);
+
+        // grid
         dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawLine(w * 0.06, h * 0.40, w * 0.94, h * 0.40);
-        dc.drawLine(w * 0.06, h * 0.67, w * 0.94, h * 0.67);
-        dc.drawLine(cx, h * 0.42, cx, h * 0.65);
+        dc.drawLine(w * 0.14, h * 0.55, w * 0.86, h * 0.55);
+        dc.drawLine(cx, h * 0.39, cx, h * 0.52);
+        dc.drawLine(cx, h * 0.57, cx, h * 0.69);
 
         // labels
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.15, Graphics.FONT_XTINY, "GS (KT)", VC);
-        dc.drawText(cx - w / 4, h * 0.45, Graphics.FONT_XTINY, "DIST (NM)", VC);
-        dc.drawText(cx + w / 4, h * 0.45, Graphics.FONT_XTINY, "ALT (FT)", VC);
-        dc.drawText(cx, h * 0.71, Graphics.FONT_XTINY, "FLT TIME", VC);
+        dc.drawText(lx, h * 0.40, Graphics.FONT_XTINY, "GS", VC);
+        dc.drawText(rx, h * 0.40, Graphics.FONT_XTINY, "BARO ALT", VC);
+        dc.drawText(lx, h * 0.59, Graphics.FONT_XTINY, "UTC", VC);
+        dc.drawText(rx, h * 0.59, Graphics.FONT_XTINY, "VSI", VC);
+        dc.drawText(cx, h * 0.73, Graphics.FONT_XTINY, "TIMER", VC);
 
         // numbers
+        var alt = mBaroFt != null ? mBaroFt : mAltFt;
         dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.29, Graphics.FONT_NUMBER_MEDIUM, mGs == null ? "---" : mGs.toNumber().toString(), VC);
-        dc.drawText(cx - w / 4, h * 0.57, Graphics.FONT_NUMBER_MILD, mDist.format("%.1f"), VC);
-        dc.drawText(cx + w / 4, h * 0.57, Graphics.FONT_NUMBER_MILD, mAltFt == null ? "---" : mAltFt.toNumber().toString(), VC);
-        dc.drawText(cx, h * 0.82, Graphics.FONT_NUMBER_MILD, tt, VC);
+        dc.drawText(lx, h * 0.48, NF, mGs == null ? "---" : mGs.toNumber().toString(), VC);
+        dc.drawText(rx, h * 0.48, NF, alt == null ? "---" : alt.toNumber().toString(), VC);
+        dc.drawText(lx, h * 0.665, NF, utc, VC);
+        if (mVsi == null) {
+            dc.drawText(rx, h * 0.665, NF, "---", VC);
+        } else {
+            var v = mVsi < 0 ? -mVsi : mVsi;
+            dc.drawText(rx - 6, h * 0.665, NF, v.toString(), VC);
+            if (mVsi != 0) {
+                var tw = dc.getTextWidthInPixels(v.toString(), NF);
+                drawArrow(dc, rx - 6 + tw / 2 + 9, h * 0.665, mVsi > 0);
+            }
+        }
+        dc.drawText(cx, h * 0.815, NF, tt, VC);
 
-        if (!mMsg.equals("") && !mMsg.equals("REC")) {
+        // status
+        if (mOn) {
+            dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, h * 0.92, Graphics.FONT_XTINY, "REC", VC);
+        } else if (!mMsg.equals("")) {
             dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, h * 0.93, Graphics.FONT_XTINY, mMsg, VC);
+            dc.drawText(cx, h * 0.92, Graphics.FONT_XTINY, mMsg, VC);
         }
     }
 }
