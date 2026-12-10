@@ -13,6 +13,7 @@ const N_NEAR = 6;
 
 class AnfView extends WatchUi.View {
     var mAps = [];      // [icao, name, lat, lon, elev, [[key, value], ...]]
+    var mAs = [];       // airspace [type, id, limits, C|S|P, data]
     var mStamp = null;  // data date
     var mStatus = "";
     var mLat = null;
@@ -44,6 +45,16 @@ class AnfView extends WatchUi.View {
                 mAps.add(a);
             }
         }
+        mAs = [];
+        var ns = Application.Storage.getValue("ns");
+        if (ns != null) {
+            for (var k = 0; k < ns; k++) {
+                var z = Application.Storage.getValue("s" + k);
+                if (z != null) {
+                    mAs.add(z);
+                }
+            }
+        }
         mStamp = Application.Storage.getValue("v");
     }
 
@@ -64,6 +75,15 @@ class AnfView extends WatchUi.View {
                 Application.Storage.setValue("a" + i, list[i]);
             }
             Application.Storage.setValue("n", list.size());
+            var asl = data["as"];
+            var ns = 0;
+            if (asl instanceof Array) {
+                for (var k = 0; k < asl.size(); k++) {
+                    Application.Storage.setValue("s" + k, asl[k]);
+                }
+                ns = asl.size();
+            }
+            Application.Storage.setValue("ns", ns);
             Application.Storage.setValue("v", data["v"]);
             loadStore();
             mStatus = "SYNC OK " + mAps.size() + " AD";
@@ -199,6 +219,8 @@ class AnfView extends WatchUi.View {
             return;
         }
 
+        drawAirspace(dc, cx, cy, s, rng);
+
         // airports inside the range
         for (var i = 0; i < mAps.size(); i++) {
             var a = mAps[i];
@@ -230,8 +252,8 @@ class AnfView extends WatchUi.View {
             dc.fillCircle(cx, cy, 5);
         }
 
-        // nearest airport + GS at the bottom
-        dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
+        // nearest airport + GS at the bottom (black background over airspace lines)
+        dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_BLACK);
         var txt = "RNG " + rng + " NM";
         if (mNear.size() > 0) {
             var n = mNear[0];
@@ -239,6 +261,53 @@ class AnfView extends WatchUi.View {
         }
         dc.drawText(cx, h - 52, Graphics.FONT_XTINY, txt, Graphics.TEXT_JUSTIFY_CENTER);
         dc.drawText(cx, h - 32, Graphics.FONT_XTINY, "GS " + mGsKt.toNumber() + " KT  R" + rng, Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    // Airspace outlines, north-up, local flat projection around own position (fine for <= 80 NM)
+    function asColor(t) {
+        if (t.equals("P")) { return Graphics.COLOR_RED; }
+        if (t.equals("R")) { return Graphics.COLOR_ORANGE; }
+        return Graphics.COLOR_PINK;
+    }
+
+    function drawAirspace(dc, cx, cy, s, rng) {
+        var kx = Math.cos(Math.toRadians(mLat)) * 60.0 * s;
+        var ky = 60.0 * s;
+        var lim = (rng * 2.5) / 60.0;   // degrees: skip shapes far outside the view
+        for (var i = 0; i < mAs.size(); i++) {
+            var z = mAs[i];
+            var d = z[4];
+            if ((d[0] - mLat).abs() > lim + 1.0 || (d[1] - mLon).abs() > lim + 1.0) { continue; }
+            dc.setColor(asColor(z[0]), Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(z[0].equals("D") ? 1 : 2);
+            var lx = cx + (d[1] - mLon) * kx;
+            var ly = cy - (d[0] - mLat) * ky;
+            if (z[3].equals("C")) {
+                dc.drawCircle(lx, ly, d[2] * s);
+            } else if (z[3].equals("S")) {
+                var rr = d[2] * s;
+                // drawArc: degrees, 0 = east, counter-clockwise; bearings run clockwise from north
+                dc.drawArc(lx, ly, rr, Graphics.ARC_CLOCKWISE, 90 - d[3], 90 - d[4]);
+                var b1 = Math.toRadians(d[3]);
+                var b2 = Math.toRadians(d[4]);
+                dc.drawLine(lx, ly, lx + rr * Math.sin(b1), ly - rr * Math.cos(b1));
+                dc.drawLine(lx, ly, lx + rr * Math.sin(b2), ly - rr * Math.cos(b2));
+            } else {
+                var n = d.size() / 2;
+                var px = lx;
+                var py = ly;
+                for (var j = 1; j <= n; j++) {
+                    var q = (j % n) * 2;
+                    var qx = cx + (d[q + 1] - mLon) * kx;
+                    var qy = cy - (d[q] - mLat) * ky;
+                    dc.drawLine(px, py, qx, qy);
+                    px = qx;
+                    py = qy;
+                }
+            }
+            dc.drawText(lx + 3, ly + 2, Graphics.FONT_XTINY, z[1], Graphics.TEXT_JUSTIFY_LEFT);
+        }
+        dc.setPenWidth(1);
     }
 
     function drawNear(dc) {
