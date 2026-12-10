@@ -190,7 +190,7 @@ class AnfView extends WatchUi.View {
         dc.drawCircle(cx, cy, rad / 2);
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, 4, Graphics.FONT_XTINY, "N", Graphics.TEXT_JUSTIFY_CENTER);
-        dc.drawText(cx + rad / 2 + 2, cy, Graphics.FONT_XTINY, (rng / 2.0).format("%g"), Graphics.TEXT_JUSTIFY_LEFT);
+        dc.drawText(cx + rad / 2 + 2, cy, Graphics.FONT_XTINY, (rng / 2.0).format("%.1f"), Graphics.TEXT_JUSTIFY_LEFT);
 
         if (mLat == null) {
             dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
