@@ -1,5 +1,5 @@
 // Page 5 HSI (SPD 2026-12-10, like the D2 HSI page): heading-up compass card, magenta course arrow + CDI bar
-// on the active leg, heading box, GPS / XTE / next Wpt + NM / ETE, Black Hawk in the centre.
+// on the active leg, heading box, GPS / XTE / next Wpt + NM / TTG (min:sec), Black Hawk in the centre.
 // UP / DOWN = previous / next waypoint.
 import Toybox.Graphics;
 import Toybox.Lang;
@@ -38,7 +38,7 @@ var gCardFont = null;   // vector font for card labels turned toward the centre 
 
 function hsiCardFont() {
     if (gCardFont == null && (Graphics has :getVectorFont)) {
-        gCardFont = Graphics.getVectorFont({ :face => ["RobotoCondensedBold", "RobotoRegular", "BionicBold"], :size => 26 });
+        gCardFont = Graphics.getVectorFont({ :face => ["RobotoCondensedBold", "RobotoRegular", "BionicBold"], :size => 20 });
     }
     return gCardFont;
 }
@@ -78,7 +78,7 @@ function drawHsi(dc, trk) {
             if (vf != null && (dc has :drawAngledText)) {
                 dc.drawAngledText(lxp, lyp, vf, lbl, VC, -(b - hd));
             } else {
-                dc.drawText(lxp, lyp, Graphics.FONT_TINY, lbl, VC);
+                dc.drawText(lxp, lyp, Graphics.FONT_XTINY, lbl, VC);
             }
         }
     }
@@ -90,12 +90,23 @@ function drawHsi(dc, trk) {
     // heading box + lubber line
     var hb = hsiNorm(hd).toNumber().format("%03d") + "°";
     var bw = dc.getTextWidthInPixels(hb, Graphics.FONT_TINY) + 10;
+    // like the D2: white pointer at the bezel, box below it with a small V notch under the centre
+    var by0 = 14;
+    var bh = 26;
     dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
-    dc.fillRectangle(cx - bw / 2, 4, bw, 24);
+    dc.fillRectangle(cx - bw / 2, by0, bw, bh);
     dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-    dc.drawRectangle(cx - bw / 2, 4, bw, 24);
-    dc.drawText(cx, 16, Graphics.FONT_TINY, hb, VC);
-    dc.fillPolygon([[cx, 34], [cx - 5, 28], [cx + 5, 28]]);
+    dc.fillPolygon([[cx - 6, 2], [cx + 6, 2], [cx, 11]]);
+    dc.setPenWidth(2);
+    dc.drawLine(cx - bw / 2, by0, cx + bw / 2, by0);
+    dc.drawLine(cx - bw / 2, by0, cx - bw / 2, by0 + bh);
+    dc.drawLine(cx + bw / 2, by0, cx + bw / 2, by0 + bh);
+    dc.drawLine(cx - bw / 2, by0 + bh, cx - 5, by0 + bh);
+    dc.drawLine(cx + 5, by0 + bh, cx + bw / 2, by0 + bh);
+    dc.drawLine(cx - 5, by0 + bh, cx, by0 + bh + 5);
+    dc.drawLine(cx, by0 + bh + 5, cx + 5, by0 + bh);
+    dc.setPenWidth(1);
+    dc.drawText(cx, by0 + bh / 2, Graphics.FONT_TINY, hb, VC);
 
     // course arrow + CDI
     var leg = hsiLeg(trk);
@@ -141,7 +152,7 @@ function drawHsi(dc, trk) {
     dc.drawText(lx, h * 0.36, Graphics.FONT_TINY, "GPS", VC);
     dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
     dc.drawText(rx, h * 0.33, Graphics.FONT_XTINY, "XTE", VC);
-    dc.drawText(rx, h * 0.62, Graphics.FONT_XTINY, "ETE", VC);
+    dc.drawText(rx, h * 0.62, Graphics.FONT_XTINY, "TTG", VC);
     dc.setColor(HSI_MAG, Graphics.COLOR_TRANSPARENT);
     if (leg != null) {
         var xa = leg[1] < 0 ? -leg[1] : leg[1];
@@ -163,12 +174,13 @@ function drawHsi(dc, trk) {
     if (trk.mNextNm != null) {
         dc.drawText(lx, h * 0.62, Graphics.FONT_XTINY, trk.mWpts[trk.mNext][0], VC);
         dc.drawText(lx, h * 0.68, Graphics.FONT_XTINY, trk.mNextNm.format("%.1f") + "NM", VC);
-        var ete = "--:--";
+        // TTG = time to go to the next Wpt, minutes:seconds (minutes may pass 60)
+        var ttg = "--:--";
         if (trk.mGs != null && trk.mGs > 5) {
             var sec = (trk.mNextNm / trk.mGs * 3600).toNumber();
-            ete = sec >= 3600 ? (sec / 3600) + ":" + ((sec / 60) % 60).format("%02d") + "h" : (sec / 60) + ":" + (sec % 60).format("%02d");
+            ttg = (sec / 60).toString() + ":" + (sec % 60).format("%02d");
         }
-        dc.drawText(rx, h * 0.68, Graphics.FONT_XTINY, ete, VC);
+        dc.drawText(rx, h * 0.68, Graphics.FONT_XTINY, ttg, VC);
     } else {
         dc.drawText(lx, h * 0.62, Graphics.FONT_XTINY, "NO ROUTE", VC);
     }
