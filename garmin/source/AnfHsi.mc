@@ -4,6 +4,7 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.WatchUi;
 
 const HSI_MAG = 0xFF00FF;
 const CDI_NM_PER_DOT = 1.0;   // 2 dots each side = 2 NM full scale
@@ -31,20 +32,14 @@ function hsiLeg(trk) {
     return [dtk, xte];
 }
 
-function hsiHeli(dc, x, y, color) {
-    var body = [[0, -11], [2, -10], [3, -7], [3, 2], [1.5, 5], [1, 14], [4, 15], [4, 16.5], [-4, 16.5], [-4, 15], [-1, 14], [-1.5, 5], [-3, 2], [-3, -7], [-2, -10]];
-    var pts = [];
-    for (var i = 0; i < body.size(); i++) {
-        pts.add([x + body[i][0] * 1.2, y + body[i][1] * 1.2]);
+// Black Hawk top view (white silhouette from SPD's picture, resources/drawables/heli.png 52x78), nose up
+var gHeliBmp = null;
+
+function hsiHeli(dc, x, y) {
+    if (gHeliBmp == null) {
+        gHeliBmp = WatchUi.loadResource(Rez.Drawables.Heli);
     }
-    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-    dc.fillPolygon(pts);
-    dc.drawCircle(x, y, 15);
-    dc.setPenWidth(2);
-    dc.drawLine(x - 11, y - 11, x + 11, y + 11);
-    dc.drawLine(x - 11, y + 11, x + 11, y - 11);
-    dc.drawLine(x - 6, y + 16, x - 6, y + 23);   // tail rotor
-    dc.setPenWidth(1);
+    dc.drawBitmap(x - gHeliBmp.getWidth() / 2, y - gHeliBmp.getHeight() / 2, gHeliBmp);
 }
 
 function drawHsi(dc, trk) {
@@ -120,7 +115,7 @@ function drawHsi(dc, trk) {
     }
 
     // centre: Black Hawk, nose up (heading-up display)
-    hsiHeli(dc, cx, cy, Graphics.COLOR_WHITE);
+    hsiHeli(dc, cx, cy);
 
     // corner data
     var lx = w * 0.28;
