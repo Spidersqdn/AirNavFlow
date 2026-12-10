@@ -1,0 +1,372 @@
+import Toybox.Application;
+import Toybox.Communications;
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Math;
+import Toybox.Position;
+import Toybox.WatchUi;
+
+const ANF_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin-airports.json";
+const NM_R = 3440.065;
+const RANGES = [5, 10, 20, 40, 80];
+const N_NEAR = 6;
+
+class AnfView extends WatchUi.View {
+    var mAps = [];      // [icao, name, lat, lon, elev, [[key, value], ...]]
+    var mAs = [];       // airspace [type, id, limits, C|S|P, data]
+    var mStamp = null;  // data date
+    var mStatus = "";
+    var mLat = null;
+    var mLon = null;
+    var mHdg = null;    // degrees true, only when moving
+    var mGsKt = 0.0;
+    var mMode = 0;      // 0 MAP, 1 NEAREST, 2 INFO
+    var mRange = 2;     // index in RANGES
+    var mSel = 0;       // selected row in NEAREST
+    var mScroll = 0;    // first line in INFO
+    var mNear = [];     // [[apIndex, nm, brg], ...] nearest first
+
+    function initialize() {
+        View.initialize();
+        loadStore();
+    }
+
+    // ---------- data ----------
+    function loadStore() {
+        var n = Application.Storage.getValue("n");
+        mAps = [];
+        if (n == null) {
+            mStatus = "NO DATA: hold UP to sync";
+            return;
+        }
+        for (var i = 0; i < n; i++) {
+            var a = Application.Storage.getValue("a" + i);
+            if (a != null) {
+                mAps.add(a);
+            }
+        }
+        mAs = [];
+        var ns = Application.Storage.getValue("ns");
+        if (ns != null) {
+            for (var k = 0; k < ns; k++) {
+                var z = Application.Storage.getValue("s" + k);
+                if (z != null) {
+                    mAs.add(z);
+                }
+            }
+        }
+        mStamp = Application.Storage.getValue("v");
+    }
+
+    function sync() {
+        mStatus = "SYNC...";
+        WatchUi.requestUpdate();
+        Communications.makeWebRequest(ANF_URL, null,
+            { :method => Communications.HTTP_REQUEST_METHOD_GET,
+              :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON },
+            method(:onData));
+    }
+
+    function onData(code as Number, data as Dictionary or String or Null) as Void {
+        if (code == 200 && data instanceof Dictionary && data["ap"] instanceof Array) {
+            var list = data["ap"];
+            // one Storage key per airport keeps each value small
+            for (var i = 0; i < list.size(); i++) {
+                Application.Storage.setValue("a" + i, list[i]);
+            }
+            Application.Storage.setValue("n", list.size());
+            var asl = data["as"];
+            var ns = 0;
+            if (asl instanceof Array) {
+                for (var k = 0; k < asl.size(); k++) {
+                    Application.Storage.setValue("s" + k, asl[k]);
+                }
+                ns = asl.size();
+            }
+            Application.Storage.setValue("ns", ns);
+            Application.Storage.setValue("v", data["v"]);
+            loadStore();
+            mStatus = "SYNC OK " + mAps.size() + " AD";
+        } else {
+            mStatus = "SYNC ERR " + code;
+        }
+        WatchUi.requestUpdate();
+    }
+
+    // ---------- position ----------
+    function setPos(info as Position.Info) as Void {
+        if (info.position != null) {
+            var d = info.position.toDegrees();
+            mLat = d[0];
+            mLon = d[1];
+        }
+        if (info.speed != null) {
+            mGsKt = info.speed * 1.943844;
+        }
+        if (info.heading != null && mGsKt > 5) {
+            mHdg = Math.toDegrees(info.heading);
+            if (mHdg < 0) { mHdg += 360; }
+        } else {
+            mHdg = null;
+        }
+        WatchUi.requestUpdate();
+    }
+
+    // [nm, bearing deg true] from (lat1, lon1) to (lat2, lon2)
+    function distBrg(lat1, lon1, lat2, lon2) {
+        var r = Math.PI / 180.0;
+        var p1 = lat1 * r;
+        var p2 = lat2 * r;
+        var dl = (lon2 - lon1) * r;
+        var s1 = Math.sin((p2 - p1) / 2);
+        var s2 = Math.sin(dl / 2);
+        var a = s1 * s1 + Math.cos(p1) * Math.cos(p2) * s2 * s2;
+        var d = 2 * NM_R * Math.asin(Math.sqrt(a));
+        var y = Math.sin(dl) * Math.cos(p2);
+        var x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+        var b = Math.toDegrees(Math.atan2(y, x));
+        if (b < 0) { b += 360; }
+        return [d, b];
+    }
+
+    function calcNear() {
+        mNear = [];
+        if (mLat == null) { return; }
+        var all = [];
+        for (var i = 0; i < mAps.size(); i++) {
+            var a = mAps[i];
+            var db = distBrg(mLat, mLon, a[2], a[3]);
+            all.add([i, db[0], db[1]]);
+        }
+        // partial selection sort: nearest N_NEAR
+        for (var k = 0; k < N_NEAR && k < all.size(); k++) {
+            var best = k;
+            for (var j = k + 1; j < all.size(); j++) {
+                if (all[j][1] < all[best][1]) { best = j; }
+            }
+            var t = all[k];
+            all[k] = all[best];
+            all[best] = t;
+            mNear.add(all[k]);
+        }
+    }
+
+    // ---------- buttons ----------
+    function nextMode() {
+        mMode = (mMode + 1) % 3;
+        mScroll = 0;
+        WatchUi.requestUpdate();
+    }
+
+    function step(dir) {
+        if (mMode == 0) {
+            mRange = mRange + dir;
+            if (mRange < 0) { mRange = 0; }
+            if (mRange >= RANGES.size()) { mRange = RANGES.size() - 1; }
+        } else if (mMode == 1) {
+            mSel = mSel + dir;
+            if (mSel < 0) { mSel = 0; }
+            if (mSel >= N_NEAR) { mSel = N_NEAR - 1; }
+        } else {
+            mScroll = mScroll + dir;
+            if (mScroll < 0) { mScroll = 0; }
+        }
+        WatchUi.requestUpdate();
+    }
+
+    // ---------- drawing ----------
+    function fmtNm(d) {
+        return d < 100 ? d.format("%.1f") : d.format("%d");
+    }
+
+    function fmtBrg(b) {
+        return b.toNumber().format("%03d");
+    }
+
+    function onUpdate(dc as Graphics.Dc) as Void {
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+        calcNear();
+        if (mMode == 0) {
+            drawMap(dc);
+        } else if (mMode == 1) {
+            drawNear(dc);
+        } else {
+            drawInfo(dc);
+        }
+    }
+
+    function drawMap(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var cx = w / 2;
+        var cy = h / 2;
+        var rng = RANGES[mRange];
+        var rad = cx - 8;
+        var s = rad.toFloat() / rng;
+
+        dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawCircle(cx, cy, rad);
+        dc.drawCircle(cx, cy, rad / 2);
+        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, 4, Graphics.FONT_XTINY, "N", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(cx + rad / 2 + 2, cy, Graphics.FONT_XTINY, (rng / 2.0).format("%.1f"), Graphics.TEXT_JUSTIFY_LEFT);
+
+        if (mLat == null) {
+            dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, cy - 20, Graphics.FONT_SMALL, "WAITING GPS", Graphics.TEXT_JUSTIFY_CENTER);
+            drawStatus(dc);
+            return;
+        }
+
+        drawAirspace(dc, cx, cy, s, rng);
+
+        // airports inside the range
+        for (var i = 0; i < mAps.size(); i++) {
+            var a = mAps[i];
+            var db = distBrg(mLat, mLon, a[2], a[3]);
+            if (db[0] <= rng) {
+                var br = Math.toRadians(db[1]);
+                var x = cx + db[0] * s * Math.sin(br);
+                var y = cy - db[0] * s * Math.cos(br);
+                dc.setColor(Graphics.COLOR_BLUE, Graphics.COLOR_TRANSPARENT);
+                dc.fillCircle(x, y, 4);
+                dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(x + 6, y - 10, Graphics.FONT_XTINY, a[0], Graphics.TEXT_JUSTIFY_LEFT);
+            }
+        }
+
+        // own ship: triangle along the track when moving, else a dot
+        dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+        if (mHdg != null) {
+            var t = Math.toRadians(mHdg);
+            var pts = [];
+            var ang = [0.0, 2.5, -2.5];
+            var len = [12, 9, 9];
+            for (var k = 0; k < 3; k++) {
+                pts.add([cx + len[k] * Math.sin(t + ang[k]), cy - len[k] * Math.cos(t + ang[k])]);
+            }
+            dc.fillPolygon(pts);
+            dc.drawLine(cx, cy, cx + rad * Math.sin(t), cy - rad * Math.cos(t));
+        } else {
+            dc.fillCircle(cx, cy, 5);
+        }
+
+        // nearest airport + GS at the bottom (black background over airspace lines)
+        dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_BLACK);
+        var txt = "RNG " + rng + " NM";
+        if (mNear.size() > 0) {
+            var n = mNear[0];
+            txt = mAps[n[0]][0] + " " + fmtBrg(n[2]) + "° " + fmtNm(n[1]) + "NM";
+        }
+        dc.drawText(cx, h - 52, Graphics.FONT_XTINY, txt, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(cx, h - 32, Graphics.FONT_XTINY, "GS " + mGsKt.toNumber() + " KT  R" + rng, Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    // Airspace outlines, north-up, local flat projection around own position (fine for <= 80 NM)
+    function asColor(t) {
+        if (t.equals("P")) { return Graphics.COLOR_RED; }
+        if (t.equals("R")) { return Graphics.COLOR_ORANGE; }
+        return Graphics.COLOR_PINK;
+    }
+
+    function drawAirspace(dc, cx, cy, s, rng) {
+        var kx = Math.cos(Math.toRadians(mLat)) * 60.0 * s;
+        var ky = 60.0 * s;
+        var lim = (rng * 2.5) / 60.0;   // degrees: skip shapes far outside the view
+        for (var i = 0; i < mAs.size(); i++) {
+            var z = mAs[i];
+            var d = z[4];
+            if ((d[0] - mLat).abs() > lim + 1.0 || (d[1] - mLon).abs() > lim + 1.0) { continue; }
+            dc.setColor(asColor(z[0]), Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(z[0].equals("D") ? 1 : 2);
+            var lx = cx + (d[1] - mLon) * kx;
+            var ly = cy - (d[0] - mLat) * ky;
+            if (z[3].equals("C")) {
+                dc.drawCircle(lx, ly, d[2] * s);
+            } else if (z[3].equals("S")) {
+                var rr = d[2] * s;
+                // drawArc: degrees, 0 = east, counter-clockwise; bearings run clockwise from north
+                dc.drawArc(lx, ly, rr, Graphics.ARC_CLOCKWISE, 90 - d[3], 90 - d[4]);
+                var b1 = Math.toRadians(d[3]);
+                var b2 = Math.toRadians(d[4]);
+                dc.drawLine(lx, ly, lx + rr * Math.sin(b1), ly - rr * Math.cos(b1));
+                dc.drawLine(lx, ly, lx + rr * Math.sin(b2), ly - rr * Math.cos(b2));
+            } else {
+                var n = d.size() / 2;
+                var px = lx;
+                var py = ly;
+                for (var j = 1; j <= n; j++) {
+                    var q = (j % n) * 2;
+                    var qx = cx + (d[q + 1] - mLon) * kx;
+                    var qy = cy - (d[q] - mLat) * ky;
+                    dc.drawLine(px, py, qx, qy);
+                    px = qx;
+                    py = qy;
+                }
+            }
+            dc.drawText(lx + 3, ly + 2, Graphics.FONT_XTINY, z[1], Graphics.TEXT_JUSTIFY_LEFT);
+        }
+        dc.setPenWidth(1);
+    }
+
+    function drawNear(dc) {
+        var w = dc.getWidth();
+        var cx = w / 2;
+        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, 18, Graphics.FONT_XTINY, "NEAREST  BRG°T  NM", Graphics.TEXT_JUSTIFY_CENTER);
+        if (mNear.size() == 0) {
+            dc.drawText(cx, 100, Graphics.FONT_SMALL, mLat == null ? "WAITING GPS" : "NO DATA", Graphics.TEXT_JUSTIFY_CENTER);
+            drawStatus(dc);
+            return;
+        }
+        if (mSel >= mNear.size()) { mSel = mNear.size() - 1; }
+        var y = 44;
+        for (var i = 0; i < mNear.size(); i++) {
+            var n = mNear[i];
+            dc.setColor(i == mSel ? Graphics.COLOR_YELLOW : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, y, Graphics.FONT_TINY,
+                mAps[n[0]][0] + "  " + fmtBrg(n[2]) + "  " + fmtNm(n[1]), Graphics.TEXT_JUSTIFY_CENTER);
+            y += 30;
+        }
+        drawStatus(dc);
+    }
+
+    function drawInfo(dc) {
+        var w = dc.getWidth();
+        var cx = w / 2;
+        if (mNear.size() == 0) {
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, 100, Graphics.FONT_SMALL, "NO AIRPORT", Graphics.TEXT_JUSTIFY_CENTER);
+            return;
+        }
+        var n = mNear[mSel < mNear.size() ? mSel : 0];
+        var a = mAps[n[0]];
+        var lines = [
+            a[1],
+            fmtBrg(n[2]) + "°T  " + fmtNm(n[1]) + " NM",
+            "ELEV " + a[4] + " FT"
+        ];
+        var inf = a[5];
+        for (var i = 0; i < inf.size(); i++) {
+            lines.add(inf[i][0] + " " + inf[i][1]);
+        }
+        if (mScroll > lines.size() - 1) { mScroll = lines.size() - 1; }
+
+        dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, 14, Graphics.FONT_SMALL, a[0], Graphics.TEXT_JUSTIFY_CENTER);
+        var y = 50;
+        for (var j = mScroll; j < lines.size() && y < dc.getHeight() - 30; j++) {
+            dc.setColor(j < 3 ? Graphics.COLOR_GREEN : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, y, Graphics.FONT_XTINY, lines[j], Graphics.TEXT_JUSTIFY_CENTER);
+            y += 22;
+        }
+    }
+
+    function drawStatus(dc) {
+        var t = mStatus;
+        if (t.equals("") && mStamp != null) { t = "DATA " + mStamp; }
+        dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(dc.getWidth() / 2, dc.getHeight() - 30, Graphics.FONT_XTINY, t, Graphics.TEXT_JUSTIFY_CENTER);
+    }
+}
