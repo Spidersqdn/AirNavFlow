@@ -44,7 +44,7 @@
 - **MSN CARD**: ภาพ PNG Pilot Mission Data Card (มีคอลัมน์ ELEV, FUEL เริ่มต้น 2200)
 - **SLIDE**: ภาพ PNG 16:9 "MISSION OVERVIEW" บนภาพดาวเทียม ฟอนต์ TH SarabunPSK แก้ข้อความได้ก่อนบันทึก
 - **NOTAM**: สไลด์ NOTAM 16:9 ตามเส้นทางหลัก + สำรอง (ระยะค้นหาตั้งได้ ค่าเริ่มต้น 20 NM) ส่งออก PDF / PPT / แชร์
-- **EXPORT / IMPORT**: KMZ / KML / GPX / CSV (เปิดกับ Google Earth ได้)
+- **EXPORT / IMPORT**: KMZ / KML / GPX / CSV (เปิดกับ Google Earth ได้) และ **GARMIN** สำหรับนาฬิกา fenix 7 Pro (ดู `garmin/README.md`)
   - Export มี 3 แบบ: 1 ทั้งหมด / 2 เฉพาะในรัศมี 20 NM / 3 FalCon2CP
 - **NAVIGATION TRACKING**: แสดงตำแหน่งและบันทึกเส้นทางที่บินจริง (`TRACK` / `PPOS` / `ROUTE` / `RESET` / `EXPORT`)
 - **RULER**: วัดระยะ/ทิศบนแผนที่
@@ -106,6 +106,7 @@ data/                    ไฟล์ข้อมูลที่แก้เอ�
 notam/                   NOTAM รายวัน + latest.txt (ระบบอัตโนมัติเขียน)
 map/                     thailand.pmtiles, elevation.pmtiles (Actions สร้าง ไม่ต้องอัปโหลด)
 .github/workflows/       สร้างแผนที่ + เผยแพร่เว็บ (ตรวจ AIP อยู่ที่ repo DataBase)
+garmin/                  แอปนาฬิกา Garmin fenix 7 Pro (MAP, NEAREST, INFO, TRACK, HSI)
 .github/scripts/         สคริปต์ NOTAM
 ```
 
