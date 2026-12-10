@@ -4,6 +4,7 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
 import Toybox.Position;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 const ANF_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin-airports.json";
@@ -20,15 +21,27 @@ class AnfView extends WatchUi.View {
     var mLon = null;
     var mHdg = null;    // degrees true, only when moving
     var mGsKt = 0.0;
-    var mMode = 0;      // 0 MAP, 1 NEAREST, 2 INFO
+    var mMode = 0;      // 0 MAP, 1 NEAREST, 2 INFO, 3 TRACK
+    var mTrk = null;
+    var mTimer = null;
     var mRange = 2;     // index in RANGES
     var mSel = 0;       // selected row in NEAREST
     var mScroll = 0;    // first line in INFO
     var mNear = [];     // [[apIndex, nm, brg], ...] nearest first
+    var mPick = null;   // tapped point on MAP: [kind "AD"|"WPT"|"OFF", index]
+    var mProj = null;   // last MAP projection [cx, cy, kx, ky] for tap hit-test
 
     function initialize() {
         View.initialize();
+        mTrk = new AnfTrack();
         loadStore();
+        mTimer = new Timer.Timer();
+        mTimer.start(method(:onTick), 1000, true);   // FLIGHT TIME ticks even without new GPS fixes
+    }
+
+    function onTick() as Void {
+        mTrk.tick();
+        if (mMode == 3) { WatchUi.requestUpdate(); }
     }
 
     // ---------- data ----------
@@ -109,6 +122,7 @@ class AnfView extends WatchUi.View {
         } else {
             mHdg = null;
         }
+        mTrk.onPos(info, mLat, mLon, mGsKt);
         WatchUi.requestUpdate();
     }
 
@@ -153,7 +167,7 @@ class AnfView extends WatchUi.View {
 
     // ---------- buttons ----------
     function nextMode() {
-        mMode = (mMode + 1) % 3;
+        mMode = (mMode + 1) % 4;
         mScroll = 0;
         WatchUi.requestUpdate();
     }
@@ -167,6 +181,8 @@ class AnfView extends WatchUi.View {
             mSel = mSel + dir;
             if (mSel < 0) { mSel = 0; }
             if (mSel >= N_NEAR) { mSel = N_NEAR - 1; }
+        } else if (mMode == 3) {
+            if (dir < 0) { mTrk.toggle(); } else { mTrk.toggleRoute(); }
         } else {
             mScroll = mScroll + dir;
             if (mScroll < 0) { mScroll = 0; }
@@ -191,8 +207,10 @@ class AnfView extends WatchUi.View {
             drawMap(dc);
         } else if (mMode == 1) {
             drawNear(dc);
-        } else {
+        } else if (mMode == 2) {
             drawInfo(dc);
+        } else {
+            mTrk.draw(dc);
         }
     }
 
@@ -219,7 +237,10 @@ class AnfView extends WatchUi.View {
             return;
         }
 
+        mProj = [cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s];
         drawAirspace(dc, cx, cy, s, rng);
+        mTrk.drawWpts(dc, cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s, mLat, mLon);
+        mTrk.drawPath(dc, cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s, mLat, mLon);
 
         // airports inside the range
         for (var i = 0; i < mAps.size(); i++) {
@@ -229,10 +250,9 @@ class AnfView extends WatchUi.View {
                 var br = Math.toRadians(db[1]);
                 var x = cx + db[0] * s * Math.sin(br);
                 var y = cy - db[0] * s * Math.cos(br);
-                dc.setColor(Graphics.COLOR_BLUE, Graphics.COLOR_TRANSPARENT);
-                dc.fillCircle(x, y, 4);
+                drawAirportSym(dc, x, y);
                 dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(x + 6, y - 10, Graphics.FONT_XTINY, a[0], Graphics.TEXT_JUSTIFY_LEFT);
+                dc.drawText(x + 11, y - 10, Graphics.FONT_XTINY, a[0], Graphics.TEXT_JUSTIFY_LEFT);
             }
         }
 
@@ -259,8 +279,109 @@ class AnfView extends WatchUi.View {
             var n = mNear[0];
             txt = mAps[n[0]][0] + " " + fmtBrg(n[2]) + "° " + fmtNm(n[1]) + "NM";
         }
+        if (mPick != null) {
+            drawPick(dc, w, h);
+            return;
+        }
         dc.drawText(cx, h - 52, Graphics.FONT_XTINY, txt, Graphics.TEXT_JUSTIFY_CENTER);
         dc.drawText(cx, h - 32, Graphics.FONT_XTINY, "GS " + mGsKt.toNumber() + " KT  R" + rng, Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    // ---------- tap on MAP: info box in the lower 1/3 ----------
+    // returns true when the tap was used (MAP page only)
+    function onTapAt(x, y) {
+        if (mMode != 0) { return false; }
+        if (mProj == null || mLat == null) { return true; }
+        if (mPick != null) { mPick = null; WatchUi.requestUpdate(); return true; }   // tap again = close
+        var best = null;
+        var bestD = 22 * 22;   // px^2 touch radius
+        for (var i = 0; i < mAps.size(); i++) {
+            var d = hitD(x, y, mAps[i][2], mAps[i][3]);
+            if (d < bestD) { bestD = d; best = ["AD", i]; }
+        }
+        for (var j = 0; j < mTrk.mWpts.size(); j++) {
+            var d2 = hitD(x, y, mTrk.mWpts[j][1], mTrk.mWpts[j][2]);
+            if (d2 < bestD) { bestD = d2; best = ["WPT", j]; }
+        }
+        for (var k = 0; k < mTrk.mOff.size(); k++) {
+            var d3 = hitD(x, y, mTrk.mOff[k][1], mTrk.mOff[k][2]);
+            if (d3 < bestD) { bestD = d3; best = ["OFF", k]; }
+        }
+        mPick = best;
+        WatchUi.requestUpdate();
+        return true;   // consume every tap on MAP so it never turns the page
+    }
+
+    function hitD(x, y, lat, lon) {
+        var px = mProj[0] + (lon - mLon) * mProj[2];
+        var py = mProj[1] - (lat - mLat) * mProj[3];
+        return (px - x) * (px - x) + (py - y) * (py - y);
+    }
+
+    function closePick() {
+        if (mPick == null) { return false; }
+        mPick = null;
+        WatchUi.requestUpdate();
+        return true;
+    }
+
+    // radial (deg magnetic) / DME (NM) of point (lat2, lon2) from (lat1, lon1)
+    function radDme(lat1, lon1, lat2, lon2) {
+        var db = distBrg(lat1, lon1, lat2, lon2);
+        var m = db[1] - MAG_VAR;
+        if (m < 0) { m += 360; }
+        if (m >= 360) { m -= 360; }
+        return "R-" + fmtBrg(m) + " / " + db[0].format("%.1f");
+    }
+
+    // info box (lower third): name, radial/DME from present position, radial/DME from the nearest airport
+    function drawPick(dc, w, h) {
+        var cx = w / 2;
+        var top = h * 2 / 3;
+        var VC = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+        var kind = mPick[0];
+        var p;
+        if (kind.equals("AD")) {
+            var a = mAps[mPick[1]];
+            p = [a[0], a[2], a[3]];
+        } else {
+            p = kind.equals("WPT") ? mTrk.mWpts[mPick[1]] : mTrk.mOff[mPick[1]];
+        }
+        // nearest airport to the point (not the point itself)
+        var nb = null;
+        var nd = 99999.0;
+        for (var i = 0; i < mAps.size(); i++) {
+            if (kind.equals("AD") && i == mPick[1]) { continue; }
+            var d = distBrg(mAps[i][2], mAps[i][3], p[1], p[2])[0];
+            if (d < nd) { nd = d; nb = mAps[i]; }
+        }
+
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.fillRectangle(0, top, w, h - top);
+        dc.setColor(kind.equals("AD") ? 0x8A2D9E : (kind.equals("OFF") ? Graphics.COLOR_BLUE : Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        dc.drawLine(0, top, w, top);
+        dc.setPenWidth(1);
+
+        dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, top + 15, Graphics.FONT_TINY, p[0], VC);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        var lines = ["PPOS " + radDme(mLat, mLon, p[1], p[2])];
+        if (nb != null) { lines.add(nb[0] + " " + radDme(nb[2], nb[3], p[1], p[2])); }
+        var y = top + 38;
+        for (var j = 0; j < lines.size(); j++) {
+            var dy = (y - h / 2).abs() + 8;
+            var maxW = 2 * Math.sqrt(cx * cx - dy * dy) - 12;
+            dc.drawText(cx, y, Graphics.FONT_XTINY, fitText(dc, lines[j], maxW), VC);
+            y += 20;
+        }
+    }
+
+    function fitText(dc, t, maxW) {
+        if (dc.getTextWidthInPixels(t, Graphics.FONT_XTINY) <= maxW) { return t; }
+        var n = t.length();
+        while (n > 3 && dc.getTextWidthInPixels(t.substring(0, n) + "..", Graphics.FONT_XTINY) > maxW) { n -= 1; }
+        return t.substring(0, n) + "..";
     }
 
     // Airspace outlines, north-up, local flat projection around own position (fine for <= 80 NM)
@@ -308,6 +429,22 @@ class AnfView extends WatchUi.View {
             dc.drawText(lx + 3, ly + 2, Graphics.FONT_XTINY, z[1], Graphics.TEXT_JUSTIFY_LEFT);
         }
         dc.setPenWidth(1);
+    }
+
+    // airport symbol like the VFR chart: white disc, purple ring, purple airplane (north up)
+    function drawAirportSym(dc, x, y) {
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(x, y, 9);
+        dc.setColor(0x8A2D9E, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        dc.drawCircle(x, y, 9);
+        dc.setPenWidth(1);
+        var u = [[0, -7], [1, -4], [1, -2], [7, 2], [7, 3], [1, 1.5], [1, 5], [3, 7], [3, 8], [0, 7], [-3, 8], [-3, 7], [-1, 5], [-1, 1.5], [-7, 3], [-7, 2], [-1, -2], [-1, -4]];
+        var pts = [];
+        for (var i = 0; i < u.size(); i++) {
+            pts.add([x + u[i][0] * 0.8, y + u[i][1] * 0.8]);
+        }
+        dc.fillPolygon(pts);
     }
 
     function drawNear(dc) {

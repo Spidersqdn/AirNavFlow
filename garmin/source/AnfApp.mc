@@ -27,6 +27,14 @@ class AnfApp extends Application.AppBase {
         }
     }
 
+    // ROUTE pasted in Garmin Connect > Connect IQ apps > AirNavFlow > Settings
+    function onSettingsChanged() {
+        if (mView != null) {
+            mView.mTrk.loadRoute();
+            WatchUi.requestUpdate();
+        }
+    }
+
     function getInitialView() {
         mView = new AnfView();
         return [mView, new AnfDelegate(mView)];
@@ -41,10 +49,22 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         mV = v;
     }
 
-    // START/SELECT: MAP -> NEAREST -> INFO -> MAP
+    // START/SELECT: MAP -> NEAREST -> INFO -> TRACK -> MAP
     function onSelect() {
+        mV.mPick = null;
         mV.nextMode();
         return true;
+    }
+
+    // touch: on MAP a tap on an airport / Wpt opens the info box in the lower third
+    function onTap(evt) {
+        var c = evt.getCoordinates();
+        return mV.onTapAt(c[0], c[1]);
+    }
+
+    // BACK closes the info box first, otherwise leaves the app
+    function onBack() {
+        return mV.closePick();
     }
 
     // DOWN
@@ -59,9 +79,13 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // hold UP (MENU): download airport data from the phone connection
+    // hold UP (MENU): TRACK page = EXPORT/RESET/SYNC menu, other pages = download airport data
     function onMenu() {
-        mV.sync();
+        if (mV.mMode == 3) {
+            anfTrackMenu(mV);
+        } else {
+            mV.sync();
+        }
         return true;
     }
 }
