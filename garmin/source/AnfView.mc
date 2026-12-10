@@ -325,52 +325,55 @@ class AnfView extends WatchUi.View {
         return true;
     }
 
+    // radial (deg magnetic) / DME (NM) of point (lat2, lon2) from (lat1, lon1)
+    function radDme(lat1, lon1, lat2, lon2) {
+        var db = distBrg(lat1, lon1, lat2, lon2);
+        var m = db[1] - MAG_VAR;
+        if (m < 0) { m += 360; }
+        if (m >= 360) { m -= 360; }
+        return "R-" + fmtBrg(m) + " / " + db[0].format("%.1f");
+    }
+
+    // info box (lower third): name, radial/DME from present position, radial/DME from the nearest airport
     function drawPick(dc, w, h) {
         var cx = w / 2;
         var top = h * 2 / 3;
         var VC = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         var kind = mPick[0];
-        var name;
-        var lat;
-        var lon;
-        var lines = [];
+        var p;
         if (kind.equals("AD")) {
             var a = mAps[mPick[1]];
-            name = a[0];
-            lat = a[2];
-            lon = a[3];
-            lines.add("ELEV " + a[4] + " FT");
-            var inf = a[5];
-            for (var i = 0; i < inf.size() && lines.size() < 3; i++) {
-                lines.add(inf[i][0] + " " + inf[i][1]);
-            }
+            p = [a[0], a[2], a[3]];
         } else {
-            var wp = kind.equals("WPT") ? mTrk.mWpts[mPick[1]] : mTrk.mOff[mPick[1]];
-            name = wp[0];
-            lat = wp[1];
-            lon = wp[2];
-            lines.add(kind.equals("WPT") ? "ROUTE " + (mPick[1] + 1) + "/" + mTrk.mWpts.size() : "OFF-ROUTE");
-            lines.add(lat.format("%.4f") + " " + lon.format("%.4f"));
+            p = kind.equals("WPT") ? mTrk.mWpts[mPick[1]] : mTrk.mOff[mPick[1]];
         }
-        var db = distBrg(mLat, mLon, lat, lon);
+        // nearest airport to the point (not the point itself)
+        var nb = null;
+        var nd = 99999.0;
+        for (var i = 0; i < mAps.size(); i++) {
+            if (kind.equals("AD") && i == mPick[1]) { continue; }
+            var d = distBrg(mAps[i][2], mAps[i][3], p[1], p[2])[0];
+            if (d < nd) { nd = d; nb = mAps[i]; }
+        }
 
-        // panel: black box with a top rule, lower third of the screen
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.fillRectangle(0, top, w, h - top);
         dc.setColor(kind.equals("AD") ? 0x8A2D9E : (kind.equals("OFF") ? Graphics.COLOR_BLUE : Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(2);
         dc.drawLine(0, top, w, top);
         dc.setPenWidth(1);
+
         dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, top + 14, Graphics.FONT_TINY, name + "  " + fmtBrg(db[1]) + "° " + fmtNm(db[0]) + "NM", VC);
+        dc.drawText(cx, top + 15, Graphics.FONT_TINY, p[0], VC);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        var y = top + 36;
-        for (var j = 0; j < lines.size() && y < h - 10; j++) {
-            // round screen: cut a line that is wider than the chord at this height
+        var lines = ["PPOS " + radDme(mLat, mLon, p[1], p[2])];
+        if (nb != null) { lines.add(nb[0] + " " + radDme(nb[2], nb[3], p[1], p[2])); }
+        var y = top + 38;
+        for (var j = 0; j < lines.size(); j++) {
             var dy = (y - h / 2).abs() + 8;
             var maxW = 2 * Math.sqrt(cx * cx - dy * dy) - 12;
             dc.drawText(cx, y, Graphics.FONT_XTINY, fitText(dc, lines[j], maxW), VC);
-            y += 18;
+            y += 20;
         }
     }
 
