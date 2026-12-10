@@ -253,28 +253,24 @@ class AnfTrack {
         var VC = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         var hd = mHdgM == null ? 0 : mHdgM;
         var base = (hd / 5).toNumber() * 5;
+
+        // 1) ticks
         for (var b = base - 70; b <= base + 70; b += 5) {
             var off = b - hd;
             if (off < -70 || off > 70) { continue; }
             var a = Math.toRadians(off);
-            var sx = Math.sin(a);
-            var cy0 = Math.cos(a);
             var deg = ((b % 360) + 360) % 360;
             var len = deg % 10 == 0 ? 12 : 6;
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-            dc.drawLine(cx + r * sx, cy - r * cy0, cx + (r - len) * sx, cy - (r - len) * cy0);
-            if (deg % 30 == 0) {
-                var lbl = deg == 0 ? "N" : (deg == 90 ? "E" : (deg == 180 ? "S" : (deg == 270 ? "W" : (deg / 10).toString())));
-                dc.setColor(lbl.length() == 1 && deg % 90 == 0 ? Graphics.COLOR_BLUE : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(cx + (r - 26) * sx, cy - (r - 26) * cy0, Graphics.FONT_XTINY, lbl, VC);
-            }
+            dc.drawLine(cx + r * Math.sin(a), cy - r * Math.cos(a), cx + (r - len) * Math.sin(a), cy - (r - len) * Math.cos(a));
         }
-        // pointer, under the tape numbers (SPD)
-        dc.setColor(Graphics.COLOR_BLUE, Graphics.COLOR_TRANSPARENT);
-        var py = cy - r + 38;
-        dc.fillPolygon([[cx, py], [cx - 7, py + 15], [cx + 7, py + 15]]);
 
-        // green arrow on the bezel toward the next waypoint (clamped to the tape edge)
+        // 2) arrows at the bezel edge (original size/position): own heading pointer (blue) at 12 o'clock
+        dc.setColor(Graphics.COLOR_BLUE, Graphics.COLOR_TRANSPARENT);
+        var py = cy - r + 14;
+        dc.fillPolygon([[cx, py], [cx - 7, py + 18], [cx + 7, py + 18]]);
+
+        //    next waypoint arrow (green, orange when beyond +-70 deg and clamped to the tape edge)
         if (mNextBrg != null && mHdgM != null) {
             var rel = mNextBrg - (mHdgM + MAG_VAR);
             while (rel > 180) { rel -= 360; }
@@ -285,17 +281,25 @@ class AnfTrack {
             var ar = Math.toRadians(rel);
             var sx2 = Math.sin(ar);
             var cy2 = Math.cos(ar);
-            // perpendicular for the arrow width
-            var nx = cy2;
-            var ny = sx2;
-            var tipR = r - 38;      // under the tape numbers, same ring as the pointer
-            var baseR = r - 53;
-            var tx = cx + tipR * sx2;
-            var ty = cy - tipR * cy2;
-            var bx = cx + baseR * sx2;
-            var by = cy - baseR * cy2;
+            var tx = cx + (r - 4) * sx2;
+            var ty = cy - (r - 4) * cy2;
+            var bx = cx + (r - 30) * sx2;
+            var by = cy - (r - 30) * cy2;
             dc.setColor(edge ? Graphics.COLOR_ORANGE : Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
-            dc.fillPolygon([[tx, ty], [bx + 7 * nx, by + 7 * ny], [bx - 7 * nx, by - 7 * ny]]);
+            dc.fillPolygon([[tx, ty], [bx + 9 * cy2, by + 9 * sx2], [bx - 9 * cy2, by - 9 * sx2]]);
+        }
+
+        // 3) numbers last, on top of the arrows (SPD)
+        for (var b2 = base - 70; b2 <= base + 70; b2 += 5) {
+            var off2 = b2 - hd;
+            if (off2 < -70 || off2 > 70) { continue; }
+            var deg2 = ((b2 % 360) + 360) % 360;
+            if (deg2 % 30 == 0) {
+                var a2 = Math.toRadians(off2);
+                var lbl = deg2 == 0 ? "N" : (deg2 == 90 ? "E" : (deg2 == 180 ? "S" : (deg2 == 270 ? "W" : (deg2 / 10).toString())));
+                dc.setColor(lbl.length() == 1 && deg2 % 90 == 0 ? Graphics.COLOR_BLUE : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(cx + (r - 26) * Math.sin(a2), cy - (r - 26) * Math.cos(a2), Graphics.FONT_XTINY, lbl, VC);
+            }
         }
     }
 
@@ -326,7 +330,7 @@ class AnfTrack {
         drawTape(dc, cx, h / 2, cx - 4);
 
         dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.31, Graphics.FONT_LARGE, mHdgM == null ? "---°M" : mHdgM.toNumber().format("%03d") + "°M", VC);
+        dc.drawText(cx, h * 0.29, Graphics.FONT_LARGE, mHdgM == null ? "---°M" : mHdgM.toNumber().format("%03d") + "°M", VC);
 
         // grid
         dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
