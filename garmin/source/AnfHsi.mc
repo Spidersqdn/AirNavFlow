@@ -34,6 +34,7 @@ function hsiLeg(trk) {
 
 // Black Hawk top view (white silhouette from SPD's picture, resources/drawables/heli.png 26x39), nose up
 var gHeliBmp = null;
+var gHeliRed = null;
 var gCardFont = null;   // vector font for card labels turned toward the centre (null = plain text)
 
 function hsiCardFont() {
@@ -46,8 +47,10 @@ function hsiCardFont() {
 function hsiHeli(dc, x, y) {
     if (gHeliBmp == null) {
         gHeliBmp = WatchUi.loadResource(Rez.Drawables.Heli);
+        gHeliRed = WatchUi.loadResource(Rez.Drawables.HeliRed);
     }
-    dc.drawBitmap(x - gHeliBmp.getWidth() / 2, y - gHeliBmp.getHeight() / 2, gHeliBmp);
+    var bm = gNight ? gHeliRed : gHeliBmp;
+    dc.drawBitmap(x - bm.getWidth() / 2, y - bm.getHeight() / 2, bm);
 }
 
 function drawHsi(dc, trk) {
@@ -65,7 +68,7 @@ function drawHsi(dc, trk) {
         var sx = Math.sin(a);
         var cs = Math.cos(a);
         var len = b % 10 == 0 ? 12 : 6;
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(b % 10 == 0 ? 2 : 1);
         dc.drawLine(cx + r * sx, cy - r * cs, cx + (r - len) * sx, cy - (r - len) * cs);
         dc.setPenWidth(1);
@@ -84,7 +87,7 @@ function drawHsi(dc, trk) {
     }
     // inner ring
     var ri = (r * 0.55).toNumber();
-    dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+    dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
     dc.drawCircle(cx, cy, ri);
 
     // heading box + lubber line
@@ -93,9 +96,9 @@ function drawHsi(dc, trk) {
     // like the D2: white pointer at the bezel, box below it with a small ^ notch in the bottom edge
     var by0 = 14;
     var bh = 26;
-    dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+    dc.setColor(nc(Graphics.COLOR_BLACK), Graphics.COLOR_BLACK);
     dc.fillRectangle(cx - bw / 2, by0, bw, bh);
-    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+    dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
     dc.fillPolygon([[cx - 6, 2], [cx + 6, 2], [cx, 11]]);
     dc.setPenWidth(2);
     dc.drawLine(cx - bw / 2, by0, cx + bw / 2, by0);
@@ -119,11 +122,11 @@ function drawHsi(dc, trk) {
         var py = ux;
         var dot = ri / 3.0;
         // CDI dots
-        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
         for (var k = -2; k <= 2; k++) {
             if (k != 0) { dc.drawCircle(cx + k * dot * px, cy + k * dot * py, 3); }
         }
-        dc.setColor(HSI_MAG, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(HSI_MAG), Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(4);
         // head (with arrowhead) and tail
         dc.drawLine(cx + ri * 1.05 * ux, cy + ri * 1.05 * uy, cx + (r - 16) * ux, cy + (r - 16) * uy);
@@ -148,12 +151,12 @@ function drawHsi(dc, trk) {
     // corner data
     var lx = w * 0.28;
     var rx = w * 0.72;
-    dc.setColor(HSI_MAG, Graphics.COLOR_TRANSPARENT);
+    dc.setColor(nc(HSI_MAG), Graphics.COLOR_TRANSPARENT);
     dc.drawText(lx, h * 0.36, Graphics.FONT_TINY, "GPS", VC);
-    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+    dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
     dc.drawText(rx, h * 0.33, Graphics.FONT_XTINY, "XTE", VC);
     dc.drawText(rx, h * 0.62, Graphics.FONT_XTINY, "TTG", VC);
-    dc.setColor(HSI_MAG, Graphics.COLOR_TRANSPARENT);
+    dc.setColor(nc(HSI_MAG), Graphics.COLOR_TRANSPARENT);
     if (leg != null) {
         var xa = leg[1] < 0 ? -leg[1] : leg[1];
         var xt = xa.format("%.1f") + "NM";

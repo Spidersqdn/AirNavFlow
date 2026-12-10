@@ -214,7 +214,7 @@ class AnfTrack {
             var ox = cx + (o[2] - lon0) * kx;
             var oy = cy - (o[1] - lat0) * ky;
             if ((ox - cx) * (ox - cx) + (oy - cy) * (oy - cy) > cx * cx) { continue; }
-            dc.setColor(Graphics.COLOR_BLUE, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(nc(Graphics.COLOR_BLUE), Graphics.COLOR_TRANSPARENT);
             dc.fillPolygon([[ox, oy - 8], [ox - 7, oy + 5], [ox + 7, oy + 5]]);
             dc.drawText(ox + 9, oy - 10, Graphics.FONT_XTINY, o[0], Graphics.TEXT_JUSTIFY_LEFT);
         }
@@ -227,10 +227,10 @@ class AnfTrack {
             var qx = cx + (w[2] - lon0) * kx;
             var qy = cy - (w[1] - lat0) * ky;
             if (px != null) {
-                dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+                dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
                 dc.drawLine(px, py, qx, qy);
             }
-            dc.setColor(i == mNext ? Graphics.COLOR_GREEN : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(nc(i == mNext ? Graphics.COLOR_GREEN : Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
             dc.drawRectangle(qx - 4, qy - 4, 9, 9);
             if (i == mNext) {
                 dc.drawText(qx + 7, qy + 2, Graphics.FONT_XTINY, w[0], Graphics.TEXT_JUSTIFY_LEFT);
@@ -245,7 +245,7 @@ class AnfTrack {
     // flown track on MAP (same flat projection as airspace)
     function drawPath(dc, cx, cy, kx, ky, lat0, lon0) {
         if (!mRoute || mPath.size() < 2) { return; }
-        dc.setColor(Graphics.COLOR_PINK, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_PINK), Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(3);
         var p = mPath[0];
         var px = cx + (p[1] - lon0) * kx;
@@ -296,12 +296,12 @@ class AnfTrack {
             var a = Math.toRadians(off);
             var deg = ((b % 360) + 360) % 360;
             var len = deg % 10 == 0 ? 12 : 6;
-            dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
             dc.drawLine(cx + r * Math.sin(a), cy - r * Math.cos(a), cx + (r - len) * Math.sin(a), cy - (r - len) * Math.cos(a));
         }
 
         // 2) arrows at the bezel edge (original size/position): own heading pointer (blue) at 12 o'clock
-        dc.setColor(Graphics.COLOR_BLUE, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_BLUE), Graphics.COLOR_TRANSPARENT);
         var py = cy - r + 14;
         dc.fillPolygon([[cx, py], [cx - 7, py + 18], [cx + 7, py + 18]]);
 
@@ -320,7 +320,7 @@ class AnfTrack {
             var ty = cy - (r - 4) * cy2;
             var bx = cx + (r - 30) * sx2;
             var by = cy - (r - 30) * cy2;
-            dc.setColor(edge ? Graphics.COLOR_ORANGE : Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(nc(edge ? Graphics.COLOR_ORANGE : Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);
             dc.fillPolygon([[tx, ty], [bx + 9 * cy2, by + 9 * sx2], [bx - 9 * cy2, by - 9 * sx2]]);
         }
 
@@ -332,7 +332,7 @@ class AnfTrack {
             if (deg2 % 30 == 0) {
                 var a2 = Math.toRadians(off2);
                 var lbl = deg2 == 0 ? "N" : (deg2 == 90 ? "E" : (deg2 == 180 ? "S" : (deg2 == 270 ? "W" : (deg2 / 10).toString())));
-                dc.setColor(lbl.length() == 1 && deg2 % 90 == 0 ? Graphics.COLOR_RED : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+                dc.setColor(nc(lbl.length() == 1 && deg2 % 90 == 0 ? Graphics.COLOR_RED : Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
                 dc.drawText(cx + (r - 28) * Math.sin(a2), cy - (r - 28) * Math.cos(a2), Graphics.FONT_TINY, lbl, VC);
             }
         }
@@ -364,17 +364,17 @@ class AnfTrack {
 
         drawTape(dc, cx, h / 2, cx - 4);
 
-        dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, h * 0.29, Graphics.FONT_LARGE, mHdgM == null ? "---°M" : mHdgM.toNumber().format("%03d") + "°M", VC);
 
         // grid
-        dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
         dc.drawLine(w * 0.14, h * 0.55, w * 0.86, h * 0.55);
         dc.drawLine(cx, h * 0.39, cx, h * 0.52);
         dc.drawLine(cx, h * 0.57, cx, h * 0.69);
 
         // labels
-        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
         dc.drawText(lx, h * 0.40, Graphics.FONT_XTINY, "GS", VC);
         dc.drawText(rx, h * 0.40, Graphics.FONT_XTINY, "BARO ALT", VC);
         dc.drawText(lx, h * 0.59, Graphics.FONT_XTINY, "UTC", VC);
@@ -383,7 +383,7 @@ class AnfTrack {
 
         // numbers
         var alt = mBaroFt != null ? mBaroFt : mAltFt;
-        dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_TRANSPARENT);
         dc.drawText(lx, h * 0.48, NF, mGs == null ? "---" : mGs.toNumber().toString(), VC);
         dc.drawText(rx, h * 0.48, NF, alt == null ? "---" : alt.toNumber().toString(), VC);
         dc.drawText(lx, h * 0.665, NF, utc, VC);
@@ -402,23 +402,23 @@ class AnfTrack {
         // next waypoint (green) and REC dot
         if (mNextNm != null) {
             var nt = mWpts[mNext][0] + " " + (mNextNm < 100 ? mNextNm.format("%.1f") : mNextNm.format("%d")) + "NM";
-            dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(nc(Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, h * 0.915, Graphics.FONT_XTINY, nt, VC);
             if (mOn) {
-                dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+                dc.setColor(nc(Graphics.COLOR_RED), Graphics.COLOR_TRANSPARENT);
                 dc.fillCircle(cx - dc.getTextWidthInPixels(nt, Graphics.FONT_XTINY) / 2 - 8, h * 0.915, 4);
             }
         } else if (mOn) {
-            dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(nc(Graphics.COLOR_RED), Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, h * 0.92, Graphics.FONT_XTINY, "REC", VC);
         } else if (!mMsg.equals("")) {
-            dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(nc(Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, h * 0.92, Graphics.FONT_XTINY, mMsg, VC);
         }
     }
 }
 
-// hold UP on the TRACK page
+// hold UP menu (all pages)
 class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
     var mV;
 
@@ -430,7 +430,9 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item) {
         var id = item.getId();
         WatchUi.popView(WatchUi.SLIDE_DOWN);
-        if (id == :export) {
+        if (id == :night) {
+            setNight(!gNight);
+        } else if (id == :export) {
             mV.mTrk.save();
         } else if (id == :reset) {
             mV.mTrk.reset();
@@ -441,10 +443,13 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
     }
 }
 
-function anfTrackMenu(v) {
-    var m = new WatchUi.Menu2({ :title => "TRACK" });
-    m.addItem(new WatchUi.MenuItem("EXPORT", "save to Garmin Connect", :export, {}));
-    m.addItem(new WatchUi.MenuItem("RESET", "clear track", :reset, {}));
+function anfMenu(v) {
+    var m = new WatchUi.Menu2({ :title => "AirNavFlow" });
+    m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
+    if (v.mMode == 3) {
+        m.addItem(new WatchUi.MenuItem("EXPORT", "save to Garmin Connect", :export, {}));
+        m.addItem(new WatchUi.MenuItem("RESET", "clear track", :reset, {}));
+    }
     m.addItem(new WatchUi.MenuItem("SYNC DATA", "airports + airspace", :sync, {}));
     WatchUi.pushView(m, new AnfTrackMenuDelegate(v), WatchUi.SLIDE_UP);
 }

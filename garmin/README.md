@@ -19,6 +19,7 @@
   2. Garmin Connect (มือถือ) > อุปกรณ์ > แอป Connect IQ > AirNavFlow > Settings > ROUTE > วาง > Save
   3. ผ่านจุดเมื่อเข้าใกล้ 0.5 NM แล้วเปลี่ยนเป็นจุดถัดไปเอง (ลูกศรส้ม = Wpt อยู่นอกวงทิศ ±70°)
 - HSI (แบบ D2): วงทิศหมุนตามหัว, ลูกศร course สีชมพูของ leg ปัจจุบัน + CDI (1 จุด = 1 NM), XTE, Wpt ถัดไป + NM, TTG (นาที:วินาที), ฮ. Black Hawk กลางจอ; UP/DOWN = Wpt ก่อน/ถัดไป
+- กดค้าง UP ทุกหน้า = เมนู NIGHT MODE (โทนแดงหรี่ทั้งแอป จำค่าไว้), SYNC DATA (+ EXPORT/RESET ในหน้า TRACK)
 - BRG เป็นทิศจริง (°T)
 
 ## Build + ติดตั้ง (Windows 11 ครั้งแรก)

@@ -204,7 +204,7 @@ class AnfView extends WatchUi.View {
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.setColor(nc(Graphics.COLOR_BLACK), Graphics.COLOR_BLACK);
         dc.clear();
         calcNear();
         if (mMode == 0) {
@@ -229,15 +229,15 @@ class AnfView extends WatchUi.View {
         var rad = cx - 8;
         var s = rad.toFloat() / rng;
 
-        dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
         dc.drawCircle(cx, cy, rad);
         dc.drawCircle(cx, cy, rad / 2);
-        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, 4, Graphics.FONT_XTINY, "N", Graphics.TEXT_JUSTIFY_CENTER);
         dc.drawText(cx + rad / 2 + 2, cy, Graphics.FONT_XTINY, (rng / 2.0).format("%.1f"), Graphics.TEXT_JUSTIFY_LEFT);
 
         if (mLat == null) {
-            dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, cy - 20, Graphics.FONT_SMALL, "WAITING GPS", Graphics.TEXT_JUSTIFY_CENTER);
             drawStatus(dc);
             return;
@@ -257,13 +257,13 @@ class AnfView extends WatchUi.View {
                 var x = cx + db[0] * s * Math.sin(br);
                 var y = cy - db[0] * s * Math.cos(br);
                 drawAirportSym(dc, x, y);
-                dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+                dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
                 dc.drawText(x + 11, y - 10, Graphics.FONT_XTINY, a[0], Graphics.TEXT_JUSTIFY_LEFT);
             }
         }
 
         // own ship: blinking yellow dot (1 s on / 1 s off), track line when moving
-        dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_TRANSPARENT);
         if (mHdg != null) {
             var t = Math.toRadians(mHdg);
             dc.drawLine(cx + 8 * Math.sin(t), cy - 8 * Math.cos(t), cx + rad * Math.sin(t), cy - rad * Math.cos(t));
@@ -275,7 +275,7 @@ class AnfView extends WatchUi.View {
         }
 
         // nearest airport + GS at the bottom (black background over airspace lines)
-        dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_BLACK);
+        dc.setColor(nc(Graphics.COLOR_GREEN), Graphics.COLOR_BLACK);
         var txt = "RNG " + rng + " NM";
         if (mNear.size() > 0) {
             var n = mNear[0];
@@ -358,16 +358,16 @@ class AnfView extends WatchUi.View {
             if (d < nd) { nd = d; nb = mAps[i]; }
         }
 
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.setColor(nc(Graphics.COLOR_BLACK), Graphics.COLOR_BLACK);
         dc.fillRectangle(0, top, w, h - top);
-        dc.setColor(kind.equals("AD") ? 0x8A2D9E : (kind.equals("OFF") ? Graphics.COLOR_BLUE : Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(kind.equals("AD") ? 0x8A2D9E : (kind.equals("OFF") ? Graphics.COLOR_BLUE : Graphics.COLOR_GREEN)), Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(2);
         dc.drawLine(0, top, w, top);
         dc.setPenWidth(1);
 
-        dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, top + 15, Graphics.FONT_TINY, p[0], VC);
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
         var lines = ["PPOS " + radDme(mLat, mLon, p[1], p[2])];
         if (nb != null) { lines.add(nb[0] + " " + radDme(nb[2], nb[3], p[1], p[2])); }
         var y = top + 38;
@@ -401,7 +401,7 @@ class AnfView extends WatchUi.View {
             var z = mAs[i];
             var d = z[4];
             if ((d[0] - mLat).abs() > lim + 1.0 || (d[1] - mLon).abs() > lim + 1.0) { continue; }
-            dc.setColor(asColor(z[0]), Graphics.COLOR_TRANSPARENT);
+            dc.setColor(nc(asColor(z[0])), Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(z[0].equals("D") ? 1 : 2);
             var lx = cx + (d[1] - mLon) * kx;
             var ly = cy - (d[0] - mLat) * ky;
@@ -435,9 +435,9 @@ class AnfView extends WatchUi.View {
 
     // airport symbol like the VFR chart: white disc, purple ring, purple airplane (north up)
     function drawAirportSym(dc, x, y) {
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(x, y, 9);
-        dc.setColor(0x8A2D9E, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(0x8A2D9E), Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(2);
         dc.drawCircle(x, y, 9);
         dc.setPenWidth(1);
@@ -452,7 +452,7 @@ class AnfView extends WatchUi.View {
     function drawNear(dc) {
         var w = dc.getWidth();
         var cx = w / 2;
-        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, 18, Graphics.FONT_XTINY, "NEAREST  BRG°T  NM", Graphics.TEXT_JUSTIFY_CENTER);
         if (mNear.size() == 0) {
             dc.drawText(cx, 100, Graphics.FONT_SMALL, mLat == null ? "WAITING GPS" : "NO DATA", Graphics.TEXT_JUSTIFY_CENTER);
@@ -463,7 +463,7 @@ class AnfView extends WatchUi.View {
         var y = 44;
         for (var i = 0; i < mNear.size(); i++) {
             var n = mNear[i];
-            dc.setColor(i == mSel ? Graphics.COLOR_YELLOW : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(nc(i == mSel ? Graphics.COLOR_YELLOW : Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, y, Graphics.FONT_TINY,
                 mAps[n[0]][0] + "  " + fmtBrg(n[2]) + "  " + fmtNm(n[1]), Graphics.TEXT_JUSTIFY_CENTER);
             y += 30;
@@ -475,7 +475,7 @@ class AnfView extends WatchUi.View {
         var w = dc.getWidth();
         var cx = w / 2;
         if (mNear.size() == 0) {
-            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, 100, Graphics.FONT_SMALL, "NO AIRPORT", Graphics.TEXT_JUSTIFY_CENTER);
             return;
         }
@@ -492,11 +492,11 @@ class AnfView extends WatchUi.View {
         }
         if (mScroll > lines.size() - 1) { mScroll = lines.size() - 1; }
 
-        dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, 14, Graphics.FONT_SMALL, a[0], Graphics.TEXT_JUSTIFY_CENTER);
         var y = 50;
         for (var j = mScroll; j < lines.size() && y < dc.getHeight() - 30; j++) {
-            dc.setColor(j < 3 ? Graphics.COLOR_GREEN : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(nc(j < 3 ? Graphics.COLOR_GREEN : Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, y, Graphics.FONT_XTINY, lines[j], Graphics.TEXT_JUSTIFY_CENTER);
             y += 22;
         }
@@ -505,7 +505,7 @@ class AnfView extends WatchUi.View {
     function drawStatus(dc) {
         var t = mStatus;
         if (t.equals("") && mStamp != null) { t = "DATA " + mStamp; }
-        dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
         dc.drawText(dc.getWidth() / 2, dc.getHeight() - 30, Graphics.FONT_XTINY, t, Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
