@@ -8,9 +8,12 @@
 **ข้อมูลสนามบิน:** แอป AirNavFlow บนนาฬิกา (โฟลเดอร์นี้)
 - ข้อมูลจาก `data/garmin-airports.json` (สร้างอัตโนมัติตอน deploy จาก AP ใน index.html + data/AD.txt + data/RWY.txt)
 - กดค้าง UP = SYNC (ต้องต่อมือถือที่มีเน็ต) ข้อมูลเก็บในนาฬิกา ใช้ตอนบินแบบออฟไลน์ได้
-- START = สลับหน้า MAP → NEAREST → INFO
+- START = สลับหน้า MAP → NEAREST → INFO → TRACK
 - UP/DOWN: MAP = ซูม 5-80 NM | NEAREST = เลือกสนาม | INFO = เลื่อนบรรทัด
 - MAP: north-up, จุดสีน้ำเงิน = สนามบิน, สามเหลี่ยมเหลือง = เรา (ชี้ทิศ track เมื่อ GS > 5 kt), Airspace จาก AIRSPACES_DB: แดง = P, ส้ม = R, ชมพู = D
+- TRACK (เหมือน NAVIGATION TRACKING ในแอป): DISTANCE NM, GS KT, ALTITUDE FT (GPS), FLIGHT TIME
+  - UP = TRACK เริ่ม/หยุด, DOWN = ROUTE (เส้นสีชมพูที่บินจริงบน MAP) เปิด/ปิด
+  - กดค้าง UP = เมนู EXPORT (บันทึกเป็น Activity ใน Garmin Connect แล้ว export GPX จากที่นั่น) / RESET / SYNC DATA
 - BRG เป็นทิศจริง (°T)
 
 ## Build + ติดตั้ง (Windows 11 ครั้งแรก)

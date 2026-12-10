@@ -41,7 +41,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         mV = v;
     }
 
-    // START/SELECT: MAP -> NEAREST -> INFO -> MAP
+    // START/SELECT: MAP -> NEAREST -> INFO -> TRACK -> MAP
     function onSelect() {
         mV.nextMode();
         return true;
@@ -59,9 +59,13 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // hold UP (MENU): download airport data from the phone connection
+    // hold UP (MENU): TRACK page = EXPORT/RESET/SYNC menu, other pages = download airport data
     function onMenu() {
-        mV.sync();
+        if (mV.mMode == 3) {
+            anfTrackMenu(mV);
+        } else {
+            mV.sync();
+        }
         return true;
     }
 }

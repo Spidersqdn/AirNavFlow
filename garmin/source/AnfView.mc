@@ -4,6 +4,7 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
 import Toybox.Position;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 const ANF_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin-airports.json";
@@ -20,7 +21,9 @@ class AnfView extends WatchUi.View {
     var mLon = null;
     var mHdg = null;    // degrees true, only when moving
     var mGsKt = 0.0;
-    var mMode = 0;      // 0 MAP, 1 NEAREST, 2 INFO
+    var mMode = 0;      // 0 MAP, 1 NEAREST, 2 INFO, 3 TRACK
+    var mTrk = null;
+    var mTimer = null;
     var mRange = 2;     // index in RANGES
     var mSel = 0;       // selected row in NEAREST
     var mScroll = 0;    // first line in INFO
@@ -28,7 +31,14 @@ class AnfView extends WatchUi.View {
 
     function initialize() {
         View.initialize();
+        mTrk = new AnfTrack();
         loadStore();
+        mTimer = new Timer.Timer();
+        mTimer.start(method(:onTick), 1000, true);   // FLIGHT TIME ticks even without new GPS fixes
+    }
+
+    function onTick() as Void {
+        if (mMode == 3) { WatchUi.requestUpdate(); }
     }
 
     // ---------- data ----------
@@ -109,6 +119,7 @@ class AnfView extends WatchUi.View {
         } else {
             mHdg = null;
         }
+        mTrk.onPos(info, mLat, mLon, mGsKt);
         WatchUi.requestUpdate();
     }
 
@@ -153,7 +164,7 @@ class AnfView extends WatchUi.View {
 
     // ---------- buttons ----------
     function nextMode() {
-        mMode = (mMode + 1) % 3;
+        mMode = (mMode + 1) % 4;
         mScroll = 0;
         WatchUi.requestUpdate();
     }
@@ -167,6 +178,8 @@ class AnfView extends WatchUi.View {
             mSel = mSel + dir;
             if (mSel < 0) { mSel = 0; }
             if (mSel >= N_NEAR) { mSel = N_NEAR - 1; }
+        } else if (mMode == 3) {
+            if (dir < 0) { mTrk.toggle(); } else { mTrk.toggleRoute(); }
         } else {
             mScroll = mScroll + dir;
             if (mScroll < 0) { mScroll = 0; }
@@ -191,8 +204,10 @@ class AnfView extends WatchUi.View {
             drawMap(dc);
         } else if (mMode == 1) {
             drawNear(dc);
-        } else {
+        } else if (mMode == 2) {
             drawInfo(dc);
+        } else {
+            mTrk.draw(dc);
         }
     }
 
@@ -220,6 +235,7 @@ class AnfView extends WatchUi.View {
         }
 
         drawAirspace(dc, cx, cy, s, rng);
+        mTrk.drawPath(dc, cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s, mLat, mLon);
 
         // airports inside the range
         for (var i = 0; i < mAps.size(); i++) {
