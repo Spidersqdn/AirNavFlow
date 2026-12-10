@@ -11,6 +11,7 @@ const ANF_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin-airports.js
 const NM_R = 3440.065;
 const RANGES = [5, 10, 20, 40, 80];
 const N_NEAR = 6;
+const HELI_PURPLE = 0xB04DFF;
 
 class AnfView extends WatchUi.View {
     var mAps = [];      // [icao, name, lat, lon, elev, [[key, value], ...]]
@@ -256,21 +257,13 @@ class AnfView extends WatchUi.View {
             }
         }
 
-        // own ship: triangle along the track when moving, else a dot
-        dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+        // own ship: purple Black Hawk (top view), nose along the track; north up when not moving
+        var t = mHdg != null ? Math.toRadians(mHdg) : 0.0;
         if (mHdg != null) {
-            var t = Math.toRadians(mHdg);
-            var pts = [];
-            var ang = [0.0, 2.5, -2.5];
-            var len = [12, 9, 9];
-            for (var k = 0; k < 3; k++) {
-                pts.add([cx + len[k] * Math.sin(t + ang[k]), cy - len[k] * Math.cos(t + ang[k])]);
-            }
-            dc.fillPolygon(pts);
-            dc.drawLine(cx, cy, cx + rad * Math.sin(t), cy - rad * Math.cos(t));
-        } else {
-            dc.fillCircle(cx, cy, 5);
+            dc.setColor(HELI_PURPLE, Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(cx + 16 * Math.sin(t), cy - 16 * Math.cos(t), cx + rad * Math.sin(t), cy - rad * Math.cos(t));
         }
+        drawHeli(dc, cx, cy, t);
 
         // nearest airport + GS at the bottom (black background over airspace lines)
         dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_BLACK);
@@ -428,6 +421,31 @@ class AnfView extends WatchUi.View {
             }
             dc.drawText(lx + 3, ly + 2, Graphics.FONT_XTINY, z[1], Graphics.TEXT_JUSTIFY_LEFT);
         }
+        dc.setPenWidth(1);
+    }
+
+    // Black Hawk silhouette, top view, nose up at angle 0; points in px, rotated by t (radians, clockwise)
+    function drawHeli(dc, x, y, t) {
+        var sn = Math.sin(t);
+        var cs = Math.cos(t);
+        var body = [[0, -11], [2, -10], [3, -7], [3, 2], [1.5, 5], [1, 14], [4, 15], [4, 16.5], [-4, 16.5], [-4, 15], [-1, 14], [-1.5, 5], [-3, 2], [-3, -7], [-2, -10]];
+        var pts = [];
+        for (var i = 0; i < body.size(); i++) {
+            var u = body[i][0];
+            var v = body[i][1];
+            pts.add([x + u * cs - v * sn, y + u * sn + v * cs]);
+        }
+        dc.setColor(HELI_PURPLE, Graphics.COLOR_TRANSPARENT);
+        dc.fillPolygon(pts);
+        // main rotor: disc outline + 4 blades (45 deg to the body)
+        dc.drawCircle(x, y, 13);
+        dc.setPenWidth(2);
+        for (var k = 0; k < 2; k++) {
+            var a = t + Math.PI / 4 + k * Math.PI / 2;
+            dc.drawLine(x - 13 * Math.sin(a), y + 13 * Math.cos(a), x + 13 * Math.sin(a), y - 13 * Math.cos(a));
+        }
+        // tail rotor: short bar left of the tail (UH-60 style)
+        dc.drawLine(x + (-5) * cs - 13 * sn, y + (-5) * sn + 13 * cs, x + (-5) * cs - 19 * sn, y + (-5) * sn + 19 * cs);
         dc.setPenWidth(1);
     }
 
