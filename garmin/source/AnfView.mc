@@ -28,6 +28,8 @@ class AnfView extends WatchUi.View {
     var mSel = 0;       // selected row in NEAREST
     var mScroll = 0;    // first line in INFO
     var mNear = [];     // [[apIndex, nm, brg], ...] nearest first
+    var mPick = null;   // tapped point on MAP: [kind "AD"|"WPT"|"OFF", index]
+    var mProj = null;   // last MAP projection [cx, cy, kx, ky] for tap hit-test
 
     function initialize() {
         View.initialize();
@@ -235,6 +237,7 @@ class AnfView extends WatchUi.View {
             return;
         }
 
+        mProj = [cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s];
         drawAirspace(dc, cx, cy, s, rng);
         mTrk.drawWpts(dc, cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s, mLat, mLon);
         mTrk.drawPath(dc, cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s, mLat, mLon);
@@ -276,8 +279,106 @@ class AnfView extends WatchUi.View {
             var n = mNear[0];
             txt = mAps[n[0]][0] + " " + fmtBrg(n[2]) + "° " + fmtNm(n[1]) + "NM";
         }
+        if (mPick != null) {
+            drawPick(dc, w, h);
+            return;
+        }
         dc.drawText(cx, h - 52, Graphics.FONT_XTINY, txt, Graphics.TEXT_JUSTIFY_CENTER);
         dc.drawText(cx, h - 32, Graphics.FONT_XTINY, "GS " + mGsKt.toNumber() + " KT  R" + rng, Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    // ---------- tap on MAP: info box in the lower 1/3 ----------
+    // returns true when the tap was used (MAP page only)
+    function onTapAt(x, y) {
+        if (mMode != 0) { return false; }
+        if (mProj == null || mLat == null) { return true; }
+        if (mPick != null) { mPick = null; WatchUi.requestUpdate(); return true; }   // tap again = close
+        var best = null;
+        var bestD = 22 * 22;   // px^2 touch radius
+        for (var i = 0; i < mAps.size(); i++) {
+            var d = hitD(x, y, mAps[i][2], mAps[i][3]);
+            if (d < bestD) { bestD = d; best = ["AD", i]; }
+        }
+        for (var j = 0; j < mTrk.mWpts.size(); j++) {
+            var d2 = hitD(x, y, mTrk.mWpts[j][1], mTrk.mWpts[j][2]);
+            if (d2 < bestD) { bestD = d2; best = ["WPT", j]; }
+        }
+        for (var k = 0; k < mTrk.mOff.size(); k++) {
+            var d3 = hitD(x, y, mTrk.mOff[k][1], mTrk.mOff[k][2]);
+            if (d3 < bestD) { bestD = d3; best = ["OFF", k]; }
+        }
+        mPick = best;
+        WatchUi.requestUpdate();
+        return true;   // consume every tap on MAP so it never turns the page
+    }
+
+    function hitD(x, y, lat, lon) {
+        var px = mProj[0] + (lon - mLon) * mProj[2];
+        var py = mProj[1] - (lat - mLat) * mProj[3];
+        return (px - x) * (px - x) + (py - y) * (py - y);
+    }
+
+    function closePick() {
+        if (mPick == null) { return false; }
+        mPick = null;
+        WatchUi.requestUpdate();
+        return true;
+    }
+
+    function drawPick(dc, w, h) {
+        var cx = w / 2;
+        var top = h * 2 / 3;
+        var VC = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+        var kind = mPick[0];
+        var name;
+        var lat;
+        var lon;
+        var lines = [];
+        if (kind.equals("AD")) {
+            var a = mAps[mPick[1]];
+            name = a[0];
+            lat = a[2];
+            lon = a[3];
+            lines.add("ELEV " + a[4] + " FT");
+            var inf = a[5];
+            for (var i = 0; i < inf.size() && lines.size() < 3; i++) {
+                lines.add(inf[i][0] + " " + inf[i][1]);
+            }
+        } else {
+            var wp = kind.equals("WPT") ? mTrk.mWpts[mPick[1]] : mTrk.mOff[mPick[1]];
+            name = wp[0];
+            lat = wp[1];
+            lon = wp[2];
+            lines.add(kind.equals("WPT") ? "ROUTE " + (mPick[1] + 1) + "/" + mTrk.mWpts.size() : "OFF-ROUTE");
+            lines.add(lat.format("%.4f") + " " + lon.format("%.4f"));
+        }
+        var db = distBrg(mLat, mLon, lat, lon);
+
+        // panel: black box with a top rule, lower third of the screen
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.fillRectangle(0, top, w, h - top);
+        dc.setColor(kind.equals("AD") ? 0x8A2D9E : (kind.equals("OFF") ? Graphics.COLOR_BLUE : Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        dc.drawLine(0, top, w, top);
+        dc.setPenWidth(1);
+        dc.setColor(Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, top + 14, Graphics.FONT_TINY, name + "  " + fmtBrg(db[1]) + "° " + fmtNm(db[0]) + "NM", VC);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        var y = top + 36;
+        for (var j = 0; j < lines.size() && y < h - 10; j++) {
+            // round screen: cut a line that is wider than the chord at this height
+            var dy = (y - h / 2).abs() + 8;
+            var maxW = 2 * Math.sqrt(cx * cx - dy * dy) - 12;
+            dc.drawText(cx, y, Graphics.FONT_XTINY, fitText(dc, lines[j], maxW), VC);
+            y += 18;
+        }
+    }
+
+    function fitText(dc, t, maxW) {
+        if (dc.getTextWidthInPixels(t, Graphics.FONT_XTINY) <= maxW) { return t; }
+        var n = t.length();
+        while (n > 3 && dc.getTextWidthInPixels(t.substring(0, n) + "..", Graphics.FONT_XTINY) > maxW) { n -= 1; }
+        return t.substring(0, n) + "..";
     }
 
     // Airspace outlines, north-up, local flat projection around own position (fine for <= 80 NM)

@@ -51,8 +51,20 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     // START/SELECT: MAP -> NEAREST -> INFO -> TRACK -> MAP
     function onSelect() {
+        mV.mPick = null;
         mV.nextMode();
         return true;
+    }
+
+    // touch: on MAP a tap on an airport / Wpt opens the info box in the lower third
+    function onTap(evt) {
+        var c = evt.getCoordinates();
+        return mV.onTapAt(c[0], c[1]);
+    }
+
+    // BACK closes the info box first, otherwise leaves the app
+    function onBack() {
+        return mV.closePick();
     }
 
     // DOWN
