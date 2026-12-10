@@ -28,6 +28,8 @@ map/                  empty fallback; real pmtiles live in DataBase
 gas/                  deployed Google Apps Script source and manifest
 tools/                notam-gmail.gs (manual setup) + AUTOMATION-TH.md
 KM/                   knowledge notes; start at KM/README.md
+garmin/               Connect IQ watch app for fenix 7 Pro (Monkey C); see garmin/README.md
+tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not committed)
 .github/workflows/    build-map-and-deploy.yml, cowork-sync.yml, notam-import.yml, apps-script-deploy.yml
 .github/scripts/      notam_import.py
 ```
@@ -106,7 +108,7 @@ KM/                   knowledge notes; start at KM/README.md
 - **MSN CARD:** PNG Pilot Mission Data Card, ELEV column, FUEL default 2200, IAS/FUEL card-only.
 - **SLIDE:** 16:9 MISSION OVERVIEW on satellite, TH SarabunPSK, editable fields, PNG + PPT.
 - **NOTAM (replaced WINDY, v184):** 16:9 NOTAM slides for main + alternate route; NOTAM_DB active at chosen time (B)..C), default now, v185), area edge or A) aerodrome ≤ buf NM (default 20, v186) of any leg; FIR-wide optional; untick list (fp-notam-slide-v1). Slide 1 route map with all NOTAM areas (v189) + list grouped ต้นทาง / เส้นทาง+สนามบินใกล้เคียง / ปลายทาง (by A) airport), then one slide per NOTAM (own zoomed map + full text) (v187). Titles: OVERVIEW NOTAM / "ICAO name" of the airport / เส้นทางบิน (v188). PDF 960x540 pt (mmPdfBlob pw/ph) / PPT (picture + editable text) / แชร์.
-- **EXPORT/IMPORT:** KMZ / KML / GPX / CSV; export 1 All / 2 within 20 NM / 3 FalCon2CP. IMPORT puts off-route + dep/arr endpoints in Imported ROUTE layer (popup: + เส้นทางหลัก / + เส้นทางสำรอง / Add Wpt / Add All / Delete / Clear All).
+- **EXPORT/IMPORT:** KMZ / KML / GPX / CSV / GARMIN (GPX course + copies route text for the watch app); export 1 All / 2 within 20 NM / 3 FalCon2CP. IMPORT puts off-route + dep/arr endpoints in Imported ROUTE layer (popup: + เส้นทางหลัก / + เส้นทางสำรอง / Add Wpt / Add All / Delete / Clear All).
 - **MAP box** (yellow): IMPORT MAP (user .pmtiles/PDF/image overlay, opacity inside frame only),
   built-in "ENROUTE (AIP)", row VIEW | SET MAP | SHOW MAP (replaced HIDE ENROUTE), opacity slider,
   "copy file into app" option removed (read in place).
@@ -139,7 +141,7 @@ KM/                   knowledge notes; start at KM/README.md
 | Weather radar & Layers | `radarLoad`, `radarPlay`, `layerCtl`, `fitLayerCtl` |
 | NAVIGATION TRACKING | `setGpsTrack`, `navTrackStart`, `navTrackStop`, `navTrackAddFix`, `navTrackRender`, `navPresentPosition`, `navTrackReset`, `navTrackExport`, `buildTrackImage`, `showTrackImage` |
 | RULER | `setMeasureMode`, `handleMeasureClick`, `updateMeasurementGraphics`, `clearMeasurement` |
-| EXPORT / IMPORT route | `exportRouteKmz`, `askKmzOffRoute`, `buildRouteKml`, `buildRouteGpx`, `buildRouteCsv`, `importRouteKmz`, `parseKmlRoute`, `parseGpxRoute`, `parseCsvRoute`, `askImportMode`, `importedRouteLayer`, `importedRoutePts`, `drawImportedRouteMarkers`, `openImportedRoutePopup` |
+| EXPORT / IMPORT route | `exportRouteKmz`, `askKmzOffRoute`, `buildRouteKml`, `buildRouteGpx`, `buildRouteCsv`, `buildRouteGarmin`, `garminRouteText`, `importRouteKmz`, `parseKmlRoute`, `parseGpxRoute`, `parseCsvRoute`, `askImportMode`, `importedRouteLayer`, `importedRoutePts`, `drawImportedRouteMarkers`, `openImportedRoutePopup` |
 | CoWork / Shared data | `AD_INFO`, `loadAdInfoFile`, `RWY_INFO`, `loadRwyFile`, `fetchDataTxt`, `loadMtbFile`, `loadRtaAirfields`, `loadRtafPoc` |
 | MINI MAP | `exportMiniMap`, `buildMiniMap`, `showMiniMap`, `mmBuildSheet`, `mmTblDefault`, `mmTblEditor`, `mmTableSheets`, `mmPdfBlob`, `mmPptxBlob` |
 | SLIDE (16:9) | `openSlide`, `buildSlide`, `slPptxBlob`, `slLoad`, `slSave` |
@@ -151,6 +153,13 @@ KM/                   knowledge notes; start at KM/README.md
 | CHART login | `chartLocked`, `chartLogin`, `chartLoginOpen`, `chartLoginPw`, `chartBio`, `chartPk` |
 | Search & Place index | `searchOnline`, `searchOffline`, `findAirportByQuery`, `loadPlaces`, `searchPlaces` |
 | OFFLINE DATA | `downloadOfflineMap`, `deleteOfflineMap`, `renderOfflineInfo`, `downloadElev`, `deleteElev`, `renderElevInfo`, `umapEnrBtn`, `chartDbOfflineState` |
+
+### Garmin watch app (`garmin/`, 2026-12)
+- fenix 7 Pro, solo sideload (no Store). SPD builds on Windows 11; never compiled by Claude (Garmin SDK host blocked).
+- Pages: MAP / NEAREST / INFO / TRACK (D2 style) / HSI (D2 style, Black Hawk). Hold UP = menu (NIGHT MODE, SYNC DATA, EXPORT/RESET on TRACK).
+- Data: SYNC pulls `data/garmin-airports.json` (airports + AIRSPACES_DB). Route + off-route reach the watch only via
+  Garmin Connect (SPD rule): app Setting `route` = text copied by EXPORT GARMIN (`garminRouteText`, `copyGarminRoute`).
+- SPD choices: own ship on MAP = blinking yellow dot; HSI top-right = nearest off-route Wpt (not XTE), top-left = GS.
 
 ## 7. Parked / future
 - Support bot knowledge: `KM/BOT_GUIDE.md`, `USER_GUIDE.md`, `FAQ.md`, `FEEDBACK.md`.
