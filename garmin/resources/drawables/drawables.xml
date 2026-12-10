@@ -1,3 +1,5 @@
 <drawables>
     <bitmap id="LauncherIcon" filename="launcher_icon.png"/>
+    <bitmap id="Heli" filename="heli.png"/>
+    <bitmap id="HeliRed" filename="heli_red.png"/>
 </drawables>

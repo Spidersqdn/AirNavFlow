@@ -6,6 +6,23 @@ import Toybox.Lang;
 import Toybox.Position;
 import Toybox.WatchUi;
 
+// ---------- night mode (whole app): every colour becomes a dim red, black stays black ----------
+var gNight = false;
+
+function nc(c) {
+    if (!gNight || c == null || c <= 0) { return c; }   // black / transparent unchanged
+    var l = (((c >> 16) & 0xFF) * 3 + ((c >> 8) & 0xFF) * 6 + (c & 0xFF)) / 10;
+    if (l >= 0x80) { return 0xFF0000; }
+    if (l >= 0x30) { return 0xAA0000; }
+    return 0x550000;
+}
+
+function setNight(on) {
+    gNight = on;
+    Application.Storage.setValue("night", on);
+    WatchUi.requestUpdate();
+}
+
 class AnfApp extends Application.AppBase {
     var mView = null;
 
@@ -14,6 +31,8 @@ class AnfApp extends Application.AppBase {
     }
 
     function onStart(state) {
+        var n = Application.Storage.getValue("night");
+        gNight = n != null && n;
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPos));
     }
 
@@ -49,7 +68,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         mV = v;
     }
 
-    // START/SELECT: MAP -> NEAREST -> INFO -> TRACK -> MAP
+    // START/SELECT: MAP -> NEAREST -> INFO -> TRACK -> HSI -> MAP
     function onSelect() {
         mV.mPick = null;
         mV.nextMode();
@@ -79,13 +98,9 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // hold UP (MENU): TRACK page = EXPORT/RESET/SYNC menu, other pages = download airport data
+    // hold UP (MENU) on any page: NIGHT MODE, SYNC DATA (+ EXPORT / RESET on the TRACK page)
     function onMenu() {
-        if (mV.mMode == 3) {
-            anfTrackMenu(mV);
-        } else {
-            mV.sync();
-        }
+        anfMenu(mV);
         return true;
     }
 }
