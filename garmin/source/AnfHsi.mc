@@ -1,5 +1,5 @@
 // Page 5 HSI (SPD 2026-12-10, like the D2 HSI page): heading-up compass card, magenta course arrow + CDI bar
-// on the active leg, heading box, GPS / nearest off-route Wpt + NM / next Wpt + NM / TTG (min:sec), Black Hawk in the centre.
+// on the active leg, heading box, GS / nearest off-route Wpt + NM / next Wpt + NM / TTG (min:sec), Black Hawk in the centre.
 // UP / DOWN = previous / next waypoint.
 import Toybox.Graphics;
 import Toybox.Lang;
@@ -151,8 +151,11 @@ function drawHsi(dc, trk) {
     // corner data
     var lx = w * 0.28;
     var rx = w * 0.72;
+    // top-left (SPD): GS instead of the GPS label
+    dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+    dc.drawText(lx, h * 0.33, Graphics.FONT_XTINY, "GS", VC);
     dc.setColor(nc(HSI_MAG), Graphics.COLOR_TRANSPARENT);
-    dc.drawText(lx, h * 0.36, Graphics.FONT_TINY, "GPS", VC);
+    dc.drawText(lx, h * 0.39, Graphics.FONT_XTINY, trk.mGs == null ? "---" : trk.mGs.toNumber().toString() + "KT", VC);
     // top-right (SPD): nearest off-route Wpt from the EXPORT GARMIN list, name + NM + arrow toward it (heading-up)
     dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
     dc.drawText(rx, h * 0.62, Graphics.FONT_XTINY, "TTG", VC);
