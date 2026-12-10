@@ -90,7 +90,7 @@ function drawHsi(dc, trk) {
     // heading box + lubber line
     var hb = hsiNorm(hd).toNumber().format("%03d") + "°";
     var bw = dc.getTextWidthInPixels(hb, Graphics.FONT_TINY) + 10;
-    // like the D2: white pointer at the bezel, box below it with a small V notch under the centre
+    // like the D2: white pointer at the bezel, box below it with a small ^ notch in the bottom edge
     var by0 = 14;
     var bh = 26;
     dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
@@ -103,8 +103,8 @@ function drawHsi(dc, trk) {
     dc.drawLine(cx + bw / 2, by0, cx + bw / 2, by0 + bh);
     dc.drawLine(cx - bw / 2, by0 + bh, cx - 5, by0 + bh);
     dc.drawLine(cx + 5, by0 + bh, cx + bw / 2, by0 + bh);
-    dc.drawLine(cx - 5, by0 + bh, cx, by0 + bh + 5);
-    dc.drawLine(cx, by0 + bh + 5, cx + 5, by0 + bh);
+    dc.drawLine(cx - 5, by0 + bh, cx, by0 + bh - 5);   // notch points up into the box
+    dc.drawLine(cx, by0 + bh - 5, cx + 5, by0 + bh);
     dc.setPenWidth(1);
     dc.drawText(cx, by0 + bh / 2, Graphics.FONT_TINY, hb, VC);
 
