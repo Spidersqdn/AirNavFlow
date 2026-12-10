@@ -297,8 +297,8 @@ class AnfTrack {
             if (deg2 % 30 == 0) {
                 var a2 = Math.toRadians(off2);
                 var lbl = deg2 == 0 ? "N" : (deg2 == 90 ? "E" : (deg2 == 180 ? "S" : (deg2 == 270 ? "W" : (deg2 / 10).toString())));
-                dc.setColor(lbl.length() == 1 && deg2 % 90 == 0 ? Graphics.COLOR_BLUE : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(cx + (r - 26) * Math.sin(a2), cy - (r - 26) * Math.cos(a2), Graphics.FONT_XTINY, lbl, VC);
+                dc.setColor(lbl.length() == 1 && deg2 % 90 == 0 ? Graphics.COLOR_RED : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(cx + (r - 28) * Math.sin(a2), cy - (r - 28) * Math.cos(a2), Graphics.FONT_TINY, lbl, VC);
             }
         }
     }
