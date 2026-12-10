@@ -1,5 +1,5 @@
 // Page 5 HSI (SPD 2026-12-10, like the D2 HSI page): heading-up compass card, magenta course arrow + CDI bar
-// on the active leg, heading box, GPS / XTE / next Wpt + NM / TTG (min:sec), Black Hawk in the centre.
+// on the active leg, heading box, GPS / nearest off-route Wpt + NM / next Wpt + NM / TTG (min:sec), Black Hawk in the centre.
 // UP / DOWN = previous / next waypoint.
 import Toybox.Graphics;
 import Toybox.Lang;
@@ -153,26 +153,34 @@ function drawHsi(dc, trk) {
     var rx = w * 0.72;
     dc.setColor(nc(HSI_MAG), Graphics.COLOR_TRANSPARENT);
     dc.drawText(lx, h * 0.36, Graphics.FONT_TINY, "GPS", VC);
+    // top-right (SPD): nearest off-route Wpt from the EXPORT GARMIN list, name + NM + arrow toward it (heading-up)
     dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
-    dc.drawText(rx, h * 0.33, Graphics.FONT_XTINY, "XTE", VC);
     dc.drawText(rx, h * 0.62, Graphics.FONT_XTINY, "TTG", VC);
-    dc.setColor(nc(HSI_MAG), Graphics.COLOR_TRANSPARENT);
-    if (leg != null) {
-        var xa = leg[1] < 0 ? -leg[1] : leg[1];
-        var xt = xa.format("%.1f") + "NM";
-        dc.drawText(rx + 6, h * 0.39, Graphics.FONT_XTINY, xt, VC);
-        // triangle pointing to the side the course is on (like the D2): aircraft right of course -> points left
-        if (xa > 0.05) {
-            var tx0 = rx + 6 - dc.getTextWidthInPixels(xt, Graphics.FONT_XTINY) / 2 - 8;
-            var ty0 = h * 0.39;
-            if (leg[1] > 0) {
-                dc.fillPolygon([[tx0 - 6, ty0], [tx0 + 3, ty0 - 6], [tx0 + 3, ty0 + 6]]);
-            } else {
-                dc.fillPolygon([[tx0 + 3, ty0], [tx0 - 6, ty0 - 6], [tx0 - 6, ty0 + 6]]);
-            }
+    var ob = null;
+    var od = 99999.0;
+    if (trk.mLat != null) {
+        for (var k = 0; k < trk.mOff.size(); k++) {
+            var o = trk.mOff[k];
+            var d = trk.nm(trk.mLat, trk.mLon, o[1], o[2]);
+            if (d < od) { od = d; ob = o; }
         }
-    } else {
+    }
+    if (ob == null) {
+        dc.drawText(rx, h * 0.33, Graphics.FONT_XTINY, "OFF WPT", VC);
+        dc.setColor(nc(HSI_MAG), Graphics.COLOR_TRANSPARENT);
         dc.drawText(rx, h * 0.39, Graphics.FONT_XTINY, "---", VC);
+    } else {
+        dc.drawText(rx, h * 0.33, Graphics.FONT_XTINY, ob[0], VC);
+        dc.setColor(nc(HSI_MAG), Graphics.COLOR_TRANSPARENT);
+        var ot = (od < 100 ? od.format("%.1f") : od.format("%d")) + "NM";
+        dc.drawText(rx + 6, h * 0.39, Graphics.FONT_XTINY, ot, VC);
+        // small arrow left of the distance, turned toward the point relative to the heading
+        var rel = Math.toRadians(trk.brg(trk.mLat, trk.mLon, ob[1], ob[2]) - MAG_VAR - (trk.mHdgM == null ? 0.0 : trk.mHdgM));
+        var ax = rx + 6 - dc.getTextWidthInPixels(ot, Graphics.FONT_XTINY) / 2 - 10;
+        var ay = h * 0.39;
+        var sx = Math.sin(rel);
+        var cy0 = Math.cos(rel);
+        dc.fillPolygon([[ax + 7 * sx, ay - 7 * cy0], [ax - 5 * cy0 - 4 * sx, ay - 5 * sx + 4 * cy0], [ax + 5 * cy0 - 4 * sx, ay + 5 * sx + 4 * cy0]]);
     }
     if (trk.mNextNm != null) {
         dc.drawText(lx, h * 0.62, Graphics.FONT_XTINY, trk.mWpts[trk.mNext][0], VC);
