@@ -247,10 +247,9 @@ class AnfView extends WatchUi.View {
                 var br = Math.toRadians(db[1]);
                 var x = cx + db[0] * s * Math.sin(br);
                 var y = cy - db[0] * s * Math.cos(br);
-                dc.setColor(Graphics.COLOR_BLUE, Graphics.COLOR_TRANSPARENT);
-                dc.fillCircle(x, y, 4);
+                drawAirportSym(dc, x, y);
                 dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(x + 6, y - 10, Graphics.FONT_XTINY, a[0], Graphics.TEXT_JUSTIFY_LEFT);
+                dc.drawText(x + 11, y - 10, Graphics.FONT_XTINY, a[0], Graphics.TEXT_JUSTIFY_LEFT);
             }
         }
 
@@ -326,6 +325,22 @@ class AnfView extends WatchUi.View {
             dc.drawText(lx + 3, ly + 2, Graphics.FONT_XTINY, z[1], Graphics.TEXT_JUSTIFY_LEFT);
         }
         dc.setPenWidth(1);
+    }
+
+    // airport symbol like the VFR chart: white disc, purple ring, purple airplane (north up)
+    function drawAirportSym(dc, x, y) {
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(x, y, 9);
+        dc.setColor(0x8A2D9E, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        dc.drawCircle(x, y, 9);
+        dc.setPenWidth(1);
+        var u = [[0, -7], [1, -4], [1, -2], [7, 2], [7, 3], [1, 1.5], [1, 5], [3, 7], [3, 8], [0, 7], [-3, 8], [-3, 7], [-1, 5], [-1, 1.5], [-7, 3], [-7, 2], [-1, -2], [-1, -4]];
+        var pts = [];
+        for (var i = 0; i < u.size(); i++) {
+            pts.add([x + u[i][0] * 0.8, y + u[i][1] * 0.8]);
+        }
+        dc.fillPolygon(pts);
     }
 
     function drawNear(dc) {

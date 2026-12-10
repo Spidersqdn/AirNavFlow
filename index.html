@@ -7308,8 +7308,9 @@ function askKmzOffRoute(offs){
         row.appendChild(all);row.appendChild(none);box.appendChild(row);
       }
       box.appendChild(btn('EXPORT '+exportFmt.toUpperCase(),true,function(){
-        if(exportFmt==='garmin')copyGarminRoute(); /* in the click: iOS clipboard needs the user gesture */
-        close(near.filter(function(x,i){return cbs[i].checked;}).map(function(x){return x.p;}));
+        var selOff=near.filter(function(x,i){return cbs[i].checked;}).map(function(x){return x.p;});
+        if(exportFmt==='garmin')copyGarminRoute(selOff); /* in the click: iOS clipboard needs the user gesture */
+        close(selOff);
       }));
       box.appendChild(btn('ย้อนกลับ',false,menu));
     }
@@ -7348,15 +7349,19 @@ function buildRouteGpx(offSel){
 /* GARMIN: GPX course for Garmin Connect (Courses > Import): <trk> line densified ~1 NM + <wpt> course points (route Wpts, then off-route) [Unverified: point limit/behaviour on fenix] */
 /* Route text for the AirNavFlow watch app: Garmin Connect > Connect IQ app AirNavFlow > Settings > ROUTE.
    "NAME lat lon;NAME lat lon" (ASCII names, spaces -> _) */
-function garminRouteText(){
-  return pts.map(function(p,i){
-    var n=(p.name||'').replace(/[^\x21-\x7E]+/g,'_').replace(/^_+|_+$/g,'').replace(/;/g,'_').slice(0,10)||('WP'+(i+1));
+function garminRouteText(offSel){
+  function one(p,i,pre){
+    var n=(p.name||'').replace(/[^\x21-\x7E]+/g,'_').replace(/^_+|_+$/g,'').replace(/[;|]/g,'_').slice(0,10)||(pre+(i+1));
     return n+' '+p.lat.toFixed(5)+' '+p.lng.toFixed(5);
-  }).join(';');
+  }
+  var offs=(offSel||[]).filter(function(p){return isFinite(p.lat)&&isFinite(p.lng);});
+  /* "route Wpts | off-route Wpts" */
+  return pts.map(function(p,i){return one(p,i,'WP');}).join(';')+(offs.length?'|'+offs.map(function(p,i){return one(p,i,'OFF');}).join(';'):'');
 }
-function copyGarminRoute(){
-  var txt=garminRouteText();
-  var msg='คัดลอกเส้นทางสำหรับนาฬิกาแล้ว ('+pts.length+' จุด)\nGarmin Connect > อุปกรณ์ > แอป Connect IQ > AirNavFlow > Settings > ROUTE แล้ววาง';
+function copyGarminRoute(offSel){
+  var txt=garminRouteText(offSel);
+  var nOff=(offSel||[]).length;
+  var msg='คัดลอกเส้นทางสำหรับนาฬิกาแล้ว ('+pts.length+' จุด'+(nOff?' + Off-Route '+nOff+' จุด':'')+')\nGarmin Connect > อุปกรณ์ > แอป Connect IQ > AirNavFlow > Settings > ROUTE แล้ววาง';
   function fallback(){window.prompt('คัดลอกข้อความนี้ไปวางใน Garmin Connect > AirNavFlow > Settings > ROUTE',txt);}
   if(navigator.clipboard&&navigator.clipboard.writeText){
     navigator.clipboard.writeText(txt).then(function(){setTimeout(function(){alert(msg);},300);},fallback);

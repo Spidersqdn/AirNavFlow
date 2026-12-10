@@ -34,6 +34,7 @@ class AnfTrack {
     var mHist = [];         // [[ms, ft], ...] last ~6 s for VSI
     var mHdgM = null;       // heading, degrees magnetic
     var mWpts = [];         // route from Settings: [[name, lat, lon], ...]
+    var mOff = [];          // off-route Wpts (after '|'): [[name, lat, lon], ...]
     var mNext = 0;          // index of the next waypoint
     var mNextNm = null;
     var mNextBrg = null;    // degrees true
@@ -45,16 +46,23 @@ class AnfTrack {
     // "NAME lat lon;NAME lat lon" from AirNavFlow EXPORT GARMIN (copied to the clipboard there)
     function loadRoute() {
         mWpts = [];
+        mOff = [];
         mNext = 0;
         var txt = Application.Properties.getValue("route");
         if (txt == null || !(txt instanceof String)) { return; }
-        var parts = split(txt, ";");
+        var sec = split(txt, "|");
+        if (sec.size() > 0) { parseInto(sec[0], mWpts); }
+        if (sec.size() > 1) { parseInto(sec[1], mOff); }
+    }
+
+    function parseInto(str, out) {
+        var parts = split(str, ";");
         for (var i = 0; i < parts.size(); i++) {
             var f = split(parts[i], " ");
             if (f.size() >= 3) {
                 var la = f[1].toFloat();
                 var lo = f[2].toFloat();
-                if (la != null && lo != null) { mWpts.add([f[0], la, lo]); }
+                if (la != null && lo != null) { out.add([f[0], la, lo]); }
             }
         }
     }
@@ -183,6 +191,16 @@ class AnfTrack {
 
     // planned route on MAP: white line, next waypoint green
     function drawWpts(dc, cx, cy, kx, ky, lat0, lon0) {
+        // off-route Wpts: blue triangles
+        for (var k = 0; k < mOff.size(); k++) {
+            var o = mOff[k];
+            var ox = cx + (o[2] - lon0) * kx;
+            var oy = cy - (o[1] - lat0) * ky;
+            if ((ox - cx) * (ox - cx) + (oy - cy) * (oy - cy) > cx * cx) { continue; }
+            dc.setColor(Graphics.COLOR_BLUE, Graphics.COLOR_TRANSPARENT);
+            dc.fillPolygon([[ox, oy - 8], [ox - 7, oy + 5], [ox + 7, oy + 5]]);
+            dc.drawText(ox + 9, oy - 10, Graphics.FONT_XTINY, o[0], Graphics.TEXT_JUSTIFY_LEFT);
+        }
         if (mWpts.size() == 0) { return; }
         dc.setPenWidth(2);
         var px = null;
