@@ -9,9 +9,53 @@ import Toybox.WatchUi;
 class AnfBase {
     private var mCells = {};    // key row*100+col -> Dictionary (or false when the cell has no data)
     private var mIds = null;
+    private var mECells = {};   // contour cells (1x1 degree), same key scheme
+    private var mEIds = null;
 
     function initialize() {
         mIds = bmIds();
+        mEIds = ceIds();
+    }
+
+    private function ecell(key as Number) {
+        var c = mECells.get(key);
+        if (c != null) { return c; }
+        var id = mEIds.get(key);
+        c = id == null ? false : WatchUi.loadResource(id);
+        mECells.put(key, c);
+        return c;
+    }
+
+    // 1000 ft contours (olive, every 5000 ft brighter), only up to 40 NM range; 2x2 one-degree cells
+    private function contours(dc, cx, cy, sx, sy, lat as Float, lon as Float, lat1000, lon1000) as Void {
+        var r0 = ((lat - BM_LAT0) / CE_CELL - 0.5).toNumber();
+        var c0 = ((lon - BM_LON0) / CE_CELL - 0.5).toNumber();
+        var keys = [r0 * 100 + c0, r0 * 100 + c0 + 1, (r0 + 1) * 100 + c0, (r0 + 1) * 100 + c0 + 1];
+        var old = mECells.keys();
+        for (var i = 0; i < old.size(); i++) {
+            if (keys.indexOf(old[i]) < 0) { mECells.remove(old[i]); }
+        }
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        for (var k = 0; k < 4; k++) {
+            var lines = ecell(keys[k]);
+            if (lines == false) { continue; }
+            for (var i = 0; i < lines.size(); i++) {
+                var ln = lines[i] as Array<Number>;
+                dc.setColor(nc(ln[0] % 5 == 0 ? 0xAAAA55 : 0x555500), Graphics.COLOR_TRANSPARENT);
+                var px = cx + (ln[2] - lon1000) * sx;
+                var py = cy - (ln[1] - lat1000) * sy;
+                for (var j = 3; j + 1 < ln.size(); j += 2) {
+                    var qx = cx + (ln[j + 1] - lon1000) * sx;
+                    var qy = cy - (ln[j] - lat1000) * sy;
+                    if (!((px < 0 && qx < 0) || (py < 0 && qy < 0) || (px > w && qx > w) || (py > h && qy > h))) {
+                        dc.drawLine(px, py, qx, qy);
+                    }
+                    px = qx;
+                    py = qy;
+                }
+            }
+        }
     }
 
     private function cell(key as Number) {
@@ -46,6 +90,11 @@ class AnfBase {
         var lon1000 = lon * 1000.0;
         var sx = kx / 1000.0;
         var sy = ky / 1000.0;
+        if (detail) {
+            contours(dc, cx, cy, sx, sy, lat, lon, lat1000, lon1000);
+        } else {
+            mECells = {};
+        }
         for (var i = 0; i < 4; i++) {
             var row = keys[i] / 100;
             var col = keys[i] % 100;
