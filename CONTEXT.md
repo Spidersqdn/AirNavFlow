@@ -28,7 +28,7 @@ map/                  empty fallback; real pmtiles live in DataBase
 gas/                  deployed Google Apps Script source and manifest
 tools/                notam-gmail.gs (manual setup) + AUTOMATION-TH.md
 KM/                   knowledge notes; start at KM/README.md
-garmin/               Connect IQ watch app for fenix 7 Pro (Monkey C); see garmin/README.md
+garmin/               Connect IQ watch app for fenix 7 / 7 Pro (Monkey C); see garmin/README.md
 tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not committed)
 .github/workflows/    build-map-and-deploy.yml, cowork-sync.yml, notam-import.yml, apps-script-deploy.yml
 .github/scripts/      notam_import.py
@@ -155,7 +155,7 @@ tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not commit
 | OFFLINE DATA | `downloadOfflineMap`, `deleteOfflineMap`, `renderOfflineInfo`, `downloadElev`, `deleteElev`, `renderElevInfo`, `umapEnrBtn`, `chartDbOfflineState` |
 
 ### Garmin watch app (`garmin/`, 2026-12)
-- fenix 7 Pro, solo sideload (no Store). SPD builds on Windows 11; never compiled by Claude (Garmin SDK host blocked).
+- fenix 7 Sapphire Solar (fenix7) and 7 Pro family, solo sideload (no Store). SPD builds on Windows 11; never compiled by Claude (Garmin SDK host blocked).
 - Pages: MAP / NEAREST / INFO / TRACK (D2 style) / HSI (D2 style, Black Hawk). Hold UP = menu (NIGHT MODE, SYNC DATA, EXPORT/RESET on TRACK).
 - Data: SYNC pulls `data/garmin-airports.json` (airports + AIRSPACES_DB). Route + off-route reach the watch only via
   Garmin Connect (SPD rule): app Setting `route` = text copied by EXPORT GARMIN (`garminRouteText`, `copyGarminRoute`).
