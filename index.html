@@ -7268,9 +7268,9 @@ function askKmzOffRoute(offs){
       t.textContent='EXPORT (Off-Route มี '+offs.length+' จุด)';
       box.appendChild(t);
       var fr=document.createElement('div');
-      fr.style.cssText='display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:6px';
+      fr.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px';
       EXPORT_FMTS.forEach(function(f){
-        var b=btn(f.toUpperCase(),exportFmt===f,function(){exportFmt=f;try{localStorage.setItem('fp-export-fmt',f);}catch(e){}menu();});
+        var b=btn(f==='set'?'WATCH .SET':f.toUpperCase(),exportFmt===f,function(){exportFmt=f;try{localStorage.setItem('fp-export-fmt',f);}catch(e){}menu();});
         b.style.margin='0';
         if(exportFmt===f){b.style.background='#2f7fd1';b.style.borderColor='#2f7fd1';}
         fr.appendChild(b);
@@ -7330,7 +7330,7 @@ function kmzFileName(ext){
   var end=(pts[pts.length-1].name||'END').replace(/[^A-Za-z0-9_-]+/g,'_');
   return 'Flight_Route_'+start+'_'+end+'.'+(ext||'kmz');
 }
-var EXPORT_FMTS=['kmz','kml','gpx','csv','garmin'];
+var EXPORT_FMTS=['kmz','kml','gpx','csv','garmin','set'];
 var exportFmt=(function(){try{var f=localStorage.getItem('fp-export-fmt');return EXPORT_FMTS.indexOf(f)>=0?f:'kmz';}catch(e){return 'kmz';}})();
 function buildRouteGpx(offSel){
   function pt(tag,p,nm){
@@ -7404,6 +7404,8 @@ function routeFileBlob(offSel,fmt){
   if(fmt==='gpx')return Promise.resolve(new Blob([buildRouteGpx(offSel)],{type:'application/gpx+xml'}));
   if(fmt==='garmin')return Promise.resolve(new Blob([buildRouteGarmin(offSel)],{type:'application/gpx+xml'}));
   if(fmt==='csv')return Promise.resolve(new Blob([buildRouteCsv(offSel)],{type:'text/csv;charset=utf-8'}));
+  if(fmt==='set'){try{return Promise.resolve(new Blob([garminSetFile(garminRouteText(offSel))],{type:'application/octet-stream'}));}
+    catch(e){return Promise.reject(e);}}
   if(typeof JSZip==='undefined')return Promise.reject(new Error('KMZ library unavailable'));
   return kmzBlob(offSel);
 }
@@ -7413,14 +7415,31 @@ function writeRouteFile(offSel,fmt){
     var a=document.createElement('a');
     var url=URL.createObjectURL(blob);
     a.href=url;
-    a.download=kmzFileName(fmt==='garmin'?'gpx':fmt).replace('Flight_Route_',fmt==='garmin'?'Garmin_Course_':'Flight_Route_');
+    a.download=fmt==='set'?'GARMIN.SET':kmzFileName(fmt==='garmin'?'gpx':fmt).replace('Flight_Route_',fmt==='garmin'?'Garmin_Course_':'Flight_Route_');
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     setTimeout(function(){URL.revokeObjectURL(url);},1500);
-  }).catch(function(){
-    alert('Unable to export '+fmt.toUpperCase()+'.');
+    if(fmt==='set')setTimeout(function(){alert('บันทึก GARMIN.SET แล้ว\nเสียบนาฬิกา (ปิดแอปก่อน) > คัดลอกไปที่ GARMIN\\Apps\\Settings\\\nชื่อหลักต้องตรงกับไฟล์ .prg (garmin.prg = GARMIN.SET)\nเปิดแอป > กดค้าง UP > IMPORT GPX');},400);
+  }).catch(function(e){
+    alert('Unable to export '+fmt.toUpperCase()+'.'+(e&&e.message?'\n'+e.message:''));
   });
+}
+/* Connect IQ settings file (.SET) holding {route: text} for the AirNavFlow watch app (USB: GARMIN\Apps\Settings\).
+   Same layout as garmin/gpx-import.html: string block (0xABCDABCD), then a dictionary block (0xDA7ADA7A). */
+function garminSetFile(text){
+  var enc=new TextEncoder(),key=enc.encode('route\0'),val=enc.encode(text+'\0');
+  if(val.length>65535)throw new Error('เส้นทางยาวเกินไปสำหรับไฟล์ตั้งค่า Garmin');
+  var vo=2+key.length,ss=vo+2+val.length,ds=15,data=new Uint8Array(8+ss+8+ds),v=new DataView(data.buffer);
+  v.setUint32(0,0xabcdabcd);v.setUint32(4,ss);
+  v.setUint16(8,key.length);data.set(key,10);
+  v.setUint16(8+vo,val.length);data.set(val,10+vo);
+  var d=8+ss;
+  v.setUint32(d,0xda7ada7a);v.setUint32(d+4,ds);
+  data[d+8]=11;v.setUint32(d+9,1);   /* dictionary, 1 entry */
+  data[d+13]=3;                      /* key: string at offset 0 */
+  data[d+18]=3;v.setUint32(d+19,vo); /* value: string at vo */
+  return data;
 }
 
 /* ---- IMPORT KMZ / KML (e.g. from Google Earth); works offline (JSZip inlined) ----
