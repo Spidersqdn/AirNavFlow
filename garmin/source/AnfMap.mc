@@ -159,7 +159,7 @@ class AnfMap extends WatchUi.MapTrackView {
     // boundary as a closed list of [lat, lon]: C = circle [lat, lon, rNM], S = sector [lat, lon, rNM, brg1, brg2],
     // P = polygon [lat, lon, lat, lon, ...]
     private function boundary(shape as String, d as Array<Numeric>) as Array<Array> {
-        var pts = [];
+        var pts = [] as Array<Array>;
         if (shape.equals("C") || shape.equals("S")) {
             var b1 = 0.0;
             var b2 = 360.0;
