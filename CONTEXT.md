@@ -161,6 +161,17 @@ tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not commit
   Garmin Connect (SPD rule): app Setting `route` = text copied by EXPORT GARMIN (`garminRouteText`, `copyGarminRoute`).
 - SPD choices: own ship on MAP = blinking yellow dot; HSI top-right = nearest off-route Wpt (not XTE), top-left = GS.
 
+#### Handoff — 2026-12-11 (Thailand)
+- PR #191–#195 merged: GARMIN export, MAP/NEAREST/INFO, TRACK, HSI/Night mode and documentation.
+- PR #196 merged into main (commit `edba0ab8f6ab2a9e66f85b1e3e72629d9b62c8bf`): added `fenix7` to manifest; retained `fenix7pro`, `fenix7spro`, `fenix7xpro`.
+- SPD's actual device is fēnix 7 Sapphire Solar (47 mm, 260×260), build target `fenix7` (fēnix 7 / quatix 7, API group 5.2).
+- Windows 11 setup: Java Temurin 25 x64 installed; WebView2 Runtime already installed. SDK Manager initially exited -1 with no application event. Resetting location config and moving the folder did not resolve it; installing Visual C++ redistributables x64/x86 and restarting was followed by successful launch (root cause unconfirmed).
+- SDK Manager Devices showed fēnix 7 / quatix 7 installed. Garmin Monkey C VS Code extension installed and developer key generated locally. [Unverified] Exact active SDK version and final verification output; recommended 9.3.1. Python installation prompt can be dismissed for this build.
+- Key is stored locally in the extracted garmin project as `developer_key`; keep it private, back it up outside the repo, never commit or upload it. Reuse the same key and ensure VS Code points at it when changing extracted project folders.
+- Resume: download https://github.com/Spidersqdn/AirNavFlow/archive/refs/heads/main.zip, extract, open `garmin/` containing manifest.xml and monkey.jungle in VS Code; Ctrl+Shift+P > Monkey C: Build for Device > fēnix 7 / quatix 7. SPD acknowledged the plan; build result not yet received.
+- [Unverified] No successful .prg build, simulator run, sideload or on-watch sync/flight test reported. Fix compiler errors from actual build output first; then simulator and USB sideload to GARMIN/Apps, SYNC DATA and test route transfer. Treat as planning/test aid pending validation.
+- Agreed direction: keep one shared `garmin/` source tree for all models, add compatible targets to manifest and use device-specific resources only as needed. After fenix7 validation, expand other models and distribute per-device .prg via GitHub Releases. Automatic multi-device GitHub Actions builds are a future option, not implemented.
+
 ## 7. Parked / future
 - Support bot knowledge: `KM/BOT_GUIDE.md`, `USER_GUIDE.md`, `FAQ.md`, `FEEDBACK.md`.
   Docs are prepared first; bot channel and feedback storage integration are not selected yet.
