@@ -1,7 +1,7 @@
 # AirNavFlow บน Garmin fenix 7 / 7 Pro (Connect IQ watch app)
 
-แอปนาฬิกาสำหรับบินจริง ใช้ออฟไลน์ได้หลัง SYNC (fenix 7 Sapphire Solar และ fenix 7 / 7S / 7X Pro, จอสัมผัส)
-[Unverified] โค้ดยังไม่เคย compile / ทดสอบบนนาฬิกาจริง ถ้า build error ส่งข้อความ error มา
+แอปนาฬิกาสำหรับประกอบการวางแผนการบิน รองรับ fenix 7 Sapphire Solar และ fenix 7 / 7S / 7X Pro
+Build ผ่านบน Linux ด้วย Connect IQ SDK 9.3.1 ทั้งสี่รุ่น เมื่อ 11 ธ.ค. 2569 ทดสอบอ่าน ROUTE และบันทึกข้อมูลสนามบินกับห้วงอากาศใน Simulator แล้ว ยังรอทดสอบหน้าจอเต็มและติดตั้งบนนาฬิกาจริง
 
 ## ข้อมูลเข้านาฬิกา
 | ข้อมูล | ที่มา | วิธีส่ง |
@@ -47,7 +47,7 @@ resources/            ไอคอน, heli.png / heli_red.png, settings ROUTE
 ## Build + ติดตั้ง (Windows 11 ครั้งแรก)
 1. ติดตั้ง **Java (JDK 17 ขึ้นไป)** เช่น Eclipse Temurin และ **VS Code** + extension **Monkey C**
 2. ติดตั้ง **Connect IQ SDK Manager** for Windows (developer.garmin.com/connect-iq/sdk) > login Garmin > SDK ล่าสุด + Devices: **fenix 7 / quatix 7** สำหรับ Sapphire Solar หรือรุ่น Pro ที่ตรงกับนาฬิกา
-3. VS Code: Ctrl+Shift+P > `Monkey C: Verify Installation` แล้ว `Monkey C: Generate a Developer Key` (ครั้งเดียว เก็บ key ไว้)
+3. VS Code: Ctrl+Shift+P > `Monkey C: Verify Installation` ตั้ง `Monkey C: Developer Key Path` ให้ชี้ไปที่คีย์เดิม หากยังไม่มีคีย์ ให้ใช้ `Monkey C: Generate a Developer Key` แล้วเก็บสำรองไว้นอก repo
 4. Open Folder `garmin/` > Ctrl+Shift+P > `Monkey C: Build for Device` > `fenix7` สำหรับ Sapphire Solar หรือ `fenix7pro` สำหรับ 7 Pro > ได้ `.prg`
 5. เสียบ USB > File Explorer > คัดลอก `.prg` ไป `Internal Storage\GARMIN\Apps\` > ถอดสาย
 6. นาฬิกา: Activities & Apps > AirNavFlow > กดค้าง UP > SYNC DATA
