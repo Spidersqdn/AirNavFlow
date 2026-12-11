@@ -44,7 +44,14 @@ class AnfBase {
             for (var i = 0; i < lines.size(); i++) {
                 var ln = lines[i] as Array<Number>;
                 if (rng > 20 && ln[0] % 10 != 0) { continue; }
-                dc.setColor(nc(ln[0] % 50 == 0 ? 0xAAAA55 : 0x555500), Graphics.COLOR_TRANSPARENT);
+                if (gPaper && !gNight) {
+                    // TOPO: brown contours, 1000 ft darker, 5000 ft bold
+                    dc.setColor(ln[0] % 10 == 0 ? 0xAA5500 : 0xFFAA55, Graphics.COLOR_TRANSPARENT);
+                    dc.setPenWidth(ln[0] % 50 == 0 ? 2 : 1);
+                } else {
+                    dc.setColor(nc(ln[0] % 50 == 0 ? 0xAAAA55 : 0x555500), Graphics.COLOR_TRANSPARENT);
+                    dc.setPenWidth(1);
+                }
                 var px = cx + (ln[2] - lon1000) * sx;
                 var py = cy - (ln[1] - lat1000) * sy;
                 for (var j = 3; j + 1 < ln.size(); j += 2) {
@@ -58,6 +65,7 @@ class AnfBase {
                 }
             }
         }
+        dc.setPenWidth(1);
     }
 
     private function cell(key as Number) {
@@ -106,24 +114,40 @@ class AnfBase {
             if (lo > lon + half * 2 || lo + BM_CELL < lon - half * 2) { continue; }
             var d = cell(keys[i]);
             if (d == false) { continue; }
-            if (detail) {
-                layer(dc, d, "p", Graphics.COLOR_DK_GRAY, cx, cy, sx, sy, lat1000, lon1000);
-                layer(dc, d, "r", 0xAA5500, cx, cy, sx, sy, lat1000, lon1000);
+            if (gPaper) {
+                // TOPO style (white map, like Garmin TopoActive): coloured, weighted lines
+                if (detail) {
+                    layer(dc, d, "p", 0xAAAAAA, 1, cx, cy, sx, sy, lat1000, lon1000);
+                    layer(dc, d, "r", 0x555555, 4, cx, cy, sx, sy, lat1000, lon1000);   // road casing
+                    layer(dc, d, "r", 0xFF5500, 2, cx, cy, sx, sy, lat1000, lon1000);
+                }
+                layer(dc, d, "v", 0x00AAFF, 2, cx, cy, sx, sy, lat1000, lon1000);
+                layer(dc, d, "k", 0x00AAFF, 2, cx, cy, sx, sy, lat1000, lon1000);
+                layer(dc, d, "c", 0x0055AA, 2, cx, cy, sx, sy, lat1000, lon1000);
+                layer(dc, d, "b", 0xAA00AA, 3, cx, cy, sx, sy, lat1000, lon1000);
+            } else {
+                if (detail) {
+                    layer(dc, d, "p", Graphics.COLOR_DK_GRAY, 1, cx, cy, sx, sy, lat1000, lon1000);
+                    layer(dc, d, "r", 0xAA5500, 1, cx, cy, sx, sy, lat1000, lon1000);
+                }
+                layer(dc, d, "v", 0x0055AA, 1, cx, cy, sx, sy, lat1000, lon1000);
+                layer(dc, d, "k", 0x0055AA, 1, cx, cy, sx, sy, lat1000, lon1000);
+                layer(dc, d, "c", 0x55AAFF, 1, cx, cy, sx, sy, lat1000, lon1000);
+                layer(dc, d, "b", Graphics.COLOR_LT_GRAY, 1, cx, cy, sx, sy, lat1000, lon1000);
             }
-            layer(dc, d, "v", 0x0055AA, cx, cy, sx, sy, lat1000, lon1000);
-            layer(dc, d, "k", 0x0055AA, cx, cy, sx, sy, lat1000, lon1000);
-            layer(dc, d, "c", 0x55AAFF, cx, cy, sx, sy, lat1000, lon1000);
-            layer(dc, d, "b", Graphics.COLOR_LT_GRAY, cx, cy, sx, sy, lat1000, lon1000);
             towns(dc, d, cx, cy, sx, sy, lat1000, lon1000, rng);
         }
     }
 
-    private function layer(dc, d as Dictionary, key as String, color as Number, cx, cy, sx, sy, lat1000, lon1000) as Void {
+    private function layer(dc, d as Dictionary, key as String, color as Number, pen as Number,
+                           cx, cy, sx, sy, lat1000, lon1000) as Void {
         var lines = d.get(key);
         if (lines == null) { return; }
         var w = dc.getWidth();
         var h = dc.getHeight();
-        dc.setColor(nc(color), Graphics.COLOR_TRANSPARENT);
+        // TOPO colours are final (not remapped by the white-map palette)
+        dc.setColor(gPaper && !gNight ? color : nc(color), Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(pen);
         for (var i = 0; i < lines.size(); i++) {
             var ln = lines[i] as Array<Number>;
             var px = cx + (ln[1] - lon1000) * sx;
@@ -139,6 +163,7 @@ class AnfBase {
                 py = qy;
             }
         }
+        dc.setPenWidth(1);
     }
 
     // towns: bigger range -> only bigger towns (Natural Earth scalerank)
@@ -146,7 +171,7 @@ class AnfBase {
         var t = d.get("t");
         if (t == null) { return; }
         var maxRank = rng <= 10 ? 8 : (rng <= 20 ? 7 : (rng <= 40 ? 5 : 3));
-        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
+        dc.setColor(gPaper && !gNight ? Graphics.COLOR_BLACK : nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < t.size(); i++) {
             var p = t[i] as Array;
             if (p[3] > maxRank) { continue; }
