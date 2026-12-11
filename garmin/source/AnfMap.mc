@@ -23,6 +23,9 @@ class AnfMap extends WatchUi.MapTrackView {
 
     function onShow() as Void {
         mShown = true;
+        // TOUCH on = map opens ready for touch (BROWSE), so Map Only touch setting works here too
+        setMapMode(gTouch ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
+        mFlight.mMapMoved = false;
         refreshOverlays();
         setRange();
     }
@@ -107,7 +110,8 @@ class AnfMap extends WatchUi.MapTrackView {
         MapView.onUpdate(dc);
         var cx = dc.getWidth() / 2;
         var h = dc.getHeight();
-        var status = mFlight.mStatus.equals("") ? "GARMIN MAP" : mFlight.mStatus;
+        var status = !mFlight.mStatus.equals("") ? mFlight.mStatus
+            : (mFlight.mMapMoved ? "BACK = GPS" : (gTouch ? "GARMIN MAP  TOUCH" : "GARMIN MAP"));
         var readout = mFlight.mLat == null ? "WAITING GPS"
             : "GS " + mFlight.mGsKt.toNumber() + " KT  R" + RANGES[mFlight.mRange];
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);

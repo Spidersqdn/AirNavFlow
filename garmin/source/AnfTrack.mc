@@ -437,11 +437,11 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :touch) {
             gTouch = !gTouch;
             Application.Storage.setValue("touch", gTouch);
-            if (!gTouch && mV.isBrowsingMap()) { mV.setMapBrowse(false); }
+            if (mV.usesGarminMap()) { mV.setMapBrowse(gTouch); }
         } else if (id == :importGpx) {
             mV.importGpx();
         } else if (id == :browseMap) {
-            mV.setMapBrowse(!mV.isBrowsingMap());
+            mV.centerMap();
         } else if (id == :map) {
             mV.mAirspaceMap = !mV.mAirspaceMap;
         } else if (id == :export) {
@@ -459,8 +459,8 @@ function anfMenu(v) {
     var m = new WatchUi.Menu2({ :title => "AirNavFlow" });
     m.addItem(new WatchUi.MenuItem("IMPORT GPX", "Load USB settings", :importGpx, {}));
     m.addItem(new WatchUi.ToggleMenuItem("TOUCH", "In AirNavFlow", :touch, gTouch, {}));
-    if (v.usesGarminMap() && gTouch) {
-        m.addItem(new WatchUi.MenuItem(v.isBrowsingMap() ? "GPS MAP" : "PAN / ZOOM", null, :browseMap, {}));
+    if (v.isBrowsingMap()) {
+        m.addItem(new WatchUi.MenuItem("CENTER GPS", "back to own position", :browseMap, {}));
     }
     if (v.mMode == 0 && !gNight) {
         m.addItem(new WatchUi.MenuItem(v.mAirspaceMap ? "GARMIN MAP" : "AIRSPACE MAP", null, :map, {}));
