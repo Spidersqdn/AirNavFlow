@@ -21,7 +21,7 @@
 ตัวแปลงรองรับ `<rtept>` และ `<trkpt>` ใน GPX รวมถึง GPX จาก EXPORT GARMIN ของ AirNavFlow โดยใช้พิกัด `<wpt>` จริงของ Off-Route ถ้า GPX มีหลาย Route หรือ Track Segment ให้เลือกช่วงที่จะนำเข้า
 
 ## ปุ่ม
-- **START** = เปลี่ยนหน้า MAP → NEAREST → INFO → TRACK → HSI
+- **START** = เปลี่ยนหน้า MAP → TRACK → HSI → NEAREST → INFO (หัวข้อด้านล่างเรียงตามหน้าที่ของแต่ละหน้า)
 - **UP / DOWN** = ตามหน้า (ด้านล่าง)
 - **กดค้าง UP** (ทุกหน้า) = เมนู IMPORT GPX / TOUCH / NIGHT MODE / SYNC DATA (+ EXPORT / RESET ในหน้า TRACK)
 - **TOUCH** (เปิดอยู่) หน้า MAP แผนที่ Garmin พร้อมสัมผัสทันที ใช้ได้แม้ตั้ง **System → Touch → General Use → Map Only**: ลาก = เลื่อน, UP/DOWN = ซูม, START = หน้าถัดไป, BACK = กลับตำแหน่ง GPS (กดอีกครั้ง = ออกแอป) หรือ **UP ค้าง → CENTER GPS** หน้า AIRSPACE MAP สัมผัสใช้ได้เฉพาะเมื่อ Touch ระบบเปิดทั้งหมด [Inference] หากปิดสัมผัสระดับระบบ ให้กด **START + DOWN ค้างพร้อมกัน**

@@ -87,7 +87,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         mV = v;
     }
 
-    // START/SELECT: MAP -> NEAREST -> INFO -> TRACK -> HSI -> MAP (also while the Garmin map is in touch mode)
+    // START/SELECT: MAP -> TRACK -> HSI -> NEAREST -> INFO -> MAP (also while the Garmin map is in touch mode)
     function onSelect() {
         mV.mPick = null;
         mV.nextMode();
