@@ -156,13 +156,13 @@ tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not commit
 | OFFLINE DATA | `downloadOfflineMap`, `deleteOfflineMap`, `renderOfflineInfo`, `downloadElev`, `deleteElev`, `renderElevInfo`, `umapEnrBtn`, `chartDbOfflineState` |
 
 ### Garmin watch app (`garmin/`, 2026-12)
-- fenix 7 Sapphire Solar (fenix7) and 7 Pro family, solo sideload (no Store). SPD builds on Windows 11.
-- Pages: MAP / NEAREST / INFO / TRACK (D2 style) / HSI (D2 style, Black Hawk). Hold UP = menu (NIGHT MODE, SYNC DATA, EXPORT/RESET on TRACK).
-- Data: SYNC pulls `data/garmin-airports.json` (airports + AIRSPACES_DB). For sideloads, `garmin/gpx-import.html` converts GPX locally into `GARMIN.SET` for USB transfer to `GARMIN/Apps/Settings`; hold UP > IMPORT GPX. The existing `route` property accepts EXPORT GARMIN text.
-- MAP opens the installed Garmin map with GPS tracking, airport and waypoint pins, and the planned route. Hold UP to switch to AIRSPACE MAP for boundaries, flown track, and the original blinking yellow own-ship dot. TOUCH enables app gestures. Night mode uses the red airspace view. Off-Route points display at their GPX coordinates on MAP, and HSI top-left shows GS.
+- `garmin/` = USB .prg for fenix 7 Sapphire Solar (fenix7) + 7 Pro family; `garmin-iq/` = Store Beta (own app ID, 35 map watches, same source via monkey.jungle). SPD builds on Windows 11.
+- Pages (START order): MAP > TRACK (D2 style) > HSI (D2 style, Black Hawk) > NEAREST > INFO. Hold UP = menu (TOPO MAP, GARMIN MAP, CENTER GPS, IMPORT GPX, TOUCH, NIGHT MODE, SYNC DATA, EXPORT/RESET on TRACK).
+- Data: SYNC pulls `data/garmin-airports.json` (airports + AIRSPACES_DB). For sideloads, web EXPORT > WATCH .SET (or `garmin/gpx-import.html` from GPX) makes `GARMIN.SET` for USB transfer to `GARMIN/Apps/Settings`; hold UP > IMPORT GPX. The existing `route` property accepts EXPORT GARMIN text.
+- MAP = app's own map (AnfBase.mc: Natural Earth base + AWS terrain contours every 500 ft, `tools/garmin_basemap.py`), **TOPO MAP** white TopoActive-like style is default (toggle saved). Airspace, airports, route, off-route, blinking own-ship dot. Optional GARMIN MAP (device map, airspace as dots, Touch Map Only works). Night mode = red on black on all pages. HSI: TL GS, TR nearest off-route Wpt, BL next Wpt, BR TTG.
 
 #### Handoff — 2026-12-11 (Thailand)
-- PR #191–#195 merged: GARMIN export, MAP/NEAREST/INFO, TRACK, HSI/Night mode and documentation.
+- PR #191–#205 merged: GARMIN export, pages, HSI/Night, own map + contours + TOPO MAP, WATCH .SET export (v207), build fix, garmin-iq Store build, page order.
 - PR #196 merged into main (commit `edba0ab8f6ab2a9e66f85b1e3e72629d9b62c8bf`): added `fenix7` to manifest; retained `fenix7pro`, `fenix7spro`, `fenix7xpro`.
 - SPD's actual device is fēnix 7 Sapphire Solar (47 mm, 260×260), build target `fenix7` (fēnix 7 / quatix 7, API group 5.2).
 - Windows 11 setup: Java Temurin 25 x64 installed; WebView2 Runtime already installed. SDK Manager initially exited -1 with no application event. Resetting location config and moving the folder did not resolve it; installing Visual C++ redistributables x64/x86 and restarting was followed by successful launch (root cause unconfirmed).
