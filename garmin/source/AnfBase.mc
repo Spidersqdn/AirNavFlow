@@ -26,8 +26,9 @@ class AnfBase {
         return c;
     }
 
-    // 1000 ft contours (olive, every 5000 ft brighter), only up to 40 NM range; 2x2 one-degree cells
-    private function contours(dc, cx, cy, sx, sy, lat as Float, lon as Float, lat1000, lon1000) as Void {
+    // 500 ft contours (level in hundreds of ft; olive, every 5000 ft brighter). 500 ft lines only up to 20 NM range,
+    // 1000 ft lines up to 40 NM; 2x2 one-degree cells
+    private function contours(dc, cx, cy, sx, sy, lat as Float, lon as Float, lat1000, lon1000, rng as Number) as Void {
         var r0 = ((lat - BM_LAT0) / CE_CELL - 0.5).toNumber();
         var c0 = ((lon - BM_LON0) / CE_CELL - 0.5).toNumber();
         var keys = [r0 * 100 + c0, r0 * 100 + c0 + 1, (r0 + 1) * 100 + c0, (r0 + 1) * 100 + c0 + 1];
@@ -42,7 +43,8 @@ class AnfBase {
             if (lines == false) { continue; }
             for (var i = 0; i < lines.size(); i++) {
                 var ln = lines[i] as Array<Number>;
-                dc.setColor(nc(ln[0] % 5 == 0 ? 0xAAAA55 : 0x555500), Graphics.COLOR_TRANSPARENT);
+                if (rng > 20 && ln[0] % 10 != 0) { continue; }
+                dc.setColor(nc(ln[0] % 50 == 0 ? 0xAAAA55 : 0x555500), Graphics.COLOR_TRANSPARENT);
                 var px = cx + (ln[2] - lon1000) * sx;
                 var py = cy - (ln[1] - lat1000) * sy;
                 for (var j = 3; j + 1 < ln.size(); j += 2) {
@@ -91,7 +93,7 @@ class AnfBase {
         var sx = kx / 1000.0;
         var sy = ky / 1000.0;
         if (detail) {
-            contours(dc, cx, cy, sx, sy, lat, lon, lat1000, lon1000);
+            contours(dc, cx, cy, sx, sy, lat, lon, lat1000, lon1000, rng);
         } else {
             mECells = {};
         }

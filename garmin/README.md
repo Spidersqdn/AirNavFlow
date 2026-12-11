@@ -27,8 +27,8 @@
 - **BACK** = ปิดกล่องข้อมูล หรือออกจากแอป
 
 ## หน้าจอ
-1. **MAP** เปิดด้วยแผนที่ของแอปเอง (พื้นดำ): ชายฝั่ง, พรมแดน, แม่น้ำ/ทะเลสาบ, ถนนหลัก + เส้นจังหวัด + **contour ทุก 1000 ft** (เขียวมะกอก, ทุก 5000 ft สว่างกว่า) (≤40 NM), ชื่อเมือง (เล็กลงตามระยะ) จาก Natural Earth 1:10m + Airspace P/R/D, สนามบิน, ROUTE, Off-Route, จุดเหลืองกะพริบ แตะจุดเพื่อดูชื่อ/ระยะ UP/DOWN = ระยะ 5–80 NM
-   - ข้อมูลแผนที่: `resources/basemap/` (ช่องละ 2×2°, contour ช่องละ 1×1° จาก AWS Terrain Tiles z8, โหลดเฉพาะ 4 ช่องรอบตัว, รวม ~690 KB) สร้างใหม่ด้วย `python3 tools/garmin_basemap.py` (ต้องมี numpy, pillow, contourpy) (ไฟล์ `source/AnfBaseIds.mc` สร้างอัตโนมัติ)
+1. **MAP** เปิดด้วยแผนที่ของแอปเอง (พื้นดำ): ชายฝั่ง, พรมแดน, แม่น้ำ/ทะเลสาบ, ถนนหลัก + เส้นจังหวัด + **contour ทุก 500 ft** (≤20 NM; 40 NM แสดงทุก 1000 ft; เขียวมะกอก, ทุก 5000 ft สว่างกว่า), ชื่อเมือง (เล็กลงตามระยะ) จาก Natural Earth 1:10m + Airspace P/R/D, สนามบิน, ROUTE, Off-Route, จุดเหลืองกะพริบ แตะจุดเพื่อดูชื่อ/ระยะ UP/DOWN = ระยะ 5–80 NM
+   - ข้อมูลแผนที่: `resources/basemap/` (ช่องละ 2×2°, contour ช่องละ 1×1° จาก AWS Terrain Tiles z8, โหลดเฉพาะ 4 ช่องรอบตัว, รวม ~1.2 MB) สร้างใหม่ด้วย `python3 tools/garmin_basemap.py` (ต้องมี numpy, pillow, contourpy) (ไฟล์ `source/AnfBaseIds.mc` สร้างอัตโนมัติ)
    - **UP ค้าง → WHITE MAP** = พื้นขาวแบบ OSM (สีเข้มบนขาว, จุดตัวเราสีม่วงแดง) จำค่าไว้; Night mode ใช้พื้นดำแดงเสมอ
    - **UP ค้าง → GARMIN MAP** = ใช้แผนที่ Garmin ในเครื่องแทน (ลากด้วย Touch แบบ Map Only ได้ Airspace เป็นจุดประ) กด **UP ค้าง → AIRSPACE MAP** เพื่อกลับ
    - หน้าแผนที่ของแอปเองรับ Touch เฉพาะเมื่อ Touch ระบบเปิดทั้งหมด (Map Only ใช้ได้กับ GARMIN MAP เท่านั้น [Inference])

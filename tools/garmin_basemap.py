@@ -2,8 +2,8 @@
 
 Source: Natural Earth 1:10m (public domain) GeoJSON from github.com/nvkelso/natural-earth-vector.
 Output: one jsonData resource per 2x2 degree cell, so the watch loads only cells near own ship.
-Contours: AWS Terrain Tiles (terrarium, z8 ~600 m, Mapzen/SRTM, open data) every 1000 ft -> "e": each line
-           starts with its level in thousands of ft, then lat/lon pairs; stored per 1x1 degree in ce_<row>_<col>.json.
+Contours: AWS Terrain Tiles (terrarium, z8 ~600 m, Mapzen/SRTM, open data) every 500 ft -> "e": each line
+           starts with its level in hundreds of ft, then lat/lon pairs; stored per 1x1 degree in ce_<row>_<col>.json.
 Cell JSON: {"c": coast, "b": border, "p": province lines, "v": rivers, "k": lakes, "r": roads,
             "t": [[name, lat1000, lon1000, rank], ...]}; each line = [lat1000, lon1000, lat1000, lon1000, ...].
 Run: python3 tools/garmin_basemap.py [cache_dir]   (needs numpy, pillow, contourpy)
@@ -27,7 +27,7 @@ LAYERS = [  # key, file, simplify tolerance (deg), filter
 PLACES = "ne_10m_populated_places_simple"
 DEM_Z = 8
 DEM_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%d/%d/%d.png"
-LEVELS_FT = list(range(1000, 9000, 1000))
+LEVELS_FT = list(range(500, 9000, 500))
 
 
 def tile_xy(lon, lat, z):
@@ -60,7 +60,7 @@ def contours(cache):
             for px, py in seg:
                 X = tx[0] + px / 256; Y = ty[0] + py / 256
                 pts.append((X / n * 360 - 180, math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * Y / n))))))
-            if len(pts) >= 4: out.append((lv // 1000, pts))
+            if len(pts) >= 4: out.append((lv // 100, pts))
     return out
 
 
