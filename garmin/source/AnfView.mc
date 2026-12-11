@@ -31,6 +31,8 @@ class AnfView extends WatchUi.View {
     var mNear = [];     // [[apIndex, nm, brg], ...] nearest first
     var mPick = null;   // tapped point on MAP: [kind "AD"|"WPT"|"OFF", index]
     var mProj = null;   // last MAP projection [cx, cy, kx, ky] for tap hit-test
+    var mAirspaceMap = false;
+    private var mGarminMap as AnfMap or Null;
 
     function initialize() {
         View.initialize();
@@ -43,7 +45,7 @@ class AnfView extends WatchUi.View {
     function onTick() as Void {
         mTrk.tick();
         mBlink = !mBlink;
-        if (mMode == 3 || mMode == 0 || mMode == 4) { WatchUi.requestUpdate(); }
+        if ((mMode == 0 && !usesGarminMap()) || mMode == 3 || mMode == 4) { WatchUi.requestUpdate(); }
     }
 
     // ---------- data ----------
@@ -102,6 +104,7 @@ class AnfView extends WatchUi.View {
             Application.Storage.setValue("v", data["v"]);
             loadStore();
             mStatus = "SYNC OK " + mAps.size() + " AD";
+            refreshMapOverlays();
         } else {
             mStatus = "SYNC ERR " + code;
         }
@@ -125,6 +128,7 @@ class AnfView extends WatchUi.View {
             mHdg = null;
         }
         mTrk.onPos(info, mLat, mLon, mGsKt);
+        if (mGarminMap != null) { mGarminMap.onPosition(); }
         WatchUi.requestUpdate();
     }
 
@@ -168,10 +172,34 @@ class AnfView extends WatchUi.View {
     }
 
     // ---------- buttons ----------
+    function usesGarminMap() as Boolean {
+        return mMode == 0 && !mAirspaceMap && !gNight;
+    }
+
+    function activePage() as WatchUi.View {
+        if (!usesGarminMap()) { return self; }
+        if (mGarminMap == null) { mGarminMap = new AnfMap(self); }
+        return mGarminMap;
+    }
+
+    function changePage(previous as WatchUi.View) as Void {
+        var page = activePage();
+        if (page != previous) {
+            mPick = null;
+            WatchUi.switchToView(page, new AnfDelegate(self), WatchUi.SLIDE_IMMEDIATE);
+        }
+        WatchUi.requestUpdate();
+    }
+
+    function refreshMapOverlays() as Void {
+        if (mGarminMap != null) { mGarminMap.refreshOverlays(); }
+    }
+
     function nextMode() {
+        var previous = activePage();
         mMode = (mMode + 1) % 5;
         mScroll = 0;
-        WatchUi.requestUpdate();
+        changePage(previous);
     }
 
     function step(dir) {
@@ -179,6 +207,7 @@ class AnfView extends WatchUi.View {
             mRange = mRange + dir;
             if (mRange < 0) { mRange = 0; }
             if (mRange >= RANGES.size()) { mRange = RANGES.size() - 1; }
+            if (mGarminMap != null) { mGarminMap.setRange(); }
         } else if (mMode == 1) {
             mSel = mSel + dir;
             if (mSel < 0) { mSel = 0; }

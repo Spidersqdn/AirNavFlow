@@ -159,7 +159,7 @@ tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not commit
 - Pages: MAP / NEAREST / INFO / TRACK (D2 style) / HSI (D2 style, Black Hawk). Hold UP = menu (NIGHT MODE, SYNC DATA, EXPORT/RESET on TRACK).
 - Data: SYNC pulls `data/garmin-airports.json` (airports + AIRSPACES_DB). Route + off-route reach the watch only via
   Garmin Connect (SPD rule): app Setting `route` = text copied by EXPORT GARMIN (`garminRouteText`, `copyGarminRoute`).
-- SPD choices: own ship on MAP = blinking yellow dot; HSI top-right = nearest off-route Wpt (not XTE), top-left = GS.
+- MAP opens the installed Garmin map with GPS tracking, airport and waypoint pins, and the planned route. Hold UP to switch to AIRSPACE MAP for boundaries, flown track, and the original blinking yellow own-ship dot. Night mode uses the red airspace view. HSI top-right = nearest off-route Wpt; top-left = GS.
 
 #### Handoff — 2026-12-11 (Thailand)
 - PR #191–#195 merged: GARMIN export, MAP/NEAREST/INFO, TRACK, HSI/Night mode and documentation.
@@ -171,6 +171,7 @@ tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not commit
 - Build verified on Linux using Connect IQ SDK 9.3.1 and a temporary test signing key: `fenix7`, `fenix7pro`, `fenix7spro`, `fenix7xpro` all compiled. Set the launcher icon to 40×40 in the drawable resource; gradual type checking still reports existing warnings.
 - fēnix 7 simulator tests passed for reading ROUTE and Off-Route settings, advancing to the next waypoint, and saving/reloading the live JSON payload (50 airports, 90 airspaces). These tests ran with a blank view. The full UI run requires the Garmin fēnix 7 fonts from SDK Manager. The live endpoint returned HTTP 200. Device-side SYNC DATA over Garmin Connect remains to be tested.
 - Resume on Windows: download the current source, open `garmin/` in VS Code and use the existing developer key. Run `Monkey C: Build for Device` > fēnix 7 / quatix 7. Then run the simulator, sideload the `.prg` over USB to `GARMIN/Apps`, and test SYNC DATA and ROUTE transfer. Treat as a planning/test aid pending device validation.
+- SPD sideloaded and opened the original schematic on the fēnix 7 Sapphire Solar, with airport markers and airspace outlines visible. The Garmin basemap update still needs an on-watch test.
 - Agreed direction: keep one shared `garmin/` source tree for all models, add compatible targets to manifest and use device-specific resources only as needed. After fenix7 validation, expand other models and distribute per-device .prg via GitHub Releases. Automatic multi-device GitHub Actions builds are a future option, not implemented.
 
 ## 7. Parked / future

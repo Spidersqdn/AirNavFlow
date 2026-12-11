@@ -429,9 +429,12 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     function onSelect(item) {
         var id = item.getId();
+        var previous = mV.activePage();
         WatchUi.popView(WatchUi.SLIDE_DOWN);
         if (id == :night) {
             setNight(!gNight);
+        } else if (id == :map) {
+            mV.mAirspaceMap = !mV.mAirspaceMap;
         } else if (id == :export) {
             mV.mTrk.save();
         } else if (id == :reset) {
@@ -439,12 +442,15 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :sync) {
             mV.sync();
         }
-        WatchUi.requestUpdate();
+        mV.changePage(previous);
     }
 }
 
 function anfMenu(v) {
     var m = new WatchUi.Menu2({ :title => "AirNavFlow" });
+    if (v.mMode == 0 && !gNight) {
+        m.addItem(new WatchUi.MenuItem(v.mAirspaceMap ? "GARMIN MAP" : "AIRSPACE MAP", null, :map, {}));
+    }
     m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
     if (v.mMode == 3) {
         m.addItem(new WatchUi.MenuItem("EXPORT", "save to Garmin Connect", :export, {}));

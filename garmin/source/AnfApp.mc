@@ -1,5 +1,5 @@
 // AirNavFlow watch app (fenix 7 Pro): nearest airports with BRG/DIST, airport info (RWY, freq, navaids)
-// and a north-up vector map. Route map = Garmin Course (AirNavFlow EXPORT > GARMIN) in the watch's Navigate app.
+// and an onboard Garmin map with a separate schematic for airspace.
 // Data: data/garmin-airports.json on the AirNavFlow Pages site, synced before flight, kept in Storage for offline use.
 import Toybox.Application;
 import Toybox.Lang;
@@ -50,13 +50,14 @@ class AnfApp extends Application.AppBase {
     function onSettingsChanged() {
         if (mView != null) {
             mView.mTrk.loadRoute();
+            mView.refreshMapOverlays();
             WatchUi.requestUpdate();
         }
     }
 
     function getInitialView() {
         mView = new AnfView();
-        return [mView, new AnfDelegate(mView)];
+        return [mView.activePage(), new AnfDelegate(mView)];
     }
 }
 
@@ -77,6 +78,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     // touch: on MAP a tap on an airport / Wpt opens the info box in the lower third
     function onTap(evt) {
+        if (mV.usesGarminMap()) { return false; }
         var c = evt.getCoordinates();
         return mV.onTapAt(c[0], c[1]);
     }

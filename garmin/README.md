@@ -1,7 +1,7 @@
 # AirNavFlow บน Garmin fenix 7 / 7 Pro (Connect IQ watch app)
 
 แอปนาฬิกาสำหรับประกอบการวางแผนการบิน รองรับ fenix 7 Sapphire Solar และ fenix 7 / 7S / 7X Pro
-Build ผ่านบน Linux ด้วย Connect IQ SDK 9.3.1 ทั้งสี่รุ่น เมื่อ 11 ธ.ค. 2569 ทดสอบอ่าน ROUTE และบันทึกข้อมูลสนามบินกับห้วงอากาศใน Simulator แล้ว ยังรอทดสอบหน้าจอเต็มและติดตั้งบนนาฬิกาจริง
+รุ่นพื้นดำเปิดและแสดงสนามบินกับห้วงอากาศบน fēnix 7 Sapphire Solar ได้แล้ว รุ่นแผนที่ Garmin ยังรอทดสอบบนเครื่องจริง
 
 ## ข้อมูลเข้านาฬิกา
 | ข้อมูล | ที่มา | วิธีส่ง |
@@ -19,10 +19,10 @@ Build ผ่านบน Linux ด้วย Connect IQ SDK 9.3.1 ทั้งส
 - **BACK** = ปิดกล่องข้อมูล หรือออกจากแอป
 
 ## หน้าจอ
-1. **MAP** (north-up) UP/DOWN ซูม 5-80 NM
-   - สนามบิน = เครื่องบินม่วงในวงกลมขาว, Off-Route = สามเหลี่ยมน้ำเงิน, เส้นทาง = เส้นขาว, Wpt ถัดไป = เขียว
-   - Airspace: แดง P / ส้ม R / ชมพู D, เส้นที่บินจริง (ROUTE) = ชมพู, เรา = จุดเหลืองกระพริบ + เส้น track
-   - **แตะจุด** = กล่อง 1/3 ล่าง: ชื่อ, PPOS R-xxx / DME, สนามบินใกล้สุด R-xxx / DME (แตะซ้ำ / BACK ปิด)
+1. **MAP** เปิดด้วยแผนที่ Garmin ที่ติดตั้งในนาฬิกา UP/DOWN ปรับช่วงแสดงผล 5–80 NM
+   - แผนที่ตามตำแหน่ง GPS แสดงหมุดสนามบิน, Waypoint, Off-Route และเส้น ROUTE สีน้ำเงิน
+   - ถ้าไม่มีรายละเอียดพื้นหลัง ให้ตรวจแผนที่ของพื้นที่ใน **MENU → Map → Map Manager** ของนาฬิกา
+   - **UP ค้าง → AIRSPACE MAP** เปิดแผนผังห้วงอากาศและแนวที่เคลื่อนที่จริง พร้อมจุดเหลืองกะพริบ แตะสนามบินหรือ Waypoint เพื่อดูชื่อและระยะ กด **UP ค้าง → GARMIN MAP** เพื่อกลับ
 2. **NEAREST** สนามบินใกล้สุด 6 แห่ง BRG °T / NM, UP/DOWN เลือก
 3. **INFO** สนามที่เลือก: ชื่อ, BRG/NM, ELEV, RWY, TWR, ILS, TAC, NDB (UP/DOWN เลื่อน)
 4. **TRACK** (แบบ D2) วงทิศ (N E S W แดง) + ลูกศรน้ำเงิน (ทิศเรา) + ลูกศรเขียว (Next Wpt, ส้มเมื่อเกิน ±70°), HDG °M, GS | BARO ALT, UTC | VSI, TIMER, ชื่อ Next Wpt + NM
@@ -31,14 +31,15 @@ Build ผ่านบน Linux ด้วย Connect IQ SDK 9.3.1 ทั้งส
    - ซ้ายบน GS (KT), ขวาบน Off-Route ใกล้สุด (ชื่อ + NM + ลูกศรชี้), ซ้ายล่าง Wpt ถัดไป + NM, ขวาล่าง TTG (นาที:วินาที)
    - UP/DOWN = Wpt ก่อน/ถัดไป
 
-**Night mode:** ทุกสีเป็นแดง 3 ระดับ พื้นดำ (จำค่าไว้) | Wpt ถัดไปเปลี่ยนเองเมื่อเข้าใกล้ 0.5 NM
+**Night mode:** ใช้ AIRSPACE MAP แบบแดง 3 ระดับบนพื้นดำ (จำค่าไว้) | Wpt ถัดไปเปลี่ยนเองเมื่อเข้าใกล้ 0.5 NM
 **ทิศ:** NEAREST/INFO = °T, HDG/Radial = °M (MAG_VAR 0.6°W คงที่ [Unverified]) | BARO ALT ไม่ได้ตั้ง QNH
 
 ## ไฟล์
 ```
 manifest.xml          fenix7 / fenix7pro / fenix7spro / fenix7xpro, Communications + Positioning + Fit
 source/AnfApp.mc      app, ปุ่ม, night mode (nc())
-source/AnfView.mc     MAP / NEAREST / INFO, SYNC, แตะจุด
+source/AnfMap.mc      แผนที่ Garmin ในหน้า MAP, หมุดและเส้นทาง
+source/AnfView.mc     AIRSPACE MAP / NEAREST / INFO, SYNC, แตะจุด
 source/AnfTrack.mc    TRACK, เส้นทางจาก Settings, เมนู
 source/AnfHsi.mc      HSI
 resources/            ไอคอน, heli.png / heli_red.png, settings ROUTE
