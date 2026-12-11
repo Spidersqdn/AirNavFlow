@@ -28,7 +28,8 @@ map/                  empty fallback; real pmtiles live in DataBase
 gas/                  deployed Google Apps Script source and manifest
 tools/                notam-gmail.gs (manual setup) + AUTOMATION-TH.md
 KM/                   knowledge notes; start at KM/README.md
-garmin/               Connect IQ watch app for fenix 7 / 7 Pro (Monkey C); see garmin/README.md
+garmin/               Connect IQ watch app for fenix 7 / 7 Pro (Monkey C, USB .prg); see garmin/README.md
+garmin-iq/            Store/Beta build: own app ID + 35 map watches; jungle reuses ../garmin/source + resources
 tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not committed)
 .github/workflows/    build-map-and-deploy.yml, cowork-sync.yml, notam-import.yml, apps-script-deploy.yml
 .github/scripts/      notam_import.py
@@ -171,7 +172,7 @@ tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not commit
 - fēnix 7 simulator tests passed for reading ROUTE and Off-Route settings, advancing to the next waypoint, and saving/reloading the live JSON payload (50 airports, 90 airspaces). These tests ran with a blank view. The full UI run requires the Garmin fēnix 7 fonts from SDK Manager. The live endpoint returned HTTP 200. Device-side SYNC DATA over Garmin Connect remains to be tested.
 - Resume on Windows: download the current source, open `garmin/` in VS Code and use the existing developer key. Run `Monkey C: Build for Device` > fēnix 7 / quatix 7. Then run the simulator, sideload the `.prg` over USB to `GARMIN/Apps`, and test SYNC DATA and ROUTE transfer. Treat as a planning/test aid pending device validation.
 - SPD sideloaded and opened the original schematic on the fēnix 7 Sapphire Solar, with airport markers and airspace outlines visible. The Garmin basemap update still needs an on-watch test.
-- Agreed direction: keep one shared `garmin/` source tree for all models, add compatible targets to manifest and use device-specific resources only as needed. After fenix7 validation, expand other models and distribute per-device .prg via GitHub Releases. Automatic multi-device GitHub Actions builds are a future option, not implemented.
+- Agreed direction: keep one shared `garmin/` source tree for all models, add compatible targets to manifest and use device-specific resources only as needed. After fenix7 validation, expand other models and distribute per-device .prg via GitHub Releases. Automatic multi-device GitHub Actions builds are a future option, not implemented. SPD 2026-12-11: Store Beta via `garmin-iq/` (Export Project > .iq; ROUTE set from phone), `garmin/` stays the USB .prg.
 
 ## 7. Parked / future
 - Support bot knowledge: `KM/BOT_GUIDE.md`, `USER_GUIDE.md`, `FAQ.md`, `FEEDBACK.md`.
