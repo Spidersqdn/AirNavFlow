@@ -2,4 +2,7 @@
     <bitmap id="LauncherIcon" filename="launcher_icon.png" scaleX="40" scaleY="40"/>
     <bitmap id="Heli" filename="heli.png"/>
     <bitmap id="HeliRed" filename="heli_red.png"/>
+    <bitmap id="AsP" filename="as_p.png"/>
+    <bitmap id="AsR" filename="as_r.png"/>
+    <bitmap id="AsD" filename="as_d.png"/>
 </drawables>

@@ -10,6 +10,10 @@ class AnfMap extends WatchUi.MapTrackView {
     private var mFlight as AnfView;
     private var mShown = false;
     private var mAreaSet = false;
+    private var mAsLat = null;      // where the airspace dots were last built
+    private var mAsLon = null;
+    private const AS_MAX_DOTS = 600;   // memory budget for airspace boundary dots
+    private const AS_NEAR_NM = 40.0;   // only airspace within this distance of own ship
 
     function initialize(flight as AnfView) {
         MapTrackView.initialize();
@@ -36,6 +40,9 @@ class AnfMap extends WatchUi.MapTrackView {
 
     function onPosition() as Void {
         if (!mAreaSet) { setRange(); }
+        // rebuild airspace dots after flying 8 NM from where they were built
+        if (mShown && mFlight.mLat != null && (mAsLat == null
+            || nmBetween(mAsLat, mAsLon, mFlight.mLat, mFlight.mLon) > 8.0)) { refreshOverlays(); }
     }
 
     function setRange() as Void {
@@ -76,6 +83,7 @@ class AnfMap extends WatchUi.MapTrackView {
             var off = offRoute[k];
             markers.add(marker(off[0], off[1], off[2]));
         }
+        addAirspaceDots(markers);
         if (markers.size() > 0) { setMapMarker(markers); }
 
         if (route.size() >= 2) {
@@ -87,6 +95,97 @@ class AnfMap extends WatchUi.MapTrackView {
             }
             setPolyline(line);
         }
+    }
+
+    // MapView supports only ONE polyline (used by ROUTE), so airspace P/R/D boundaries are drawn as
+    // small dot markers along each boundary: Garmin projects them, so they stay right while panning / zooming.
+    private function addAirspaceDots(markers as Array) as Void {
+        var lat0 = mFlight.mLat != null ? mFlight.mLat : 13.75;
+        var lon0 = mFlight.mLon != null ? mFlight.mLon : 100.50;
+        mAsLat = mFlight.mLat;
+        mAsLon = mFlight.mLon;
+        var all = mFlight.mAs as Array<Array>;
+        var near = [];
+        var total = 0.0;
+        for (var i = 0; i < all.size(); i++) {
+            var z = all[i];
+            var d = z[4] as Array<Numeric>;
+            if (nmBetween(lat0, lon0, d[0], d[1]) > AS_NEAR_NM + 30.0) { continue; }
+            var pts = boundary(z[3], d);
+            var per = 0.0;
+            for (var j = 1; j < pts.size(); j++) { per += nmBetween(pts[j - 1][0], pts[j - 1][1], pts[j][0], pts[j][1]); }
+            near.add([z, pts, per]);
+            total += per;
+        }
+        if (near.size() == 0) { return; }
+        var step = total / AS_MAX_DOTS;
+        if (step < 0.4) { step = 0.4; }
+        for (var a = 0; a < near.size(); a++) {
+            var z = near[a][0];
+            var pts = near[a][1] as Array<Array>;
+            var icon = asIcon(z[0]);
+            var lab = new WatchUi.MapMarker(location(pts[0][0], pts[0][1]));
+            lab.setIcon(icon, 2, 2);
+            lab.setLabel(z[1]);
+            markers.add(lab);
+            var carry = 0.0;
+            for (var j = 1; j < pts.size(); j++) {
+                var la = pts[j - 1][0];
+                var lo = pts[j - 1][1];
+                var seg = nmBetween(la, lo, pts[j][0], pts[j][1]);
+                var t = step - carry;
+                while (t <= seg) {
+                    var f = t / seg;
+                    var dot = new WatchUi.MapMarker(location(la + (pts[j][0] - la) * f, lo + (pts[j][1] - lo) * f));
+                    dot.setIcon(icon, 2, 2);
+                    markers.add(dot);
+                    t += step;
+                }
+                carry = seg - (t - step);
+            }
+        }
+    }
+
+    private var mIcons = null;   // dot bitmaps P / R / D, loaded once
+
+    private function asIcon(t as String) {
+        if (mIcons == null) {
+            mIcons = [WatchUi.loadResource(Rez.Drawables.AsP), WatchUi.loadResource(Rez.Drawables.AsR),
+                      WatchUi.loadResource(Rez.Drawables.AsD)];
+        }
+        return mIcons[t.equals("P") ? 0 : (t.equals("R") ? 1 : 2)];
+    }
+
+    // boundary as a closed list of [lat, lon]: C = circle [lat, lon, rNM], S = sector [lat, lon, rNM, brg1, brg2],
+    // P = polygon [lat, lon, lat, lon, ...]
+    private function boundary(shape as String, d as Array<Numeric>) as Array<Array> {
+        var pts = [];
+        if (shape.equals("C") || shape.equals("S")) {
+            var b1 = 0.0;
+            var b2 = 360.0;
+            if (shape.equals("S")) {
+                b1 = d[3].toFloat();
+                b2 = d[4].toFloat();
+                if (b2 <= b1) { b2 += 360.0; }
+                pts.add([d[0], d[1]]);
+            }
+            var k = Math.cos(Math.toRadians(d[0]));
+            for (var b = b1; b <= b2 + 0.01; b += 10.0) {
+                var r = Math.toRadians(b);
+                pts.add([d[0] + d[2] / 60.0 * Math.cos(r), d[1] + d[2] / 60.0 * Math.sin(r) / k]);
+            }
+            pts.add(pts[0]);
+        } else {
+            for (var i = 0; i + 1 < d.size(); i += 2) { pts.add([d[i], d[i + 1]]); }
+            pts.add(pts[0]);
+        }
+        return pts;
+    }
+
+    private function nmBetween(la1 as Numeric, lo1 as Numeric, la2 as Numeric, lo2 as Numeric) as Float {
+        var dy = (la2 - la1) * 60.0;
+        var dx = (lo2 - lo1) * 60.0 * Math.cos(Math.toRadians((la1 + la2) / 2.0));
+        return Math.sqrt(dx * dx + dy * dy).toFloat();
     }
 
     private function wrapLongitude(degrees as Numeric) as Numeric {

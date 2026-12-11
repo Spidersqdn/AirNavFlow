@@ -27,10 +27,11 @@
 - **BACK** = ปิดกล่องข้อมูล หรือออกจากแอป
 
 ## หน้าจอ
-1. **MAP** เปิดด้วยแผนที่ Garmin ที่ติดตั้งในนาฬิกา UP/DOWN ปรับช่วงแสดงผล 5–80 NM
-   - แผนที่ตามตำแหน่ง GPS แสดงหมุดสนามบิน, Waypoint, Off-Route และเส้น ROUTE สีน้ำเงิน
-   - ถ้าไม่มีรายละเอียดพื้นหลัง ให้ตรวจแผนที่ของพื้นที่ใน **MENU → Map → Map Manager** ของนาฬิกา
-   - **UP ค้าง → AIRSPACE MAP** เปิดแผนผังห้วงอากาศและแนวที่เคลื่อนที่จริง พร้อมจุดเหลืองกะพริบ แตะสนามบินหรือ Waypoint เพื่อดูชื่อและระยะ กด **UP ค้าง → GARMIN MAP** เพื่อกลับ
+1. **MAP** เปิดด้วยแผนที่ของแอปเอง (พื้นดำ): ชายฝั่ง, พรมแดน, แม่น้ำ/ทะเลสาบ, ถนนหลัก + เส้นจังหวัด + **contour ทุก 500 ft** (≤20 NM; 40 NM แสดงทุก 1000 ft; เขียวมะกอก, ทุก 5000 ft สว่างกว่า), ชื่อเมือง (เล็กลงตามระยะ) จาก Natural Earth 1:10m + Airspace P/R/D, สนามบิน, ROUTE, Off-Route, จุดเหลืองกะพริบ แตะจุดเพื่อดูชื่อ/ระยะ UP/DOWN = ระยะ 5–80 NM
+   - ข้อมูลแผนที่: `resources/basemap/` (ช่องละ 2×2°, contour ช่องละ 1×1° จาก AWS Terrain Tiles z8, โหลดเฉพาะ 4 ช่องรอบตัว, รวม ~1.2 MB) สร้างใหม่ด้วย `python3 tools/garmin_basemap.py` (ต้องมี numpy, pillow, contourpy) (ไฟล์ `source/AnfBaseIds.mc` สร้างอัตโนมัติ)
+   - **UP ค้าง → WHITE MAP** = พื้นขาวแบบ OSM (สีเข้มบนขาว, จุดตัวเราสีม่วงแดง) จำค่าไว้; Night mode ใช้พื้นดำแดงเสมอ
+   - **UP ค้าง → GARMIN MAP** = ใช้แผนที่ Garmin ในเครื่องแทน (ลากด้วย Touch แบบ Map Only ได้ Airspace เป็นจุดประ) กด **UP ค้าง → AIRSPACE MAP** เพื่อกลับ
+   - หน้าแผนที่ของแอปเองรับ Touch เฉพาะเมื่อ Touch ระบบเปิดทั้งหมด (Map Only ใช้ได้กับ GARMIN MAP เท่านั้น [Inference])
 2. **NEAREST** สนามบินใกล้สุด 6 แห่ง BRG °T / NM, UP/DOWN เลือก
 3. **INFO** สนามที่เลือก: ชื่อ, BRG/NM, ELEV, RWY, TWR, ILS, TAC, NDB (UP/DOWN เลื่อน)
 4. **TRACK** (แบบ D2) วงทิศ (N E S W แดง) + ลูกศรน้ำเงิน (ทิศเรา) + ลูกศรเขียว (Next Wpt, ส้มเมื่อเกิน ±70°), HDG °M, GS | BARO ALT, UTC | VSI, TIMER, ชื่อ Next Wpt + NM
@@ -47,7 +48,8 @@
 manifest.xml          fenix7 / fenix7pro / fenix7spro / fenix7xpro, Communications + Positioning + Fit
 gpx-import.html       ตัวแปลง GPX เป็น GARMIN.SET สำหรับการส่งทาง USB
 source/AnfApp.mc      app, ปุ่ม, night mode (nc())
-source/AnfMap.mc      แผนที่ Garmin ในหน้า MAP, หมุดและเส้นทาง
+source/AnfMap.mc      GARMIN MAP (แผนที่ในเครื่อง), หมุด, เส้นทาง, Airspace จุดประ
+source/AnfBase.mc     แผนที่ของแอปเอง (วาดจาก resources/basemap/)
 source/AnfView.mc     AIRSPACE MAP / NEAREST / INFO, SYNC, แตะจุด
 source/AnfTrack.mc    TRACK, เส้นทางจาก Settings, เมนู
 source/AnfHsi.mc      HSI
