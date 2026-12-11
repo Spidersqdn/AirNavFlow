@@ -1,6 +1,6 @@
-# AirNavFlow บน Garmin fenix 7 Pro (Connect IQ watch app)
+# AirNavFlow บน Garmin fenix 7 / 7 Pro (Connect IQ watch app)
 
-แอปนาฬิกาสำหรับบินจริง ใช้ออฟไลน์ได้หลัง SYNC (fenix 7 / 7S / 7X Pro, จอสัมผัส)
+แอปนาฬิกาสำหรับบินจริง ใช้ออฟไลน์ได้หลัง SYNC (fenix 7 Sapphire Solar และ fenix 7 / 7S / 7X Pro, จอสัมผัส)
 [Unverified] โค้ดยังไม่เคย compile / ทดสอบบนนาฬิกาจริง ถ้า build error ส่งข้อความ error มา
 
 ## ข้อมูลเข้านาฬิกา
@@ -36,7 +36,7 @@
 
 ## ไฟล์
 ```
-manifest.xml          fenix7pro / 7spro / 7xpro, Communications + Positioning + Fit
+manifest.xml          fenix7 / fenix7pro / fenix7spro / fenix7xpro, Communications + Positioning + Fit
 source/AnfApp.mc      app, ปุ่ม, night mode (nc())
 source/AnfView.mc     MAP / NEAREST / INFO, SYNC, แตะจุด
 source/AnfTrack.mc    TRACK, เส้นทางจาก Settings, เมนู
@@ -46,9 +46,9 @@ resources/            ไอคอน, heli.png / heli_red.png, settings ROUTE
 
 ## Build + ติดตั้ง (Windows 11 ครั้งแรก)
 1. ติดตั้ง **Java (JDK 17 ขึ้นไป)** เช่น Eclipse Temurin และ **VS Code** + extension **Monkey C**
-2. ติดตั้ง **Connect IQ SDK Manager** for Windows (developer.garmin.com/connect-iq/sdk) > login Garmin > SDK ล่าสุด + Devices: **fenix 7 Pro**
+2. ติดตั้ง **Connect IQ SDK Manager** for Windows (developer.garmin.com/connect-iq/sdk) > login Garmin > SDK ล่าสุด + Devices: **fenix 7 / quatix 7** สำหรับ Sapphire Solar หรือรุ่น Pro ที่ตรงกับนาฬิกา
 3. VS Code: Ctrl+Shift+P > `Monkey C: Verify Installation` แล้ว `Monkey C: Generate a Developer Key` (ครั้งเดียว เก็บ key ไว้)
-4. Open Folder `garmin/` > Ctrl+Shift+P > `Monkey C: Build for Device` > fenix7pro > ได้ `.prg`
+4. Open Folder `garmin/` > Ctrl+Shift+P > `Monkey C: Build for Device` > `fenix7` สำหรับ Sapphire Solar หรือ `fenix7pro` สำหรับ 7 Pro > ได้ `.prg`
 5. เสียบ USB > File Explorer > คัดลอก `.prg` ไป `Internal Storage\GARMIN\Apps\` > ถอดสาย
 6. นาฬิกา: Activities & Apps > AirNavFlow > กดค้าง UP > SYNC DATA
 
