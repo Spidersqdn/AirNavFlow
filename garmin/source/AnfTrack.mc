@@ -45,28 +45,36 @@ class AnfTrack {
         loadRoute();
     }
 
-    // "NAME lat lon;NAME lat lon" from AirNavFlow EXPORT GARMIN (copied to the clipboard there)
-    function loadRoute() {
-        mWpts = [];
-        mOff = [];
-        mNext = 0;
+    // Settings from EXPORT GARMIN or a GPX converted to the sideload .SET file.
+    function loadRoute() as Boolean {
         var txt = Application.Properties.getValue("route");
-        if (txt == null || !(txt instanceof String)) { return; }
-        var sec = split(txt, "|");
-        if (sec.size() > 0) { parseInto(sec[0], mWpts); }
-        if (sec.size() > 1) { parseInto(sec[1], mOff); }
+        var route = [];
+        var off = [];
+        if (txt instanceof String && txt.length() > 0) {
+            var sep = txt.find("|");
+            var routeText = sep == null ? txt : txt.substring(0, sep);
+            if (!parseInto(routeText, route) || route.size() == 0) { return false; }
+            if (sep != null && !parseInto(txt.substring(sep + 1, txt.length()), off)) { return false; }
+        }
+        mWpts = route;
+        mOff = off;
+        mNext = 0;
+        mNextNm = null;
+        mNextBrg = null;
+        return route.size() > 0;
     }
 
-    function parseInto(str, out) {
+    function parseInto(str, out) as Boolean {
         var parts = split(str, ";");
         for (var i = 0; i < parts.size(); i++) {
             var f = split(parts[i], " ");
-            if (f.size() >= 3) {
-                var la = f[1].toFloat();
-                var lo = f[2].toFloat();
-                if (la != null && lo != null) { out.add([f[0], la, lo]); }
-            }
+            if (f.size() != 3 || f[0].find("|") != null) { return false; }
+            var lat = f[1].toDouble();
+            var lon = f[2].toDouble();
+            if (lat == null || lon == null || lat < -90 || lat > 90 || lon < -180 || lon > 180) { return false; }
+            out.add([f[0], lat, lon]);
         }
+        return true;
     }
 
     function split(str, sep) {
@@ -327,93 +335,86 @@ class AnfTrack {
         // 3) numbers last, on top of the arrows (SPD)
         for (var b2 = base - 70; b2 <= base + 70; b2 += 5) {
             var off2 = b2 - hd;
-            if (off2 < -70 || off2 > 70) { continue; }
+            if (off2 < -55 || off2 > 55) { continue; }
             var deg2 = ((b2 % 360) + 360) % 360;
             if (deg2 % 30 == 0) {
                 var a2 = Math.toRadians(off2);
                 var lbl = deg2 == 0 ? "N" : (deg2 == 90 ? "E" : (deg2 == 180 ? "S" : (deg2 == 270 ? "W" : (deg2 / 10).toString())));
                 dc.setColor(nc(lbl.length() == 1 && deg2 % 90 == 0 ? Graphics.COLOR_RED : Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
-                dc.drawText(cx + (r - 28) * Math.sin(a2), cy - (r - 28) * Math.cos(a2), Graphics.FONT_TINY, lbl, VC);
+                dc.drawText(cx + (r - 22) * Math.sin(a2), cy - (r - 22) * Math.cos(a2), Graphics.FONT_XTINY, lbl, VC);
             }
         }
     }
 
-    function drawArrow(dc, x, y, up) {
-        if (up) {
-            dc.fillPolygon([[x, y - 9], [x - 5, y - 1], [x + 5, y - 1]]);
-            dc.fillRectangle(x - 1, y - 2, 3, 10);
-        } else {
-            dc.fillPolygon([[x, y + 9], [x - 5, y + 1], [x + 5, y + 1]]);
-            dc.fillRectangle(x - 1, y - 8, 3, 10);
+    // Measure each field against the space available below its label.
+    function drawMetric(dc, x, top, width, height, label, value) {
+        var labelFont = Graphics.FONT_XTINY;
+        var labelHeight = dc.getFontHeight(labelFont);
+        var gap = 3;
+        var valueHeight = height - labelHeight - gap;
+        var fonts = [Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_TINY, labelFont];
+        var font = labelFont;
+        for (var i = 0; i < fonts.size(); i++) {
+            if (dc.getFontHeight(fonts[i]) <= valueHeight && dc.getTextWidthInPixels(value, fonts[i]) <= width) {
+                font = fonts[i];
+                break;
+            }
         }
+        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, top, labelFont, label, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, top + labelHeight + gap, font, value, Graphics.TEXT_JUSTIFY_CENTER);
     }
 
-    // D2-style page: HDG / GS | BARO ALT / UTC | VSI / TIMER; small grey labels, big yellow numbers
     function draw(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var cx = w / 2;
         var VC = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
-        var NF = Graphics.FONT_NUMBER_MILD;
         var t = seconds();
         var tt = (t / 3600).toString() + ":" + ((t / 60) % 60).format("%02d") + ":" + (t % 60).format("%02d");
         var u = Gregorian.utcInfo(Time.now(), Time.FORMAT_SHORT);
         var utc = u.hour.format("%02d") + ":" + u.min.format("%02d");
-        var lx = cx - w * 0.2;
-        var rx = cx + w * 0.2;
+        var lx = w * 0.30;
+        var rx = w * 0.70;
+        var cell = w * 0.36;
+        var top = h * 0.35;
+        var middle = h * 0.54;
+        var bottom = h * 0.73;
+        var footer = h * 0.92;
+        var timerHeight = footer - dc.getFontHeight(Graphics.FONT_XTINY) / 2 - bottom - 4;
+        var alt = mBaroFt != null ? mBaroFt : mAltFt;
+        var vsi = mVsi == null ? "---" : (mVsi > 0 ? "+" : "") + mVsi.toString();
 
         drawTape(dc, cx, h / 2, cx - 4);
+        dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_BLACK);
+        dc.drawText(cx, h * 0.282, Graphics.FONT_LARGE,
+            mHdgM == null ? "---°M" : mHdgM.toNumber().format("%03d") + "°M", VC);
 
-        dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.29, Graphics.FONT_LARGE, mHdgM == null ? "---°M" : mHdgM.toNumber().format("%03d") + "°M", VC);
-
-        // grid
         dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawLine(w * 0.14, h * 0.55, w * 0.86, h * 0.55);
-        dc.drawLine(cx, h * 0.39, cx, h * 0.52);
-        dc.drawLine(cx, h * 0.57, cx, h * 0.69);
-
-        // labels
-        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(lx, h * 0.40, Graphics.FONT_XTINY, "GS", VC);
-        dc.drawText(rx, h * 0.40, Graphics.FONT_XTINY, "BARO ALT", VC);
-        dc.drawText(lx, h * 0.59, Graphics.FONT_XTINY, "UTC", VC);
-        dc.drawText(rx, h * 0.59, Graphics.FONT_XTINY, "VSI", VC);
-        dc.drawText(cx, h * 0.73, Graphics.FONT_XTINY, "TIMER", VC);
-
-        // numbers
-        var alt = mBaroFt != null ? mBaroFt : mAltFt;
-        dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(lx, h * 0.48, NF, mGs == null ? "---" : mGs.toNumber().toString(), VC);
-        dc.drawText(rx, h * 0.48, NF, alt == null ? "---" : alt.toNumber().toString(), VC);
-        dc.drawText(lx, h * 0.665, NF, utc, VC);
-        if (mVsi == null) {
-            dc.drawText(rx, h * 0.665, NF, "---", VC);
-        } else {
-            var v = mVsi < 0 ? -mVsi : mVsi;
-            dc.drawText(rx - 6, h * 0.665, NF, v.toString(), VC);
-            if (mVsi != 0) {
-                var tw = dc.getTextWidthInPixels(v.toString(), NF);
-                drawArrow(dc, rx - 6 + tw / 2 + 9, h * 0.665, mVsi > 0);
-            }
-        }
-        dc.drawText(cx, h * 0.815, NF, tt, VC);
+        dc.drawLine(w * 0.16, middle - 4, w * 0.84, middle - 4);
+        dc.drawLine(cx, top + 2, cx, bottom - 8);
+        drawMetric(dc, lx, top, cell, middle - top - 5, "GS KT", mGs == null ? "---" : mGs.toNumber().toString());
+        drawMetric(dc, rx, top, cell, middle - top - 5, "BARO ALT FT", alt == null ? "---" : alt.toNumber().toString());
+        drawMetric(dc, lx, middle, cell, bottom - middle - 4, "UTC", utc);
+        drawMetric(dc, rx, middle, cell, bottom - middle - 4, "VSI FPM", vsi);
+        drawMetric(dc, cx, bottom, w * 0.55, timerHeight, "TIMER", tt);
 
         // next waypoint (green) and REC dot
         if (mNextNm != null) {
             var nt = mWpts[mNext][0] + " " + (mNextNm < 100 ? mNextNm.format("%.1f") : mNextNm.format("%d")) + "NM";
             dc.setColor(nc(Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, h * 0.915, Graphics.FONT_XTINY, nt, VC);
+            dc.drawText(cx, footer, Graphics.FONT_XTINY, nt, VC);
             if (mOn) {
                 dc.setColor(nc(Graphics.COLOR_RED), Graphics.COLOR_TRANSPARENT);
-                dc.fillCircle(cx - dc.getTextWidthInPixels(nt, Graphics.FONT_XTINY) / 2 - 8, h * 0.915, 4);
+                dc.fillCircle(cx - dc.getTextWidthInPixels(nt, Graphics.FONT_XTINY) / 2 - 8, footer, 4);
             }
         } else if (mOn) {
             dc.setColor(nc(Graphics.COLOR_RED), Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, h * 0.92, Graphics.FONT_XTINY, "REC", VC);
+            dc.drawText(cx, footer, Graphics.FONT_XTINY, "REC", VC);
         } else if (!mMsg.equals("")) {
             dc.setColor(nc(Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, h * 0.92, Graphics.FONT_XTINY, mMsg, VC);
+            dc.drawText(cx, footer, Graphics.FONT_XTINY, mMsg, VC);
         }
     }
 }
@@ -433,6 +434,14 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         WatchUi.popView(WatchUi.SLIDE_DOWN);
         if (id == :night) {
             setNight(!gNight);
+        } else if (id == :touch) {
+            gTouch = !gTouch;
+            Application.Storage.setValue("touch", gTouch);
+            if (mV.usesGarminMap()) { mV.setMapBrowse(gTouch); }
+        } else if (id == :importGpx) {
+            mV.importGpx();
+        } else if (id == :browseMap) {
+            mV.centerMap();
         } else if (id == :map) {
             mV.mAirspaceMap = !mV.mAirspaceMap;
         } else if (id == :export) {
@@ -448,6 +457,11 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
 
 function anfMenu(v) {
     var m = new WatchUi.Menu2({ :title => "AirNavFlow" });
+    m.addItem(new WatchUi.MenuItem("IMPORT GPX", "Load USB settings", :importGpx, {}));
+    m.addItem(new WatchUi.ToggleMenuItem("TOUCH", "In AirNavFlow", :touch, gTouch, {}));
+    if (v.isBrowsingMap()) {
+        m.addItem(new WatchUi.MenuItem("CENTER GPS", "back to own position", :browseMap, {}));
+    }
     if (v.mMode == 0 && !gNight) {
         m.addItem(new WatchUi.MenuItem(v.mAirspaceMap ? "GARMIN MAP" : "AIRSPACE MAP", null, :map, {}));
     }

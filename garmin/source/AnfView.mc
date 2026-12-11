@@ -195,6 +195,37 @@ class AnfView extends WatchUi.View {
         if (mGarminMap != null) { mGarminMap.refreshOverlays(); }
     }
 
+    function isBrowsingMap() as Boolean {
+        return usesGarminMap() && mGarminMap != null && mGarminMap.getMapMode() == WatchUi.MAP_MODE_BROWSE;
+    }
+
+    var mMapMoved = false;
+
+    function setMapBrowse(on as Boolean) as Void {
+        if (mGarminMap == null) { return; }
+        mGarminMap.setMapMode(on ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
+        mMapMoved = false;
+        mGarminMap.setRange();
+        WatchUi.requestUpdate();
+    }
+
+    // back to own position after panning by touch (map stays in touch mode)
+    function centerMap() as Void {
+        mMapMoved = false;
+        if (mGarminMap != null) { mGarminMap.setRange(); }
+        WatchUi.requestUpdate();
+    }
+
+    function importGpx() as Void {
+        var imported = mTrk.loadRoute();
+        refreshMapOverlays();
+        if (imported) {
+            WatchUi.showToast(mTrk.mWpts.size() + " ROUTE / " + mTrk.mOff.size() + " OFF", {});
+        } else {
+            WatchUi.showToast("Copy garmin.SET over USB", {});
+        }
+    }
+
     function nextMode() {
         var previous = activePage();
         mMode = (mMode + 1) % 5;

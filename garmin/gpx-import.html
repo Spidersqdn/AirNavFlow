@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AirNavFlow · Import GPX</title>
+<style>
+  :root { color-scheme: light dark; font: 16px/1.6 system-ui, sans-serif; }
+  body { margin: 0; }
+  main { max-width: 38rem; margin: 8vh auto; padding: 0 1.25rem; }
+  h1 { font-size: 1.65rem; margin-bottom: 0.6rem; }
+  label { display: block; margin: 1rem 0 0.3rem; font-weight: 600; }
+  input, select, button { font: inherit; max-width: 100%; }
+  button { padding: 0.4rem 0.85rem; }
+  code { overflow-wrap: anywhere; }
+</style>
+<main>
+  <h1>Import GPX · AirNavFlow</h1>
+  <p>เลือกไฟล์ GPX จากเครื่องเพื่อสร้าง <code>GARMIN.SET</code> โปรแกรมแปลงไฟล์ในเบราว์เซอร์แบบออฟไลน์</p>
+  <label for="gpx">ไฟล์ GPX</label>
+  <input id="gpx" type="file" accept=".gpx,application/gpx+xml,application/xml">
+  <div id="route-field" hidden>
+    <label for="route">เส้นทาง</label>
+    <select id="route"></select>
+  </div>
+  <p id="status" role="status"></p>
+  <button id="save" type="button" disabled>ดาวน์โหลด GARMIN.SET</button>
+  <ol>
+    <li>ออกจาก AirNavFlow แล้วเสียบนาฬิกากับคอม</li>
+    <li>คัดลอก <code>GARMIN.SET</code> ไปที่ <code>GARMIN\Apps\Settings</code> ให้ชื่อหลักตรงกับไฟล์ <code>garmin.prg</code></li>
+    <li>ถอดสาย เปิด AirNavFlow แล้วกด <strong>UP ค้าง → IMPORT GPX</strong></li>
+  </ol>
+</main>
+<script>
+  const children = (element, name) => [...element.children].filter(child => child.localName === name);
+  const textOf = (element, name) => children(element, name)[0]?.textContent.trim() ?? '';
+
+  function readPoint(element) {
+    const latitude = element.getAttribute('lat')?.trim();
+    const longitude = element.getAttribute('lon')?.trim();
+    const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+    if (!decimal.test(latitude) || !decimal.test(longitude) ||
+        Math.abs(Number(latitude)) > 90 || Math.abs(Number(longitude)) > 180) {
+      throw new Error('พบพิกัดที่อ่านไม่ได้หรืออยู่นอกช่วงในไฟล์ GPX');
+    }
+    return { latitude, longitude, name: textOf(element, 'name') };
+  }
+
+  function parseGpx(xml) {
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    const root = doc.documentElement;
+    if (root?.localName !== 'gpx' || doc.getElementsByTagNameNS('*', 'parsererror').length) {
+      throw new Error('เปิดไฟล์ GPX ไม่ได้');
+    }
+
+    const waypoints = children(root, 'wpt');
+    const routes = children(root, 'rte');
+    const tracks = children(root, 'trk');
+    // EXPORT GARMIN writes original route points as blue flags and Off-Route as Waypoint.
+    const flags = root.getAttribute('creator') === 'AirNavFlow' && !routes.length && tracks.length
+      ? waypoints.filter(point => textOf(point, 'sym') === 'Flag, Blue') : [];
+    const off = waypoints.filter(point => !flags.includes(point)).map(readPoint);
+    const choices = routes.map((route, i) => ({
+      name: textOf(route, 'name') || `Route ${i + 1}`,
+      points: children(route, 'rtept').map(readPoint)
+    }));
+
+    if (flags.length >= 2) {
+      choices.push({ name: textOf(tracks[0], 'name') || 'AirNavFlow', points: flags.map(readPoint) });
+    } else {
+      tracks.forEach((track, i) => {
+        const segments = children(track, 'trkseg');
+        const name = textOf(track, 'name') || `Track ${i + 1}`;
+        segments.forEach((segment, j) => choices.push({
+          name: segments.length > 1 ? `${name} (${j + 1}/${segments.length})` : name,
+          points: children(segment, 'trkpt').map(readPoint)
+        }));
+      });
+    }
+    return { routes: choices.filter(choice => choice.points.length >= 2), off };
+  }
+
+  function routeText(route, off) {
+    function row(point, i, prefix) {
+      const name = point.name.replace(/[^\x21-\x7e]|[;|]/g, '_').replace(/^_+|_+$/g, '').slice(0, 10);
+      return `${name || prefix + (i + 1)} ${point.latitude} ${point.longitude}`;
+    }
+    const routeRows = route.map((point, i) => row(point, i, 'WP')).join(';');
+    return off.length ? routeRows + '|' + off.map((point, i) => row(point, i, 'OFF')).join(';') : routeRows;
+  }
+
+  // Connect IQ .SET as emitted by the SDK simulator: string block, then {route: text}.
+  function encodeSettings(value) {
+    const encoder = new TextEncoder();
+    const key = encoder.encode('route\0');
+    const route = encoder.encode(value + '\0');
+    if (route.length > 65535) {
+      throw new Error('เส้นทางยาวเกินขนาดไฟล์ตั้งค่า Garmin ให้ลดจำนวนจุดหรือตัดไฟล์เป็นช่วง');
+    }
+    const valueOffset = 2 + key.length;
+    const stringSize = valueOffset + 2 + route.length;
+    const dictSize = 15;
+    const data = new Uint8Array(8 + stringSize + 8 + dictSize);
+    const view = new DataView(data.buffer);
+    view.setUint32(0, 0xabcdabcd);
+    view.setUint32(4, stringSize);
+    view.setUint16(8, key.length);
+    data.set(key, 10);
+    view.setUint16(8 + valueOffset, route.length);
+    data.set(route, 10 + valueOffset);
+
+    const dict = 8 + stringSize;
+    view.setUint32(dict, 0xda7ada7a);
+    view.setUint32(dict + 4, dictSize);
+    data[dict + 8] = 11; // dictionary
+    view.setUint32(dict + 9, 1);
+    data[dict + 13] = 3; // key string at offset 0 in the string block
+    data[dict + 18] = 3; // value string at valueOffset
+    view.setUint32(dict + 19, valueOffset);
+    return data;
+  }
+
+  const picker = document.getElementById('gpx');
+  const selector = document.getElementById('route');
+  const status = document.getElementById('status');
+  const save = document.getElementById('save');
+  let imported;
+  let settings;
+
+  function update() {
+    settings = null;
+    save.disabled = true;
+    try {
+      const route = imported.routes[selector.selectedIndex].points;
+      settings = encodeSettings(routeText(route, imported.off));
+      status.textContent = `เส้นทาง ${route.length} จุด · Off-Route ${imported.off.length} จุด`;
+      save.disabled = false;
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  }
+
+  picker.addEventListener('change', async () => {
+    const file = picker.files[0];
+    imported = null;
+    settings = null;
+    save.disabled = true;
+    status.textContent = '';
+    selector.replaceChildren();
+    document.getElementById('route-field').hidden = true;
+    if (!file) return;
+    try {
+      const parsed = parseGpx(await file.text());
+      if (picker.files[0] !== file) return;
+      if (!parsed.routes.length) throw new Error('ไฟล์ GPX ต้องมี Route หรือ Track อย่างน้อย 2 จุด');
+      imported = parsed;
+      imported.routes.forEach(route => selector.add(new Option(route.name)));
+      document.getElementById('route-field').hidden = imported.routes.length === 1;
+      update();
+    } catch (error) {
+      if (picker.files[0] === file) status.textContent = error.message;
+    }
+  });
+  selector.addEventListener('change', update);
+  save.addEventListener('click', () => {
+    if (!settings) return;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([settings], { type: 'application/octet-stream' }));
+    link.download = 'GARMIN.SET';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1500);
+  });
+</script>
+</html>

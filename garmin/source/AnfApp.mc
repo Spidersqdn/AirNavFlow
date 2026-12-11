@@ -8,6 +8,7 @@ import Toybox.WatchUi;
 
 // ---------- night mode (whole app): every colour becomes a dim red, black stays black ----------
 var gNight = false;
+var gTouch = true;
 
 function nc(c) {
     if (!gNight || c == null || c <= 0) { return c; }   // black / transparent unchanged
@@ -33,6 +34,8 @@ class AnfApp extends Application.AppBase {
     function onStart(state) {
         var n = Application.Storage.getValue("night");
         gNight = n != null && n;
+        var touch = Application.Storage.getValue("touch");
+        gTouch = touch != false;
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPos));
     }
 
@@ -69,33 +72,55 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         mV = v;
     }
 
-    // START/SELECT: MAP -> NEAREST -> INFO -> TRACK -> HSI -> MAP
+    // START/SELECT: MAP -> NEAREST -> INFO -> TRACK -> HSI -> MAP (also while the Garmin map is in touch mode)
     function onSelect() {
         mV.mPick = null;
         mV.nextMode();
         return true;
     }
 
-    // touch: on MAP a tap on an airport / Wpt opens the info box in the lower third
+    // touch: the Garmin MAP page is always in touch (browse) mode when TOUCH is on, so it also works with
+    // System > Touch > General Use > Map Only. Drag/tap/swipe go to the native map (pan / zoom).
+    // On the AIRSPACE MAP a tap on an airport / Wpt opens the info box in the lower third.
     function onTap(evt) {
+        if (!gTouch) { return true; }
+        if (mV.isBrowsingMap()) { mV.mMapMoved = true; return false; }
         if (mV.usesGarminMap()) { return false; }
         var c = evt.getCoordinates();
         return mV.onTapAt(c[0], c[1]);
     }
 
-    // BACK closes the info box first, otherwise leaves the app
+    function onDrag(evt) {
+        if (!gTouch) { return true; }
+        if (mV.isBrowsingMap()) { mV.mMapMoved = true; }
+        return false;
+    }
+
+    function onSwipe(evt) {
+        if (!gTouch) { return true; }
+        if (mV.isBrowsingMap()) { mV.mMapMoved = true; }
+        return false;
+    }
+
+    // BACK: map moved by touch -> back to GPS position; info box open -> close it; otherwise leave the app
     function onBack() {
+        if (mV.isBrowsingMap() && mV.mMapMoved) {
+            mV.centerMap();
+            return true;
+        }
         return mV.closePick();
     }
 
     // DOWN
     function onNextPage() {
+        if (mV.isBrowsingMap()) { return false; }
         mV.step(1);
         return true;
     }
 
     // UP
     function onPreviousPage() {
+        if (mV.isBrowsingMap()) { return false; }
         mV.step(-1);
         return true;
     }
