@@ -346,16 +346,22 @@ class AnfTrack {
         }
     }
 
-    // Measure each field against the space available below its label.
+    // Measure each field against the space available below its label: biggest font that fits.
+    // Number fonts (digits, ':' and '-' only) are much bigger; their line height has empty padding,
+    // so ~75 % of it must fit, and the value is centred in its area.
     function drawMetric(dc, x, top, width, height, label, value) {
         var labelFont = Graphics.FONT_XTINY;
         var labelHeight = dc.getFontHeight(labelFont);
-        var gap = 3;
-        var valueHeight = height - labelHeight - gap;
-        var fonts = [Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_TINY, labelFont];
+        var valueTop = top + labelHeight;
+        var valueHeight = height - labelHeight;
+        var numeric = value.find("+") == null;
+        var fonts = numeric
+            ? [Graphics.FONT_NUMBER_HOT, Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_NUMBER_MILD,
+               Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_TINY]
+            : [Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_TINY];
         var font = labelFont;
         for (var i = 0; i < fonts.size(); i++) {
-            if (dc.getFontHeight(fonts[i]) <= valueHeight && dc.getTextWidthInPixels(value, fonts[i]) <= width) {
+            if (dc.getFontHeight(fonts[i]) * 0.75 <= valueHeight && dc.getTextWidthInPixels(value, fonts[i]) <= width) {
                 font = fonts[i];
                 break;
             }
@@ -363,7 +369,7 @@ class AnfTrack {
         dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, top, labelFont, label, Graphics.TEXT_JUSTIFY_CENTER);
         dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, top + labelHeight + gap, font, value, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(x, valueTop + valueHeight / 2, font, value, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     function draw(dc) {
@@ -375,13 +381,13 @@ class AnfTrack {
         var tt = (t / 3600).toString() + ":" + ((t / 60) % 60).format("%02d") + ":" + (t % 60).format("%02d");
         var u = Gregorian.utcInfo(Time.now(), Time.FORMAT_SHORT);
         var utc = u.hour.format("%02d") + ":" + u.min.format("%02d");
-        var lx = w * 0.30;
-        var rx = w * 0.70;
-        var cell = w * 0.36;
-        var top = h * 0.35;
-        var middle = h * 0.54;
-        var bottom = h * 0.73;
-        var footer = h * 0.92;
+        var lx = w * 0.295;
+        var rx = w * 0.705;
+        var cell = w * 0.39;
+        var top = h * 0.345;
+        var middle = h * 0.57;
+        var bottom = h * 0.795;
+        var footer = h * 0.935;
         var timerHeight = footer - dc.getFontHeight(Graphics.FONT_XTINY) / 2 - bottom - 4;
         var alt = mBaroFt != null ? mBaroFt : mAltFt;
         var vsi = mVsi == null ? "---" : (mVsi > 0 ? "+" : "") + mVsi.toString();
@@ -396,9 +402,9 @@ class AnfTrack {
         dc.drawLine(cx, top + 2, cx, bottom - 8);
         drawMetric(dc, lx, top, cell, middle - top - 5, "GS KT", mGs == null ? "---" : mGs.toNumber().toString());
         drawMetric(dc, rx, top, cell, middle - top - 5, "BARO ALT FT", alt == null ? "---" : alt.toNumber().toString());
-        drawMetric(dc, lx, middle, cell, bottom - middle - 4, "UTC", utc);
-        drawMetric(dc, rx, middle, cell, bottom - middle - 4, "VSI FPM", vsi);
-        drawMetric(dc, cx, bottom, w * 0.55, timerHeight, "TIMER", tt);
+        drawMetric(dc, lx, middle, cell * 0.95, bottom - middle - 4, "UTC", utc);
+        drawMetric(dc, rx, middle, cell * 0.95, bottom - middle - 4, "VSI FPM", vsi);
+        drawMetric(dc, cx, bottom, w * 0.5, timerHeight, "TIMER", tt);
 
         // next waypoint (green) and REC dot
         if (mNextNm != null) {
