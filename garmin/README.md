@@ -27,11 +27,10 @@
 - **BACK** = ปิดกล่องข้อมูล หรือออกจากแอป
 
 ## หน้าจอ
-1. **MAP** เปิดด้วยแผนที่ Garmin ที่ติดตั้งในนาฬิกา UP/DOWN ปรับช่วงแสดงผล 5–80 NM
-   - แผนที่ตามตำแหน่ง GPS แสดงหมุดสนามบิน, Waypoint, Off-Route, เส้น ROUTE สีน้ำเงิน และเส้น Airspace เป็นจุดประ (P แดง, R ส้ม, D ชมพู + ชื่อเขต) ในรัศมี ~40 NM สร้างใหม่ทุก 8 NM (MapView วาดเส้นได้เส้นเดียว จึงใช้จุดแทน)
-   - Course ที่เก็บในนาฬิกา Connect IQ อ่านพิกัดไม่ได้ (API ให้แค่ชื่อ) ใช้ IMPORT GPX ทาง USB แทน
-   - ถ้าไม่มีรายละเอียดพื้นหลัง ให้ตรวจแผนที่ของพื้นที่ใน **MENU → Map → Map Manager** ของนาฬิกา
-   - **UP ค้าง → AIRSPACE MAP** เปิดแผนผังห้วงอากาศและแนวที่เคลื่อนที่จริง พร้อมจุดเหลืองกะพริบ แตะสนามบินหรือ Waypoint เพื่อดูชื่อและระยะ กด **UP ค้าง → GARMIN MAP** เพื่อกลับ
+1. **MAP** เปิดด้วยแผนที่ของแอปเอง (พื้นดำ): ชายฝั่ง, พรมแดน, แม่น้ำ/ทะเลสาบ, ถนนหลัก + เส้นจังหวัด (≤40 NM), ชื่อเมือง (เล็กลงตามระยะ) จาก Natural Earth 1:10m + Airspace P/R/D, สนามบิน, ROUTE, Off-Route, จุดเหลืองกะพริบ แตะจุดเพื่อดูชื่อ/ระยะ UP/DOWN = ระยะ 5–80 NM
+   - ข้อมูลแผนที่: `resources/basemap/` (ช่องละ 2×2°, โหลดเฉพาะ 4 ช่องรอบตัว) สร้างใหม่ด้วย `python3 -I tools/garmin_basemap.py` (ไฟล์ `source/AnfBaseIds.mc` สร้างอัตโนมัติ)
+   - **UP ค้าง → GARMIN MAP** = ใช้แผนที่ Garmin ในเครื่องแทน (ลากด้วย Touch แบบ Map Only ได้ Airspace เป็นจุดประ) กด **UP ค้าง → AIRSPACE MAP** เพื่อกลับ
+   - หน้าแผนที่ของแอปเองรับ Touch เฉพาะเมื่อ Touch ระบบเปิดทั้งหมด (Map Only ใช้ได้กับ GARMIN MAP เท่านั้น [Inference])
 2. **NEAREST** สนามบินใกล้สุด 6 แห่ง BRG °T / NM, UP/DOWN เลือก
 3. **INFO** สนามที่เลือก: ชื่อ, BRG/NM, ELEV, RWY, TWR, ILS, TAC, NDB (UP/DOWN เลื่อน)
 4. **TRACK** (แบบ D2) วงทิศ (N E S W แดง) + ลูกศรน้ำเงิน (ทิศเรา) + ลูกศรเขียว (Next Wpt, ส้มเมื่อเกิน ±70°), HDG °M, GS | BARO ALT, UTC | VSI, TIMER, ชื่อ Next Wpt + NM
@@ -48,7 +47,8 @@
 manifest.xml          fenix7 / fenix7pro / fenix7spro / fenix7xpro, Communications + Positioning + Fit
 gpx-import.html       ตัวแปลง GPX เป็น GARMIN.SET สำหรับการส่งทาง USB
 source/AnfApp.mc      app, ปุ่ม, night mode (nc())
-source/AnfMap.mc      แผนที่ Garmin ในหน้า MAP, หมุดและเส้นทาง
+source/AnfMap.mc      GARMIN MAP (แผนที่ในเครื่อง), หมุด, เส้นทาง, Airspace จุดประ
+source/AnfBase.mc     แผนที่ของแอปเอง (วาดจาก resources/basemap/)
 source/AnfView.mc     AIRSPACE MAP / NEAREST / INFO, SYNC, แตะจุด
 source/AnfTrack.mc    TRACK, เส้นทางจาก Settings, เมนู
 source/AnfHsi.mc      HSI

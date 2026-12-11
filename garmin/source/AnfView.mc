@@ -31,7 +31,8 @@ class AnfView extends WatchUi.View {
     var mNear = [];     // [[apIndex, nm, brg], ...] nearest first
     var mPick = null;   // tapped point on MAP: [kind "AD"|"WPT"|"OFF", index]
     var mProj = null;   // last MAP projection [cx, cy, kx, ky] for tap hit-test
-    var mAirspaceMap = false;
+    var mAirspaceMap = true;   // MAP opens with the app's own map (base map + airspace); menu GARMIN MAP = device map
+    private var mBase = null;  // AnfBase vector base map
     private var mGarminMap as AnfMap or Null;
 
     function initialize() {
@@ -304,6 +305,8 @@ class AnfView extends WatchUi.View {
         }
 
         mProj = [cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s];
+        if (mBase == null) { mBase = new AnfBase(); }
+        mBase.draw(dc, cx, cy, mProj[2], mProj[3], mLat, mLon, rng);
         drawAirspace(dc, cx, cy, s, rng);
         mTrk.drawWpts(dc, cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s, mLat, mLon);
         mTrk.drawPath(dc, cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s, mLat, mLon);
