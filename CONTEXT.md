@@ -157,9 +157,8 @@ tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not commit
 ### Garmin watch app (`garmin/`, 2026-12)
 - fenix 7 Sapphire Solar (fenix7) and 7 Pro family, solo sideload (no Store). SPD builds on Windows 11.
 - Pages: MAP / NEAREST / INFO / TRACK (D2 style) / HSI (D2 style, Black Hawk). Hold UP = menu (NIGHT MODE, SYNC DATA, EXPORT/RESET on TRACK).
-- Data: SYNC pulls `data/garmin-airports.json` (airports + AIRSPACES_DB). Route + off-route reach the watch only via
-  Garmin Connect (SPD rule): app Setting `route` = text copied by EXPORT GARMIN (`garminRouteText`, `copyGarminRoute`).
-- MAP opens the installed Garmin map with GPS tracking, airport and waypoint pins, and the planned route. Hold UP to switch to AIRSPACE MAP for boundaries, flown track, and the original blinking yellow own-ship dot. Night mode uses the red airspace view. HSI top-right = nearest off-route Wpt; top-left = GS.
+- Data: SYNC pulls `data/garmin-airports.json` (airports + AIRSPACES_DB). For sideloads, `garmin/gpx-import.html` converts GPX locally into `GARMIN.SET` for USB transfer to `GARMIN/Apps/Settings`; hold UP > IMPORT GPX. The existing `route` property accepts EXPORT GARMIN text.
+- MAP opens the installed Garmin map with GPS tracking, airport and waypoint pins, and the planned route. Hold UP to switch to AIRSPACE MAP for boundaries, flown track, and the original blinking yellow own-ship dot. TOUCH enables app gestures. Night mode uses the red airspace view. Off-Route points display at their GPX coordinates on MAP, and HSI top-left shows GS.
 
 #### Handoff — 2026-12-11 (Thailand)
 - PR #191–#195 merged: GARMIN export, MAP/NEAREST/INFO, TRACK, HSI/Night mode and documentation.

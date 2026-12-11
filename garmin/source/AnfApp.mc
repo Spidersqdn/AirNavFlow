@@ -8,6 +8,7 @@ import Toybox.WatchUi;
 
 // ---------- night mode (whole app): every colour becomes a dim red, black stays black ----------
 var gNight = false;
+var gTouch = true;
 
 function nc(c) {
     if (!gNight || c == null || c <= 0) { return c; }   // black / transparent unchanged
@@ -33,6 +34,8 @@ class AnfApp extends Application.AppBase {
     function onStart(state) {
         var n = Application.Storage.getValue("night");
         gNight = n != null && n;
+        var touch = Application.Storage.getValue("touch");
+        gTouch = touch != false;
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPos));
     }
 
@@ -71,6 +74,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     // START/SELECT: MAP -> NEAREST -> INFO -> TRACK -> HSI -> MAP
     function onSelect() {
+        if (mV.isBrowsingMap()) { return false; }
         mV.mPick = null;
         mV.nextMode();
         return true;
@@ -78,24 +82,39 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     // touch: on MAP a tap on an airport / Wpt opens the info box in the lower third
     function onTap(evt) {
-        if (mV.usesGarminMap()) { return false; }
+        if (!gTouch) { return true; }
+        if (mV.usesGarminMap()) {
+            if (mV.isBrowsingMap()) { return false; }
+            mV.setMapBrowse(true);
+            return true;
+        }
         var c = evt.getCoordinates();
         return mV.onTapAt(c[0], c[1]);
     }
 
+    function onSwipe(evt) {
+        return !gTouch;
+    }
+
     // BACK closes the info box first, otherwise leaves the app
     function onBack() {
+        if (mV.isBrowsingMap()) {
+            mV.setMapBrowse(false);
+            return true;
+        }
         return mV.closePick();
     }
 
     // DOWN
     function onNextPage() {
+        if (mV.isBrowsingMap()) { return false; }
         mV.step(1);
         return true;
     }
 
     // UP
     function onPreviousPage() {
+        if (mV.isBrowsingMap()) { return false; }
         mV.step(-1);
         return true;
     }
