@@ -1,44 +1,54 @@
 # AirNavFlow บน Garmin fenix 7 / 7 Pro (Connect IQ watch app)
 
 แอปนาฬิกาสำหรับประกอบการวางแผนการบิน รองรับ fenix 7 Sapphire Solar และ fenix 7 / 7S / 7X Pro
-Build ผ่านบน Linux ด้วย Connect IQ SDK 9.3.1 ทั้งสี่รุ่น เมื่อ 11 ธ.ค. 2569 ทดสอบอ่าน ROUTE และบันทึกข้อมูลสนามบินกับห้วงอากาศใน Simulator แล้ว ยังรอทดสอบหน้าจอเต็มและติดตั้งบนนาฬิกาจริง
+รุ่นพื้นดำเปิดและแสดงสนามบินกับห้วงอากาศบน fēnix 7 Sapphire Solar ได้แล้ว รุ่นแผนที่ Garmin ยังรอทดสอบบนเครื่องจริง
 
 ## ข้อมูลเข้านาฬิกา
 | ข้อมูล | ที่มา | วิธีส่ง |
 |---|---|---|
 | สนามบิน (50) + Airspace P/R/D (90) | `data/garmin-airports.json` สร้างตอน deploy โดย `tools/garmin_airports.py` จาก AP + AIRSPACES_DB ใน index.html, `data/AD.txt`, `data/RWY.txt` | กดค้าง UP > SYNC DATA (ผ่านมือถือที่มีเน็ต) เก็บใน Storage |
-| เส้นทาง + Off-Route | AirNavFlow > EXPORT > **GARMIN** > เลือก Off-Route > กด EXPORT (คัดลอกข้อความให้อัตโนมัติ) | Garmin Connect (มือถือ) > อุปกรณ์ > แอป Connect IQ > AirNavFlow > Settings > **ROUTE** > วาง > Save |
+| เส้นทาง + Off-Route สำหรับแอปที่ติดตั้งเอง | `.gpx` จาก AirNavFlow หรือโปรแกรมอื่น | เปิด `gpx-import.html` บนคอมเพื่อสร้าง `GARMIN.SET` แล้วส่งทาง USB ตามขั้นตอนด้านล่าง |
 | Course บนแผนที่ในตัวนาฬิกา | ไฟล์ `Garmin_Course_*.gpx` จาก EXPORT GARMIN | Garmin Connect > Courses > Import > ส่งไปนาฬิกา > Navigate > Courses |
 
 รูปแบบข้อความ ROUTE: `NAME lat lon;NAME lat lon|OFF lat lon;...` (ก่อน `|` = เส้นทาง, หลัง `|` = Off-Route, ชื่อ ASCII ≤ 10 ตัว)
 
+### Import GPX ทาง USB
+1. เปิด `garmin/gpx-import.html` ด้วย Edge หรือ Chrome บนคอม เลือกไฟล์ `.gpx` และดาวน์โหลด `GARMIN.SET` โปรแกรมแปลงไฟล์ในเครื่องแบบออฟไลน์
+2. ออกจาก AirNavFlow เสียบนาฬิกา แล้วคัดลอก `.SET` ไปที่ `GARMIN\Apps\Settings\` ชื่อหลักต้องตรงกับ `.prg` ที่ติดตั้ง เช่น `GARMIN.SET` สำหรับ `garmin.prg`
+3. ถอดสาย เปิด AirNavFlow แล้วกด **UP ค้าง → IMPORT GPX** ตรวจจำนวน ROUTE และ OFF ที่แอปรายงาน
+
+ตัวแปลงรองรับ `<rtept>` และ `<trkpt>` ใน GPX รวมถึง GPX จาก EXPORT GARMIN ของ AirNavFlow โดยใช้พิกัด `<wpt>` จริงของ Off-Route ถ้า GPX มีหลาย Route หรือ Track Segment ให้เลือกช่วงที่จะนำเข้า
+
 ## ปุ่ม
 - **START** = เปลี่ยนหน้า MAP → NEAREST → INFO → TRACK → HSI
 - **UP / DOWN** = ตามหน้า (ด้านล่าง)
-- **กดค้าง UP** (ทุกหน้า) = เมนู NIGHT MODE / SYNC DATA (+ EXPORT / RESET ในหน้า TRACK)
+- **กดค้าง UP** (ทุกหน้า) = เมนู IMPORT GPX / TOUCH / NIGHT MODE / SYNC DATA (+ EXPORT / RESET ในหน้า TRACK)
+- **TOUCH** (เปิดอยู่) หน้า MAP แผนที่ Garmin พร้อมสัมผัสทันที ใช้ได้แม้ตั้ง **System → Touch → General Use → Map Only**: ลาก = เลื่อน, UP/DOWN = ซูม, START = หน้าถัดไป, BACK = กลับตำแหน่ง GPS (กดอีกครั้ง = ออกแอป) หรือ **UP ค้าง → CENTER GPS** หน้า AIRSPACE MAP สัมผัสใช้ได้เฉพาะเมื่อ Touch ระบบเปิดทั้งหมด [Inference] หากปิดสัมผัสระดับระบบ ให้กด **START + DOWN ค้างพร้อมกัน**
 - **BACK** = ปิดกล่องข้อมูล หรือออกจากแอป
 
 ## หน้าจอ
-1. **MAP** (north-up) UP/DOWN ซูม 5-80 NM
-   - สนามบิน = เครื่องบินม่วงในวงกลมขาว, Off-Route = สามเหลี่ยมน้ำเงิน, เส้นทาง = เส้นขาว, Wpt ถัดไป = เขียว
-   - Airspace: แดง P / ส้ม R / ชมพู D, เส้นที่บินจริง (ROUTE) = ชมพู, เรา = จุดเหลืองกระพริบ + เส้น track
-   - **แตะจุด** = กล่อง 1/3 ล่าง: ชื่อ, PPOS R-xxx / DME, สนามบินใกล้สุด R-xxx / DME (แตะซ้ำ / BACK ปิด)
+1. **MAP** เปิดด้วยแผนที่ Garmin ที่ติดตั้งในนาฬิกา UP/DOWN ปรับช่วงแสดงผล 5–80 NM
+   - แผนที่ตามตำแหน่ง GPS แสดงหมุดสนามบิน, Waypoint, Off-Route และเส้น ROUTE สีน้ำเงิน
+   - ถ้าไม่มีรายละเอียดพื้นหลัง ให้ตรวจแผนที่ของพื้นที่ใน **MENU → Map → Map Manager** ของนาฬิกา
+   - **UP ค้าง → AIRSPACE MAP** เปิดแผนผังห้วงอากาศและแนวที่เคลื่อนที่จริง พร้อมจุดเหลืองกะพริบ แตะสนามบินหรือ Waypoint เพื่อดูชื่อและระยะ กด **UP ค้าง → GARMIN MAP** เพื่อกลับ
 2. **NEAREST** สนามบินใกล้สุด 6 แห่ง BRG °T / NM, UP/DOWN เลือก
 3. **INFO** สนามที่เลือก: ชื่อ, BRG/NM, ELEV, RWY, TWR, ILS, TAC, NDB (UP/DOWN เลื่อน)
 4. **TRACK** (แบบ D2) วงทิศ (N E S W แดง) + ลูกศรน้ำเงิน (ทิศเรา) + ลูกศรเขียว (Next Wpt, ส้มเมื่อเกิน ±70°), HDG °M, GS | BARO ALT, UTC | VSI, TIMER, ชื่อ Next Wpt + NM
    - UP = TRACK เริ่ม/หยุด (บันทึก Activity), DOWN = ROUTE เปิด/ปิด, เมนู EXPORT = บันทึกเข้า Garmin Connect
 5. **HSI** (แบบ D2) วงทิศหมุนตามหัว (ตัวเลขหันเข้าศูนย์กลาง), กรอบ HDG, ลูกศร course ชมพู + CDI (1 จุด = 1 NM), ฮ. Black Hawk กลางจอ
-   - ซ้ายบน GS (KT), ขวาบน Off-Route ใกล้สุด (ชื่อ + NM + ลูกศรชี้), ซ้ายล่าง Wpt ถัดไป + NM, ขวาล่าง TTG (นาที:วินาที)
+   - ซ้ายบน GS (KT) เมื่อมีเส้นทางจะแสดง Wpt ถัดไป + NM ที่ซ้ายล่างและ TTG (นาที:วินาที) ที่ขวาล่าง หมุด Off-Route อยู่ตามพิกัดจริงบน MAP
    - UP/DOWN = Wpt ก่อน/ถัดไป
 
-**Night mode:** ทุกสีเป็นแดง 3 ระดับ พื้นดำ (จำค่าไว้) | Wpt ถัดไปเปลี่ยนเองเมื่อเข้าใกล้ 0.5 NM
+**Night mode:** ใช้ AIRSPACE MAP แบบแดง 3 ระดับบนพื้นดำ (จำค่าไว้) | Wpt ถัดไปเปลี่ยนเองเมื่อเข้าใกล้ 0.5 NM
 **ทิศ:** NEAREST/INFO = °T, HDG/Radial = °M (MAG_VAR 0.6°W คงที่ [Unverified]) | BARO ALT ไม่ได้ตั้ง QNH
 
 ## ไฟล์
 ```
 manifest.xml          fenix7 / fenix7pro / fenix7spro / fenix7xpro, Communications + Positioning + Fit
+gpx-import.html       ตัวแปลง GPX เป็น GARMIN.SET สำหรับการส่งทาง USB
 source/AnfApp.mc      app, ปุ่ม, night mode (nc())
-source/AnfView.mc     MAP / NEAREST / INFO, SYNC, แตะจุด
+source/AnfMap.mc      แผนที่ Garmin ในหน้า MAP, หมุดและเส้นทาง
+source/AnfView.mc     AIRSPACE MAP / NEAREST / INFO, SYNC, แตะจุด
 source/AnfTrack.mc    TRACK, เส้นทางจาก Settings, เมนู
 source/AnfHsi.mc      HSI
 resources/            ไอคอน, heli.png / heli_red.png, settings ROUTE
