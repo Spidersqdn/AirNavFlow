@@ -475,7 +475,7 @@ function anfMenu(v) {
         m.addItem(new WatchUi.MenuItem(v.mAirspaceMap ? "GARMIN MAP" : "AIRSPACE MAP", null, :map, {}));
     }
     if (v.mMode == 0 && v.mAirspaceMap && !gNight) {
-        m.addItem(new WatchUi.ToggleMenuItem("WHITE MAP", "OSM style", :paper, gPaperOn, {}));
+        m.addItem(new WatchUi.ToggleMenuItem("TOPO MAP", "white, TopoActive-like", :paper, gPaperOn, {}));
     }
     m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
     if (v.mMode == 3) {

@@ -21,7 +21,7 @@
 ตัวแปลงรองรับ `<rtept>` และ `<trkpt>` ใน GPX รวมถึง GPX จาก EXPORT GARMIN ของ AirNavFlow โดยใช้พิกัด `<wpt>` จริงของ Off-Route ถ้า GPX มีหลาย Route หรือ Track Segment ให้เลือกช่วงที่จะนำเข้า
 
 ## ปุ่ม
-- **START** = เปลี่ยนหน้า MAP → NEAREST → INFO → TRACK → HSI
+- **START** = เปลี่ยนหน้า MAP → TRACK → HSI → NEAREST → INFO (หัวข้อด้านล่างเรียงตามหน้าที่ของแต่ละหน้า)
 - **UP / DOWN** = ตามหน้า (ด้านล่าง)
 - **กดค้าง UP** (ทุกหน้า) = เมนู IMPORT GPX / TOUCH / NIGHT MODE / SYNC DATA (+ EXPORT / RESET ในหน้า TRACK)
 - **TOUCH** (เปิดอยู่) หน้า MAP แผนที่ Garmin พร้อมสัมผัสทันที ใช้ได้แม้ตั้ง **System → Touch → General Use → Map Only**: ลาก = เลื่อน, UP/DOWN = ซูม, START = หน้าถัดไป, BACK = กลับตำแหน่ง GPS (กดอีกครั้ง = ออกแอป) หรือ **UP ค้าง → CENTER GPS** หน้า AIRSPACE MAP สัมผัสใช้ได้เฉพาะเมื่อ Touch ระบบเปิดทั้งหมด [Inference] หากปิดสัมผัสระดับระบบ ให้กด **START + DOWN ค้างพร้อมกัน**
@@ -30,7 +30,7 @@
 ## หน้าจอ
 1. **MAP** เปิดด้วยแผนที่ของแอปเอง (พื้นดำ): ชายฝั่ง, พรมแดน, แม่น้ำ/ทะเลสาบ, ถนนหลัก + เส้นจังหวัด + **contour ทุก 500 ft** (≤20 NM; 40 NM แสดงทุก 1000 ft; เขียวมะกอก, ทุก 5000 ft สว่างกว่า), ชื่อเมือง (เล็กลงตามระยะ) จาก Natural Earth 1:10m + Airspace P/R/D, สนามบิน, ROUTE, Off-Route, จุดเหลืองกะพริบ แตะจุดเพื่อดูชื่อ/ระยะ UP/DOWN = ระยะ 5–80 NM
    - ข้อมูลแผนที่: `resources/basemap/` (ช่องละ 2×2°, contour ช่องละ 1×1° จาก AWS Terrain Tiles z8, โหลดเฉพาะ 4 ช่องรอบตัว, รวม ~1.2 MB) สร้างใหม่ด้วย `python3 tools/garmin_basemap.py` (ต้องมี numpy, pillow, contourpy) (ไฟล์ `source/AnfBaseIds.mc` สร้างอัตโนมัติ)
-   - **UP ค้าง → WHITE MAP** = พื้นขาวแบบ OSM (สีเข้มบนขาว, จุดตัวเราสีม่วงแดง) จำค่าไว้; Night mode ใช้พื้นดำแดงเสมอ
+   - **UP ค้าง → TOPO MAP** = พื้นขาวแบบ TopoActive (contour น้ำตาล ทุก 1000 ft เข้ม 5000 ft หนา, ถนนส้มขอบเทา, น้ำฟ้า, พรมแดนม่วง, จุดตัวเราสีม่วงแดง) เปิดเป็นค่าเริ่มต้น (ปิดได้ จำค่าไว้); Night mode ใช้พื้นดำแดงเสมอ
    - **UP ค้าง → GARMIN MAP** = ใช้แผนที่ Garmin ในเครื่องแทน (ลากด้วย Touch แบบ Map Only ได้ Airspace เป็นจุดประ) กด **UP ค้าง → AIRSPACE MAP** เพื่อกลับ
    - หน้าแผนที่ของแอปเองรับ Touch เฉพาะเมื่อ Touch ระบบเปิดทั้งหมด (Map Only ใช้ได้กับ GARMIN MAP เท่านั้น [Inference])
 2. **NEAREST** สนามบินใกล้สุด 6 แห่ง BRG °T / NM, UP/DOWN เลือก
@@ -46,7 +46,7 @@
 
 ## ไฟล์
 ```
-manifest.xml          fenix7 / fenix7pro / fenix7spro / fenix7xpro, Communications + Positioning + Fit
+manifest.xml          fenix7 / fenix7pro / fenix7spro / fenix7xpro (USB .prg), Communications + Positioning + Fit
 gpx-import.html       ตัวแปลง GPX เป็น GARMIN.SET สำหรับการส่งทาง USB
 source/AnfApp.mc      app, ปุ่ม, night mode (nc())
 source/AnfMap.mc      GARMIN MAP (แผนที่ในเครื่อง), หมุด, เส้นทาง, Airspace จุดประ
@@ -59,10 +59,14 @@ resources/            ไอคอน, heli.png / heli_red.png, settings ROUTE
 
 ## Build + ติดตั้ง (Windows 11 ครั้งแรก)
 1. ติดตั้ง **Java (JDK 17 ขึ้นไป)** เช่น Eclipse Temurin และ **VS Code** + extension **Monkey C**
-2. ติดตั้ง **Connect IQ SDK Manager** for Windows (developer.garmin.com/connect-iq/sdk) > login Garmin > SDK ล่าสุด + Devices: **fenix 7 / quatix 7** สำหรับ Sapphire Solar หรือรุ่น Pro ที่ตรงกับนาฬิกา
+2. ติดตั้ง **Connect IQ SDK Manager** for Windows (developer.garmin.com/connect-iq/sdk) > login Garmin > SDK ล่าสุด + Devices: รุ่นที่ใช้ (Build for Device)
 3. VS Code: Ctrl+Shift+P > `Monkey C: Verify Installation` ตั้ง `Monkey C: Developer Key Path` ให้ชี้ไปที่คีย์เดิม หากยังไม่มีคีย์ ให้ใช้ `Monkey C: Generate a Developer Key` แล้วเก็บสำรองไว้นอก repo
 4. Open Folder `garmin/` > Ctrl+Shift+P > `Monkey C: Build for Device` > `fenix7` สำหรับ Sapphire Solar หรือ `fenix7pro` สำหรับ 7 Pro > ได้ `.prg`
 5. เสียบ USB > File Explorer > คัดลอก `.prg` ไป `Internal Storage\GARMIN\Apps\` > ถอดสาย
 6. นาฬิกา: Activities & Apps > AirNavFlow > กดค้าง UP > SYNC DATA
 
 ลองใน simulator: `Monkey C: Run` (Simulation > Set Position จำลองพิกัด)
+
+
+## Beta / Store หลายรุ่น
+ดู `../garmin-iq/README.md` (ใช้โค้ดในโฟลเดอร์นี้ร่วมกัน)

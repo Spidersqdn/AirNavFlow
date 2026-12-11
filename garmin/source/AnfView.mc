@@ -229,7 +229,9 @@ class AnfView extends WatchUi.View {
 
     function nextMode() {
         var previous = activePage();
-        mMode = (mMode + 1) % 5;
+        // page order (SPD): MAP(0) -> TRACK(3) -> HSI(4) -> NEAREST(1) -> INFO(2) -> MAP; mode numbers unchanged
+        var next = [3, 2, 0, 4, 1];   // next[mode]
+        mMode = next[mMode];
         mScroll = 0;
         changePage(previous);
     }

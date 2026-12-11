@@ -9,7 +9,7 @@ import Toybox.WatchUi;
 // ---------- night mode (whole app): every colour becomes a dim red, black stays black ----------
 var gNight = false;
 var gTouch = true;
-var gPaperOn = false;   // WHITE MAP chosen in the menu (saved)
+var gPaperOn = true;    // TOPO MAP (default on, saved)
 var gPaper = false;     // true only while the own MAP page is drawn white (not in night mode)
 
 function nc(c) {
@@ -50,7 +50,7 @@ class AnfApp extends Application.AppBase {
         gNight = n != null && n;
         var touch = Application.Storage.getValue("touch");
         gTouch = touch != false;
-        gPaperOn = Application.Storage.getValue("paper") == true;
+        var pv = Application.Storage.getValue("paper"); gPaperOn = (pv == null) ? true : (pv == true);
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPos));
     }
 
@@ -87,7 +87,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         mV = v;
     }
 
-    // START/SELECT: MAP -> NEAREST -> INFO -> TRACK -> HSI -> MAP (also while the Garmin map is in touch mode)
+    // START/SELECT: MAP -> TRACK -> HSI -> NEAREST -> INFO -> MAP (also while the Garmin map is in touch mode)
     function onSelect() {
         mV.mPick = null;
         mV.nextMode();

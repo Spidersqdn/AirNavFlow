@@ -1,0 +1,5 @@
+# AirNavFlow for the Connect IQ Store (Beta / public): many watch models, own app ID.
+# Uses the same code and resources as ../garmin (the USB .prg version) - edit there only.
+project.manifest = manifest.xml
+base.sourcePath = ../garmin/source
+base.resourcePath = ../garmin/resources
