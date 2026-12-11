@@ -199,10 +199,20 @@ class AnfView extends WatchUi.View {
         return usesGarminMap() && mGarminMap != null && mGarminMap.getMapMode() == WatchUi.MAP_MODE_BROWSE;
     }
 
+    var mMapMoved = false;
+
     function setMapBrowse(on as Boolean) as Void {
         if (mGarminMap == null) { return; }
         mGarminMap.setMapMode(on ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
-        if (!on) { mGarminMap.setRange(); }
+        mMapMoved = false;
+        mGarminMap.setRange();
+        WatchUi.requestUpdate();
+    }
+
+    // back to own position after panning by touch (map stays in touch mode)
+    function centerMap() as Void {
+        mMapMoved = false;
+        if (mGarminMap != null) { mGarminMap.setRange(); }
         WatchUi.requestUpdate();
     }
 

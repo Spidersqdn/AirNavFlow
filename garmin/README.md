@@ -23,7 +23,7 @@
 - **START** = เปลี่ยนหน้า MAP → NEAREST → INFO → TRACK → HSI
 - **UP / DOWN** = ตามหน้า (ด้านล่าง)
 - **กดค้าง UP** (ทุกหน้า) = เมนู IMPORT GPX / TOUCH / NIGHT MODE / SYNC DATA (+ EXPORT / RESET ในหน้า TRACK)
-- **TOUCH** เปิดการสัมผัสภายใน AirNavFlow แตะหน้าแผนที่ Garmin หรือใช้ **UP ค้าง → PAN / ZOOM** เพื่อเริ่มเลื่อนแผนที่ ทางเข้าด้วยปุ่มใช้ทดสอบกับ **System → Touch → General Use → Map Only** ได้ กด BACK เพื่อกลับตาม GPS หากปิดสัมผัสระดับระบบ ให้กด **START + DOWN ค้างพร้อมกัน**
+- **TOUCH** (เปิดอยู่) หน้า MAP แผนที่ Garmin พร้อมสัมผัสทันที ใช้ได้แม้ตั้ง **System → Touch → General Use → Map Only**: ลาก = เลื่อน, UP/DOWN = ซูม, START = หน้าถัดไป, BACK = กลับตำแหน่ง GPS (กดอีกครั้ง = ออกแอป) หรือ **UP ค้าง → CENTER GPS** หน้า AIRSPACE MAP สัมผัสใช้ได้เฉพาะเมื่อ Touch ระบบเปิดทั้งหมด [Inference] หากปิดสัมผัสระดับระบบ ให้กด **START + DOWN ค้างพร้อมกัน**
 - **BACK** = ปิดกล่องข้อมูล หรือออกจากแอป
 
 ## หน้าจอ

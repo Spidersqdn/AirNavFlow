@@ -72,34 +72,40 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         mV = v;
     }
 
-    // START/SELECT: MAP -> NEAREST -> INFO -> TRACK -> HSI -> MAP
+    // START/SELECT: MAP -> NEAREST -> INFO -> TRACK -> HSI -> MAP (also while the Garmin map is in touch mode)
     function onSelect() {
-        if (mV.isBrowsingMap()) { return false; }
         mV.mPick = null;
         mV.nextMode();
         return true;
     }
 
-    // touch: on MAP a tap on an airport / Wpt opens the info box in the lower third
+    // touch: the Garmin MAP page is always in touch (browse) mode when TOUCH is on, so it also works with
+    // System > Touch > General Use > Map Only. Drag/tap/swipe go to the native map (pan / zoom).
+    // On the AIRSPACE MAP a tap on an airport / Wpt opens the info box in the lower third.
     function onTap(evt) {
         if (!gTouch) { return true; }
-        if (mV.usesGarminMap()) {
-            if (mV.isBrowsingMap()) { return false; }
-            mV.setMapBrowse(true);
-            return true;
-        }
+        if (mV.isBrowsingMap()) { mV.mMapMoved = true; return false; }
+        if (mV.usesGarminMap()) { return false; }
         var c = evt.getCoordinates();
         return mV.onTapAt(c[0], c[1]);
     }
 
-    function onSwipe(evt) {
-        return !gTouch;
+    function onDrag(evt) {
+        if (!gTouch) { return true; }
+        if (mV.isBrowsingMap()) { mV.mMapMoved = true; }
+        return false;
     }
 
-    // BACK closes the info box first, otherwise leaves the app
+    function onSwipe(evt) {
+        if (!gTouch) { return true; }
+        if (mV.isBrowsingMap()) { mV.mMapMoved = true; }
+        return false;
+    }
+
+    // BACK: map moved by touch -> back to GPS position; info box open -> close it; otherwise leave the app
     function onBack() {
-        if (mV.isBrowsingMap()) {
-            mV.setMapBrowse(false);
+        if (mV.isBrowsingMap() && mV.mMapMoved) {
+            mV.centerMap();
             return true;
         }
         return mV.closePick();
