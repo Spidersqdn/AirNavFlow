@@ -46,7 +46,7 @@
 
 ## ไฟล์
 ```
-manifest.xml          fenix7 / fenix7pro / fenix7spro / fenix7xpro, Communications + Positioning + Fit
+manifest.xml          35 รุ่นที่มีแผนที่: fēnix 7/8/9/E, epix 2 (Pro), enduro 3, D2 Mach 1/2, MARQ 2/3 (Aviator), FR955/965/970; Communications + Positioning + Fit
 gpx-import.html       ตัวแปลง GPX เป็น GARMIN.SET สำหรับการส่งทาง USB
 source/AnfApp.mc      app, ปุ่ม, night mode (nc())
 source/AnfMap.mc      GARMIN MAP (แผนที่ในเครื่อง), หมุด, เส้นทาง, Airspace จุดประ
@@ -59,10 +59,16 @@ resources/            ไอคอน, heli.png / heli_red.png, settings ROUTE
 
 ## Build + ติดตั้ง (Windows 11 ครั้งแรก)
 1. ติดตั้ง **Java (JDK 17 ขึ้นไป)** เช่น Eclipse Temurin และ **VS Code** + extension **Monkey C**
-2. ติดตั้ง **Connect IQ SDK Manager** for Windows (developer.garmin.com/connect-iq/sdk) > login Garmin > SDK ล่าสุด + Devices: **fenix 7 / quatix 7** สำหรับ Sapphire Solar หรือรุ่น Pro ที่ตรงกับนาฬิกา
+2. ติดตั้ง **Connect IQ SDK Manager** for Windows (developer.garmin.com/connect-iq/sdk) > login Garmin > SDK ล่าสุด + Devices: รุ่นที่ใช้ (Build for Device) หรือ **ทุกรุ่นใน manifest** (จำเป็นสำหรับ Export Project / Beta)
 3. VS Code: Ctrl+Shift+P > `Monkey C: Verify Installation` ตั้ง `Monkey C: Developer Key Path` ให้ชี้ไปที่คีย์เดิม หากยังไม่มีคีย์ ให้ใช้ `Monkey C: Generate a Developer Key` แล้วเก็บสำรองไว้นอก repo
 4. Open Folder `garmin/` > Ctrl+Shift+P > `Monkey C: Build for Device` > `fenix7` สำหรับ Sapphire Solar หรือ `fenix7pro` สำหรับ 7 Pro > ได้ `.prg`
 5. เสียบ USB > File Explorer > คัดลอก `.prg` ไป `Internal Storage\GARMIN\Apps\` > ถอดสาย
 6. นาฬิกา: Activities & Apps > AirNavFlow > กดค้าง UP > SYNC DATA
 
 ลองใน simulator: `Monkey C: Run` (Simulation > Set Position จำลองพิกัด)
+
+## Beta (ส่วนตัว) — ตั้ง ROUTE จากมือถือได้
+1. SDK Manager โหลด Devices ทุกรุ่นใน manifest > VS Code `Monkey C: Export Project` > ได้ `.iq`
+2. apps.garmin.com/developer > Upload an App > เลือก `.iq` > ติ๊ก **Beta App** (ฟรี, ไม่ผ่านการตรวจ, เห็นเฉพาะบัญชีเรา)
+3. ลบ `.prg` ที่ sideload ออก > บน iPhone เปิด apps.garmin.com/developer/dashboard > copy ลิงก์แอป > เปิดจาก Notes/อีเมล > Connect IQ Store > Install
+4. EXPORT > GARMIN (copy ข้อความ) > Connect IQ app > AirNavFlow > Settings > ROUTE > วาง > Save
