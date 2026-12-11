@@ -265,7 +265,8 @@ class AnfView extends WatchUi.View {
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
-        dc.setColor(nc(Graphics.COLOR_BLACK), Graphics.COLOR_BLACK);
+        gPaper = mMode == 0 && gPaperOn && !gNight;
+        dc.setColor(nc(Graphics.COLOR_BLACK), gPaper ? Graphics.COLOR_WHITE : Graphics.COLOR_BLACK);
         dc.clear();
         calcNear();
         if (mMode == 0) {
@@ -498,7 +499,7 @@ class AnfView extends WatchUi.View {
 
     // airport symbol like the VFR chart: white disc, purple ring, purple airplane (north up)
     function drawAirportSym(dc, x, y) {
-        dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+        dc.setColor(gPaper ? Graphics.COLOR_WHITE : nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(x, y, 9);
         dc.setColor(nc(0x8A2D9E), Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(2);

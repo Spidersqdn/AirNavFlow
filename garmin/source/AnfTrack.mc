@@ -432,7 +432,10 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         var id = item.getId();
         var previous = mV.activePage();
         WatchUi.popView(WatchUi.SLIDE_DOWN);
-        if (id == :night) {
+        if (id == :paper) {
+            gPaperOn = !gPaperOn;
+            Application.Storage.setValue("paper", gPaperOn);
+        } else if (id == :night) {
             setNight(!gNight);
         } else if (id == :touch) {
             gTouch = !gTouch;
@@ -464,6 +467,9 @@ function anfMenu(v) {
     }
     if (v.mMode == 0 && !gNight) {
         m.addItem(new WatchUi.MenuItem(v.mAirspaceMap ? "GARMIN MAP" : "AIRSPACE MAP", null, :map, {}));
+    }
+    if (v.mMode == 0 && v.mAirspaceMap && !gNight) {
+        m.addItem(new WatchUi.ToggleMenuItem("WHITE MAP", "OSM style", :paper, gPaperOn, {}));
     }
     m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
     if (v.mMode == 3) {

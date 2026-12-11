@@ -9,13 +9,27 @@ import Toybox.WatchUi;
 // ---------- night mode (whole app): every colour becomes a dim red, black stays black ----------
 var gNight = false;
 var gTouch = true;
+var gPaperOn = false;   // WHITE MAP chosen in the menu (saved)
+var gPaper = false;     // true only while the own MAP page is drawn white (not in night mode)
 
 function nc(c) {
+    if (gPaper && !gNight && c != null && c > 0) { return paperColor(c); }
     if (!gNight || c == null || c <= 0) { return c; }   // black / transparent unchanged
     var l = (((c >> 16) & 0xFF) * 3 + ((c >> 8) & 0xFF) * 6 + (c & 0xFF)) / 10;
     if (l >= 0x80) { return 0xFF0000; }
     if (l >= 0x30) { return 0xAA0000; }
     return 0x550000;
+}
+
+// white map (OSM-like): light colours become dark so they read on a white background
+function paperColor(c) {
+    if (c == 0xFFFFFF) { return 0x000000; }
+    if (c == 0xAAAAAA) { return 0x555555; }
+    if (c == 0x555555) { return 0xAAAAAA; }
+    if (c == 0xFFFF00) { return 0xFF00FF; }   // own ship: magenta on white
+    if (c == 0x55AAFF) { return 0x0055AA; }
+    if (c == 0xFFAA00) { return 0xAA5500; }
+    return c;
 }
 
 function setNight(on) {
@@ -36,6 +50,7 @@ class AnfApp extends Application.AppBase {
         gNight = n != null && n;
         var touch = Application.Storage.getValue("touch");
         gTouch = touch != false;
+        gPaperOn = Application.Storage.getValue("paper") == true;
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPos));
     }
 
