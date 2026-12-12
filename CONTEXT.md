@@ -101,7 +101,8 @@ tests/                test_app.mjs (Node) + test_python.py (unittest), run by ci
   BACK TRACK reverses the route in place (press again restores).
 - **Lat/Long input:** digits only, LAT 6 = DDMMmm, LONG 7 = DDDMMmm, no N/E; old format accepted.
 - **Main/alternate route:** row เส้นทางหลัก | ⇄ | เส้นทางสำรอง | ✕. Globals `pts` (active), `otherPts`,
-  `routeActive`; storage `fp-route-v1` {alt, active}. Waypoint `remark` field (Landmark column).
+  `routeActive`; storage `fp-route-v1` {alt, active, windDir, windSpd, windAlt}. Waypoint `remark` field (Landmark column).
+- **Wind Calculation (v221):** Wind Dir/Spd + AUTO Winds Aloft (`Open-Meteo` SFC/2.5k/5k/10k/18k ft) computes per-leg `HDG(T) (WCA)`, `GS`, wind-corrected `ETE`, total Flight Time & Fuel (`windTriangle`).
 - **Button grid 3x3:** BACK | CLEAR ROUTE | RULER / MINI MAP | MSN CARD | NOTAM / SLIDE | EXPORT | IMPORT (yellow).
 - **MINI MAP:** A4 map (contour, 201 Sqn emblem, waypoint boxes incl. Imported ROUTE, nearby ADs, profile, DIST/FT),
   editable title, table view + editor (undo, align), PDF / PPT (pptx, TH SarabunPSK) / แชร์.

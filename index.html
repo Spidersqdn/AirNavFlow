@@ -59,7 +59,14 @@ button:hover{border-color:var(--cyan)}
 .units button[aria-pressed=true]{background:var(--cyan);border-color:var(--cyan);color:#04202a;font-weight:600}
 .params{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
 .params label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}
-.params input{font-family:var(--mono);width:100%}
+.params input,.params select{font-family:var(--mono);width:100%}
+.params .wind-ctrl{display:flex;gap:4px;align-items:stretch}
+.params .wind-ctrl select{flex:1;min-width:0;padding:5px 3px;font-size:11px}
+.params .wind-ctrl button{flex:0 0 auto;padding:4px 7px;font-size:11px;font-weight:600;border-color:var(--cyan);color:var(--cyan);background:var(--panel2);white-space:nowrap}
+.params .wind-ctrl button:disabled{opacity:.5;cursor:wait}
+.leg-sub{display:block;font-size:10.5px;line-height:1.25;color:var(--cyan);white-space:nowrap}
+.leg-sub.gs{color:var(--mute)}
+.leg-sub.err{color:var(--red);font-weight:600}
 .legs{padding:10px 18px;border-bottom:1px solid var(--line)}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th{font-weight:400;color:var(--mute);text-align:right;padding:4px 4px 6px;font-size:12px}
@@ -1429,6 +1436,20 @@ html.night-mode .app-dlg-box button.app-dlg-pri{background:#8f1d14!important;bor
   <label>Airspeed (kt)<input id="speed" type="number" min="1" value="120"></label>
   <label>FUEL<input id="fuel" type="number" min="0" value="2200"></label>
   <label>Fuel Consumption<input id="burn" type="number" min="0" value="900"></label>
+  <label>Wind Dir (°T)<input id="windDir" type="number" min="0" max="360" placeholder="000"></label>
+  <label>Wind (kt)<input id="windSpd" type="number" min="0" max="200" value="0"></label>
+  <label>Winds Aloft
+    <div class="wind-ctrl">
+      <select id="windAlt" title="Altitude level for AUTO winds aloft">
+        <option value="10m">SFC</option>
+        <option value="925hPa">2,500 ft</option>
+        <option value="850hPa" selected>5,000 ft</option>
+        <option value="700hPa">10,000 ft</option>
+        <option value="500hPa">18,000 ft</option>
+      </select>
+      <button type="button" id="windAutoBtn" title="ดึงลมตามระดับบิน (Open-Meteo) ที่กึ่งกลางเส้นทาง">AUTO</button>
+    </div>
+  </label>
 </section>
 <div id="insertModeBanner">
   <span id="insertModeText"></span>
@@ -4348,16 +4369,71 @@ function clearAltRoute(){
   resetRouteEdit();refresh();
 }
 
+/* ---- Wind Triangle (E6B): TAS (kt), True Course (deg), Wind FROM (deg True), Wind Speed (kt) ----
+   Returns {hdg, wca, gs, hw, xw, unflyable?}. Wind = 0 -> hdg = crs, wca = 0, gs = tas. */
+function windTriangle(tasKt,crsDeg,wdirDeg,wspdKt){
+  if(!(tasKt>0)||!isFinite(crsDeg))return null;
+  var crs=((crsDeg%360)+360)%360;
+  if(!(wspdKt>0)||!isFinite(wdirDeg))return {hdg:crs,wca:0,gs:tasKt,hw:0,xw:0};
+  var ang=(wdirDeg-crs)*rad;
+  var xw=wspdKt*Math.sin(ang);   /* + = wind from right -> crab right (+WCA) */
+  var hw=wspdKt*Math.cos(ang);   /* + = headwind, - = tailwind */
+  var sinWca=xw/tasKt;
+  if(Math.abs(sinWca)>=1)return {hdg:NaN,wca:NaN,gs:0,hw:hw,xw:xw,unflyable:true};
+  var wcaRad=Math.asin(sinWca), wcaDeg=wcaRad*deg;
+  var hdg=((crs+wcaDeg)%360+360)%360;
+  var gs=tasKt*Math.cos(wcaRad)-hw;
+  if(!(gs>0))return {hdg:hdg,wca:wcaDeg,gs:0,hw:hw,xw:xw,unflyable:true};
+  return {hdg:hdg,wca:wcaDeg,gs:gs,hw:hw,xw:xw};
+}
+function fetchRouteWind(){
+  var btn=document.getElementById('windAutoBtn'), altEl=document.getElementById('windAlt');
+  if(!navigator.onLine){alert('ต้องต่ออินเทอร์เน็ตเพื่อดึงข้อมูลลม (AUTO)');return;}
+  var lvl=altEl?altEl.value:'850hPa';
+  var lat,lng;
+  if(pts.length){
+    lat=pts.reduce(function(s,p){return s+p.lat;},0)/pts.length;
+    lng=pts.reduce(function(s,p){return s+p.lng;},0)/pts.length;
+  }else{
+    var ctr=map.getCenter();lat=ctr.lat;lng=ctr.lng;
+  }
+  var url='https://api.open-meteo.com/v1/forecast?latitude='+lat.toFixed(4)+'&longitude='+lng.toFixed(4)+
+    '&hourly=wind_speed_'+lvl+',wind_direction_'+lvl+'&wind_speed_unit=kn&forecast_hours=1';
+  if(btn){btn.disabled=true;btn.textContent='…';}
+  fetch(url,{cache:'no-cache'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+    .then(function(j){
+      var h=j&&j.hourly;
+      var ws=h&&h['wind_speed_'+lvl]&&h['wind_speed_'+lvl][0];
+      var wd=h&&h['wind_direction_'+lvl]&&h['wind_direction_'+lvl][0];
+      if(!isFinite(ws)||!isFinite(wd))throw new Error('ไม่มีข้อมูลลม');
+      document.getElementById('windDir').value=String(Math.round(wd)%360).padStart(3,'0');
+      document.getElementById('windSpd').value=String(Math.round(ws));
+      drawLines();
+    })
+    .catch(function(e){alert('ดึงข้อมูลลมไม่สำเร็จ ('+((e&&e.message)||e)+')');})
+    .then(function(){if(btn){btn.disabled=false;btn.textContent='AUTO';}});
+}
+
 function drawLines(){
   lineLayer.clearLayers();
   drawOtherRoute();
   updateRouteSel();
 
-  var total=0,legs=[],top=null,pend=false;
+  var spd=num('speed'),burn=num('burn');
+  var wSpd=num('windSpd'), wDirRaw=document.getElementById('windDir').value.trim();
+  var wDir=wDirRaw===''?NaN:parseFloat(wDirRaw);
+  var hasWind=wSpd>0&&isFinite(wDir)&&spd>0;
+
+  var total=0,totalHrs=0,anyUnfly=false,legs=[],top=null,pend=false;
   for(var i=1;i<pts.length;i++){
     var a=pts[i-1],b=pts[i],d=dist(a,b),c=course(a,b),ev=elevCache[legKey(a,b)];
     total+=d;
-    legs.push({d:d,c:c,ev:ev});
+    var wt=hasWind?windTriangle(spd,c,wDir,wSpd):null;
+    var legGs=wt?(wt.unflyable?0:wt.gs):spd;
+    var legHrs=legGs>0?d/legGs:NaN;
+    if(wt&&wt.unflyable)anyUnfly=true;
+    else if(isFinite(legHrs))totalHrs+=legHrs;
+    legs.push({d:d,c:c,ev:ev,wt:wt,hrs:legHrs});
     if(ev&&ev.ft!==undefined){
       if(!top||ev.ft>top.ft)top=ev;
     }else if(ev!=='err')pend=true;
@@ -4372,10 +4448,10 @@ function drawLines(){
   }
 
   saveRoute();
-  var spd=num('speed'),burn=num('burn'),hrs=spd>0?total/spd:NaN;
+  var hrs=(spd>0&&!anyUnfly)?(hasWind?totalHrs:(total/spd)):NaN;
   document.getElementById('tDist').textContent=fmtD(total);
   document.getElementById('tUnit').textContent=unitLabel();
-  document.getElementById('tTime').textContent=pts.length>1?fmtT(hrs):'–';
+  document.getElementById('tTime').textContent=pts.length>1?(anyUnfly?'WIND>TAS':fmtT(hrs)):'–';
   document.getElementById('tFuel').textContent=(pts.length>1&&isFinite(hrs))?(hrs*burn).toFixed(0):'–';
   document.getElementById('tElev').textContent=legs.length?(top?top.ft.toLocaleString()+' ft'+(pend?'+':''):(pend?'…':'–')):'–';
 
@@ -4387,17 +4463,35 @@ function drawLines(){
     return;
   }
 
-  var h='<table><thead><tr><th>Waypoint</th><th>Dist.</th><th>CRS(T)</th><th>ETE</th><th>ELEV</th><th></th></tr></thead><tbody>';
+  var h='<table><thead><tr><th>Waypoint</th><th>Dist.</th><th>'+(hasWind?'CRS / HDG':'CRS(T)')+'</th><th>'+(hasWind?'ETE / GS':'ETE')+'</th><th>ELEV</th><th></th></tr></thead><tbody>';
   pts.forEach(function(p,i){
     var lg=legs[i-1];
+    var crsCell='', eteCell='';
+    if(lg){
+      crsCell=String(Math.round(lg.c)%360).padStart(3,'0')+'°';
+      if(lg.wt){
+        if(lg.wt.unflyable){
+          crsCell+='<span class="leg-sub err">WIND&gt;TAS</span>';
+        }else{
+          var wcaR=Math.round(lg.wt.wca);
+          var wcaTxt=(wcaR>0?'+':'')+wcaR+'°';
+          crsCell+='<span class="leg-sub">HDG '+String(Math.round(lg.wt.hdg)%360).padStart(3,'0')+'° ('+wcaTxt+')</span>';
+        }
+      }
+      if(lg.wt&&lg.wt.unflyable){
+        eteCell='<span class="leg-sub err">–</span>';
+      }else if(isFinite(lg.hrs)){
+        eteCell=fmtT(lg.hrs)+(lg.wt?'<span class="leg-sub gs">GS '+Math.round(lg.wt.gs)+' kt</span>':'');
+      }
+    }
 
     h+='<tr><td data-edit-wp="'+i+'" style="cursor:pointer"><span class="dot">'+(i+1)+'</span>'+
       (p.name?'<b>'+esc(p.name)+'</b>':(i===0?'ต้นทาง':''))+
       (p.remark?' <span class="wp-rmk">('+esc(p.remark)+')</span>':'')+
       (p.place?'<div class="pl">'+esc(p.place)+'</div>':'')+wpCoordHtml(p)+'</td>'+
       '<td>'+(lg?fmtD(lg.d):'')+'</td>'+
-      '<td>'+(lg?String(Math.round(lg.c)%360).padStart(3,'0')+'°':'')+'</td>'+
-      '<td>'+(lg&&spd>0?fmtT(lg.d/spd):'')+'</td>'+
+      '<td>'+crsCell+'</td>'+
+      '<td>'+eteCell+'</td>'+
       '<td>'+(lg?evTxt(lg.ev):'')+'</td>'+
       '<td><div class="wp-row-actions">'+
         '<button type="button" class="wp-move move-up" data-move-wp="-1" data-wp-index="'+i+'" aria-label="Move waypoint '+(i+1)+' up" '+(i===0?'disabled':'')+'>↑</button>'+
@@ -10632,9 +10726,11 @@ document.querySelectorAll('.units button').forEach(function(b){
   };
 });
 
-['speed','fuel','burn'].forEach(function(id){
+['speed','fuel','burn','windDir','windSpd'].forEach(function(id){
   document.getElementById(id).addEventListener('input',drawLines);
 });
+document.getElementById('windAlt').addEventListener('change',saveRoute);
+document.getElementById('windAutoBtn').addEventListener('click',fetchRouteWind);
 
 /* Search order: ICAO (APX) -> online: OSM Nominatim / no signal: offline place index (DataBase/CoWork/places.json, saved by Download Map) */
 function showFound(lat,lng,title,sub,name){
@@ -10900,6 +10996,9 @@ function saveRoute(){
       speed:document.getElementById('speed').value,
       burn:document.getElementById('burn').value,
       fuel:document.getElementById('fuel').value,
+      windDir:document.getElementById('windDir').value,
+      windSpd:document.getElementById('windSpd').value,
+      windAlt:document.getElementById('windAlt').value,
       unit:unit,elev:elev
     }));
   }catch(e){}
@@ -10919,6 +11018,9 @@ function loadRoute(){
     if(d.speed)document.getElementById('speed').value=d.speed;
     if(d.burn)document.getElementById('burn').value=d.burn;
     if(d.fuel)document.getElementById('fuel').value=d.fuel;
+    if(d.windDir!=null)document.getElementById('windDir').value=d.windDir;
+    if(d.windSpd!=null)document.getElementById('windSpd').value=d.windSpd;
+    if(d.windAlt)document.getElementById('windAlt').value=d.windAlt;
     if(d.unit&&UF[d.unit]){
       unit=d.unit;
       document.querySelectorAll('.units button').forEach(function(x){

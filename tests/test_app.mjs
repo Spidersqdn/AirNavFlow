@@ -125,7 +125,7 @@ function buildSandbox() {
   const fns = [
     'esc', 'dms', 'dm',
     'parseCoordInput', 'formatDDM', 'formatDigitsInput', 'formatDDMInput',
-    'parseMetar', 'rwyWindComponents', 'densityAltitudeFt',
+    'parseMetar', 'rwyWindComponents', 'densityAltitudeFt', 'windTriangle',
     'destinationPoint', 'sectorPoints',
     'notamCorridor', 'notamCoordToLL', 'notamField', 'notamEndMs', 'notamExpired',
     'parseOneNotam', 'splitNotams',
@@ -516,4 +516,40 @@ test('rwyWindComponents and densityAltitudeFt accuracy', () => {
   // Hot Bangkok day: VTBD 9 ft, 35°C, QNH 1010 (~2,500 ft DA)
   const da = app.densityAltitudeFt(9, 35, 1010);
   assert.ok(da > 2400 && da < 2600, `unexpected VTBD DA: ${da}`);
+});
+
+test('windTriangle E6B accuracy (WCA, HDG, GS, wraparound, and WIND>TAS)', () => {
+  // Zero wind -> HDG == CRS, GS == TAS
+  const calm = app.windTriangle(120, 45, 90, 0);
+  assert.equal(calm.hdg, 45);
+  assert.equal(calm.wca, 0);
+  assert.equal(calm.gs, 120);
+
+  // Pure headwind (CRS 000, wind 000/20kt, TAS 120) -> GS 100, WCA 0
+  const hw = app.windTriangle(120, 0, 0, 20);
+  assert.ok(Math.abs(hw.gs - 100) < 1e-6);
+  assert.ok(Math.abs(hw.wca) < 1e-6);
+
+  // Pure tailwind (CRS 000, wind 180/20kt, TAS 120) -> GS 140, WCA 0
+  const tw = app.windTriangle(120, 0, 180, 20);
+  assert.ok(Math.abs(tw.gs - 140) < 1e-6);
+  assert.ok(Math.abs(tw.wca) < 1e-6);
+
+  // Right crosswind (CRS 000, wind 090/20kt, TAS 120) -> crab right (+9.59 deg), GS ~118.32
+  const rx = app.windTriangle(120, 0, 90, 20);
+  assert.ok(Math.abs(rx.wca - 9.594) < 0.02);
+  assert.ok(Math.abs(rx.hdg - 9.594) < 0.02);
+  assert.ok(Math.abs(rx.gs - 118.32) < 0.05);
+
+  // Left crosswind wrapping across 360° (CRS 005, wind 275/20kt, TAS 120) -> HDG ~355.4°
+  const lx = app.windTriangle(120, 5, 275, 20);
+  assert.ok(Math.abs(lx.wca + 9.594) < 0.02);
+  assert.ok(Math.abs(lx.hdg - 355.406) < 0.02);
+
+  // Unflyable wind >= TAS
+  const bad = app.windTriangle(50, 0, 90, 60);
+  assert.equal(bad.unflyable, true);
+  assert.equal(bad.gs, 0);
+  const badHead = app.windTriangle(50, 0, 0, 55);
+  assert.equal(badHead.unflyable, true);
 });
