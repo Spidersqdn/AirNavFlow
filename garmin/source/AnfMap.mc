@@ -9,6 +9,7 @@ import Toybox.WatchUi;
 class AnfMap extends WatchUi.MapTrackView {
     private var mFlight as AnfView;
     private var mShown = false;
+    var mWantBrowse = false;
     private var mAsLat = null;      // where the airspace dots were last built
     private var mAsLon = null;
     private const AS_MAX_DOTS = 600;   // memory budget for airspace boundary dots
@@ -26,8 +27,9 @@ class AnfMap extends WatchUi.MapTrackView {
 
     function onShow() as Void {
         mShown = true;
-        // TOUCH on = map opens ready for touch (BROWSE), so Map Only touch setting works here too
-        setMapMode(WatchUi.MAP_MODE_BROWSE);
+        // Start in PREVIEW so START / swipe / hold UP / BACK all work; tap or menu PAN/ZOOM enters BROWSE.
+        setMapMode(mWantBrowse ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
+        mWantBrowse = false;
         mFlight.mMapMoved = false;
         refreshOverlays();
         setRange();
@@ -209,7 +211,7 @@ class AnfMap extends WatchUi.MapTrackView {
         var cx = dc.getWidth() / 2;
         var h = dc.getHeight();
         var status = !mFlight.mStatus.equals("") ? mFlight.mStatus
-            : (mFlight.mMapMoved ? "BACK = GPS" : "GARMIN MAP");
+            : (getMapMode() == WatchUi.MAP_MODE_BROWSE ? "BACK = EXIT PAN" : "GARMIN MAP");
         var readout = mFlight.mLat == null ? "WAITING GPS"
             : "GS " + mFlight.mGsKt.toNumber() + " KT  R" + RANGES[mFlight.mRange];
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);

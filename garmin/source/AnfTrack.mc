@@ -412,13 +412,17 @@ class AnfTrack {
         var rx = cx + w * 0.20;
         var cellWidth = w * 0.36;
         var cy = h / 2;
+        var gridCy = h * 0.485;
         var rowHeight = h * 0.19;
-        var rowInset = h * 0.012;
-        var top = cy - rowHeight;
-        var bottom = cy + rowHeight;
-        var footer = h * 0.935;
-        var utcTop = h * 0.735;
+        var rowInset = h * 0.008;
+        var top = gridCy - rowHeight;
+        var bottom = gridCy + rowHeight;
+        var footer = h * 0.94;
+        var metricHeight = rowHeight - 2 * rowInset;
+        var utcTop = bottom + rowInset;
         var utcBottom = footer - dc.getFontHeight(Graphics.FONT_XTINY) / 2 - rowInset;
+        var utcHeight = metricHeight;
+        if (utcTop + utcHeight > utcBottom) { utcHeight = utcBottom - utcTop; }
         var alt = mBaroFt != null ? mBaroFt : mAltFt;
         var vsi = mVsi == null ? "---" : (mVsi > 0 ? "+" : "") + mVsi.toString();
 
@@ -440,12 +444,12 @@ class AnfTrack {
         }
         drawTape(dc, cx, cy, cx - 4, targetBrg);
         dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_BLACK);
-        dc.drawText(cx, h * 0.24, mPage == TRACK_PARAMETERS ? Graphics.FONT_MEDIUM : Graphics.FONT_SMALL, title, VC);
+        dc.drawText(cx, h * 0.225, mPage == TRACK_PARAMETERS ? Graphics.FONT_MEDIUM : Graphics.FONT_SMALL, title, VC);
 
         dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawLine(w * 0.16, cy, w * 0.84, cy);
+        dc.drawLine(w * 0.16, gridCy, w * 0.84, gridCy);
+        dc.drawLine(w * 0.22, bottom, w * 0.78, bottom);
         dc.drawLine(cx, top, cx, bottom);
-        var metricHeight = rowHeight - 2 * rowInset;
         if (mPage != TRACK_PARAMETERS) {
             var bearing = "---";
             var distance = "---";
@@ -463,16 +467,16 @@ class AnfTrack {
             }
             drawMetric(dc, lx, top + rowInset, cellWidth, metricHeight, "BRG", bearing);
             drawMetric(dc, rx, top + rowInset, cellWidth, metricHeight, "TTG", ttg);
-            drawMetric(dc, lx, cy + rowInset, cellWidth, metricHeight, "NM", distance);
-            drawMetric(dc, rx, cy + rowInset, cellWidth, metricHeight, "ETA", eta);
-            drawMetric(dc, cx, utcTop, w * 0.62, footer - utcTop, "UTC", utc);
+            drawMetric(dc, lx, gridCy + rowInset, cellWidth, metricHeight, "NM", distance);
+            drawMetric(dc, rx, gridCy + rowInset, cellWidth, metricHeight, "ETA", eta);
+            drawMetric(dc, cx, utcTop, w * 0.56, metricHeight, "UTC", utc);
             return;
         }
         drawMetric(dc, lx, top + rowInset, cellWidth, metricHeight, "GS KT", mGs == null ? "---" : mGs.toNumber().toString());
         drawMetric(dc, rx, top + rowInset, cellWidth, metricHeight, "BARO ALT FT", alt == null ? "---" : alt.toNumber().toString());
-        drawMetric(dc, lx, cy + rowInset, cellWidth, metricHeight, "TIMER", tt);
-        drawMetric(dc, rx, cy + rowInset, cellWidth, metricHeight, "VSI FPM", vsi);
-        drawMetric(dc, cx, utcTop, w * 0.62, utcBottom - utcTop, "UTC", utc);
+        drawMetric(dc, lx, gridCy + rowInset, cellWidth, metricHeight, "TIMER", tt);
+        drawMetric(dc, rx, gridCy + rowInset, cellWidth, metricHeight, "VSI FPM", vsi);
+        drawMetric(dc, cx, utcTop, w * 0.56, utcHeight, "UTC", utc);
 
         // next waypoint (green) and REC dot
         if (mNextNm != null) {
@@ -506,15 +510,17 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         var id = item.getId();
         var previous = mV.activePage();
         WatchUi.popView(WatchUi.SLIDE_DOWN);
-        if (id == :northUp || id == :trackUp) {
-            mV.mTrackUp = id == :trackUp;
+        if (id == :toggleOrient) {
+            mV.mTrackUp = !mV.mTrackUp;
             Application.Storage.setValue("trackUp", mV.mTrackUp);
         } else if (id == :nativeOrientation) {
             if (WatchUi has :showToast) { WatchUi.showToast("Watch settings > Map > Orientation", {}); }
-        } else if (id == :paper) {
-            mV.mAirspaceMap = true;
-            gPaperOn = true;
-            Application.Storage.setValue("paper", gPaperOn);
+        } else if (id == :toggleMap) {
+            mV.mAirspaceMap = !mV.mAirspaceMap;
+            if (mV.mAirspaceMap) {
+                gPaperOn = true;
+                Application.Storage.setValue("paper", gPaperOn);
+            }
         } else if (id == :night) {
             setNight(!gNight);
         } else if (id == :nextWpt) {
@@ -526,9 +532,8 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :importGpx) {
             mV.importGpx();
         } else if (id == :browseMap) {
-            mV.centerMap();
-        } else if (id == :map) {
-            mV.mAirspaceMap = false;
+            mV.enterMapBrowse();
+            return;
         } else if (id == :export) {
             mV.mTrk.save();
         } else if (id == :reset) {
@@ -542,19 +547,16 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
 
 function anfMenu(v) {
     var m = new WatchUi.Menu2({ :title => "AirNavFlow" });
-    if (v.usesGarminMap()) {
-        m.addItem(new WatchUi.MenuItem("Orientation", "Watch settings > Map", :nativeOrientation, {}));
-    } else if (v.mMode == 0) {
-        m.addItem(new WatchUi.MenuItem("North Up", v.mTrackUp ? null : "Selected", :northUp, {}));
-        m.addItem(new WatchUi.MenuItem("Track Up", v.mTrackUp ? "Selected" : null, :trackUp, {}));
-    }
     if (v.mMode == 0 && !gNight) {
-        m.addItem(new WatchUi.MenuItem("TOPO MAP", null, :paper, {}));
-        m.addItem(new WatchUi.MenuItem("GARMIN MAP", null, :map, {}));
-        if (v.isBrowsingMap()) {
-            m.addItem(new WatchUi.MenuItem("CENTER GPS", null, :browseMap, {}));
-        }
-    } else if (v.mMode == 4) {
+        m.addItem(new WatchUi.MenuItem("MAP", v.mAirspaceMap ? "TOPO MAP" : "GARMIN MAP", :toggleMap, {}));
+    }
+    if (v.usesGarminMap()) {
+        m.addItem(new WatchUi.MenuItem("PAN / ZOOM", "BACK to exit", :browseMap, {}));
+        m.addItem(new WatchUi.MenuItem("ORIENTATION", "Watch settings > Map", :nativeOrientation, {}));
+    } else if (v.mMode == 0) {
+        m.addItem(new WatchUi.MenuItem("ORIENTATION", v.mTrackUp ? "Track Up" : "North Up", :toggleOrient, {}));
+    }
+    if (v.mMode == 4) {
         m.addItem(new WatchUi.MenuItem("NEXT WAYPOINT", null, :nextWpt, {}));
     }
     if (v.mMode == 0 || v.mMode == 3 || v.mMode == 4) {

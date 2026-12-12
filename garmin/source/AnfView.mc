@@ -225,7 +225,26 @@ class AnfView extends WatchUi.View {
 
     var mMapMoved = false;
 
-    // back to own position after panning by touch (map stays in touch mode)
+    // enter / exit native Garmin map pan-zoom mode
+    function enterMapBrowse() as Void {
+        var gm = mGarminMap;
+        if (usesGarminMap() && gm != null) {
+            gm.mWantBrowse = true;
+            gm.setMapMode(WatchUi.MAP_MODE_BROWSE);
+            WatchUi.requestUpdate();
+        }
+    }
+
+    function exitMapBrowse() as Boolean {
+        var gm = mGarminMap;
+        if (gm == null || !isBrowsingMap()) { return false; }
+        gm.mWantBrowse = false;
+        gm.setMapMode(WatchUi.MAP_MODE_PREVIEW);
+        centerMap();
+        return true;
+    }
+
+    // back to own position after panning by touch
     function centerMap() as Void {
         mMapMoved = false;
         if (mGarminMap != null) { mGarminMap.setRange(); }

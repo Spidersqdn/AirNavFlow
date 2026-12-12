@@ -86,18 +86,18 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onSelect() {
+        if (mV.isBrowsingMap()) { return false; }
         if (mV.mMode == 1) { mV.openAirport(mV.mSel); return true; }
         if (mV.mMode == 2) { return true; }
         mV.movePage(1);
         return true;
     }
 
-    // touch: the Garmin MAP page is always in touch (browse) mode when TOUCH is on, so it also works with
-    // System > Touch > General Use > Map Only. Drag/tap/swipe go to the native map (pan / zoom).
-    // On the AIRSPACE MAP a tap on an airport / Wpt opens the info box in the lower third.
+    // touch: GARMIN MAP opens in preview mode so START/swipe/hold UP/BACK work; tap enters pan/zoom (BROWSE).
+    // On TOPO MAP a tap on an airport / Wpt opens the info box in the lower third.
     function onTap(evt) {
         if (mV.isBrowsingMap()) { mV.mMapMoved = true; return false; }
-        if (mV.usesGarminMap()) { return false; }
+        if (mV.usesGarminMap()) { mV.enterMapBrowse(); return true; }
         var c = evt.getCoordinates();
         return mV.onTapAt(c[0], c[1]);
     }
@@ -152,21 +152,21 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return false;
     }
 
-    // BACK: map moved by touch -> back to GPS position; info box open -> close it; otherwise leave the app
+    // BACK: leave browse mode -> close info box -> otherwise leave the app
     function onBack() {
         if (mV.closeAirport() || mV.leaveNearest()) { return true; }
         if (mV.mMode != 0) { mV.showMap(); return true; }
-        if (mV.isBrowsingMap() && mV.mMapMoved) {
-            mV.centerMap();
-            return true;
-        }
+        if (mV.exitMapBrowse()) { return true; }
         return mV.closePick();
     }
 
     // Handle physical keys here so a mapped swipe can reach onSwipe.
     function onKey(evt) {
-        if (mV.isBrowsingMap()) { return false; }
         var key = evt.getKey();
+        if (mV.isBrowsingMap()) {
+            if (key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP) { return mV.exitMapBrowse(); }
+            return false;
+        }
         if (key == WatchUi.KEY_DOWN || key == WatchUi.KEY_UP) {
             mV.step(key == WatchUi.KEY_DOWN ? 1 : -1);
             return true;
