@@ -45,7 +45,8 @@ class AnfView extends WatchUi.View {
     var mRange = 2;     // index in RANGES
     var mSel = 0;       // selected row in NEAREST
     var mInfoIcao = null; // pin the selected airport even as GPS changes the nearest list
-    var mScroll = 0;    // first line in INFO
+    var mScroll = 0.0;  // first row in INFO (float for drag scrolling)
+    var mInfoCount = 0; // total rows in INFO
     var mNearFrom = 0;
     var mNearFirst = 0.0;
     var mNear = [];     // [[apIndex, nm, brg], ...] nearest first
@@ -284,6 +285,15 @@ class AnfView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
+    function scrollInfo(rows) {
+        var last = mInfoCount - NEAR_VISIBLE;
+        if (last < 0) { last = 0; }
+        mScroll += rows;
+        if (mScroll < 0) { mScroll = 0.0; }
+        if (mScroll > last) { mScroll = last.toFloat(); }
+        WatchUi.requestUpdate();
+    }
+
     function openAirport(row) {
         if (mMode != 1 || row < 0 || row >= mNear.size()) { return false; }
         mSel = row;
@@ -297,7 +307,8 @@ class AnfView extends WatchUi.View {
             return leaveNearest();
         }
         mInfoIcao = mAps[mNear[row][0]][0];
-        mScroll = 0;
+        mScroll = 0.0;
+        mInfoCount = 0;
         mMode = 2;
         WatchUi.requestUpdate();
         return true;
@@ -331,8 +342,8 @@ class AnfView extends WatchUi.View {
         } else if (mMode == 4) {
             if (mTrk.mHsiAirport == null) { mTrk.stepWpt(dir); }
         } else {
-            mScroll = mScroll + dir;
-            if (mScroll < 0) { mScroll = 0; }
+            scrollInfo(dir.toFloat());
+            return;
         }
         WatchUi.requestUpdate();
     }
@@ -680,8 +691,34 @@ class AnfView extends WatchUi.View {
         }
     }
 
+    function fitFont(dc, text, maxW, maxH) {
+        var fonts = [Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY];
+        for (var i = 0; i < fonts.size(); i++) {
+            if (dc.getTextWidthInPixels(text, fonts[i]) <= maxW && dc.getFontHeight(fonts[i]) <= maxH) {
+                return fonts[i];
+            }
+        }
+        return Graphics.FONT_XTINY;
+    }
+
+    function splitCsv(text) {
+        var out = [];
+        var rest = text;
+        while (true) {
+            var k = rest.find(", ");
+            if (k == null) {
+                if (rest.length() > 0) { out.add(rest); }
+                break;
+            }
+            if (k > 0) { out.add(rest.substring(0, k)); }
+            rest = rest.substring(k + 2, rest.length());
+        }
+        return out;
+    }
+
     function drawInfo(dc) {
         var w = dc.getWidth();
+        var height = dc.getHeight();
         var cx = w / 2;
         var a = null;
         for (var i = 0; i < mAps.size(); i++) {
@@ -689,28 +726,68 @@ class AnfView extends WatchUi.View {
         }
         if (a == null) {
             dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, 100, Graphics.FONT_SMALL, "NO AIRPORT", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(cx, height / 2 - 12, Graphics.FONT_SMALL, "NO AIRPORT", Graphics.TEXT_JUSTIFY_CENTER);
             return;
         }
-        var db = distBrg(mLat, mLon, a[2], a[3]);
-        var lines = [
-            a[1],
-            fmtBrg(db[1]) + "°T  " + fmtNm(db[0]) + " NM",
-            "ELEV " + a[4] + " FT"
+
+        // Build 2-line rows: [labelOrSub, value, valueColor, valueFirst]
+        var summary = "-- nm ---°T";
+        if (mLat != null && mLon != null) {
+            var db = distBrg(mLat, mLon, a[2], a[3]);
+            summary = fmtNm(db[0]) + "nm " + fmtBrg(db[1]) + "°T";
+        }
+        var rows = [
+            [a[1], summary, Graphics.COLOR_GREEN, true],
+            ["ELEV", a[4].toString() + " FT", Graphics.COLOR_GREEN, false]
         ];
         var inf = a[5];
         for (var i = 0; i < inf.size(); i++) {
-            lines.add(inf[i][0] + " " + inf[i][1]);
+            var key = inf[i][0];
+            var val = inf[i][1];
+            if (key.equals("RWY") && val.find(", ") != null) {
+                var parts = splitCsv(val);
+                for (var p = 0; p < parts.size(); p++) {
+                    rows.add([key, parts[p], Graphics.COLOR_WHITE, false]);
+                }
+            } else {
+                rows.add([key, val, Graphics.COLOR_WHITE, false]);
+            }
         }
-        if (mScroll > lines.size() - 1) { mScroll = lines.size() - 1; }
+        mInfoCount = rows.size();
+        var rowHeight = height * NEAR_ROW_FRACTION;
+        var last = rows.size() - NEAR_VISIBLE;
+        if (last < 0) { last = 0; }
+        if (mScroll > last) { mScroll = last.toFloat(); }
 
+        // Scrolling ICAO header matching Nearest Airports
         dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, 14, Graphics.FONT_SMALL, a[0], Graphics.TEXT_JUSTIFY_CENTER);
-        var y = 50;
-        for (var j = mScroll; j < lines.size() && y < dc.getHeight() - 30; j++) {
-            dc.setColor(nc(j < 3 ? Graphics.COLOR_GREEN : Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, y, Graphics.FONT_XTINY, lines[j], Graphics.TEXT_JUSTIFY_CENTER);
-            y += 22;
+        dc.drawText(cx, height * (0.055 - mScroll * NEAR_ROW_FRACTION), Graphics.FONT_SMALL, a[0], Graphics.TEXT_JUSTIFY_CENTER);
+
+        var labelFont = Graphics.FONT_XTINY;
+        var labelH = dc.getFontHeight(labelFont);
+        for (var i = 0; i < rows.size(); i++) {
+            var y = height * NEAR_TOP_FRACTION + rowHeight * (i - mScroll);
+            if (y + rowHeight <= 0 || y >= height) { continue; }
+            var r = rows[i];
+            if (r[3]) {
+                // Summary row: large distance/bearing on top, airport name below (same as NEAREST)
+                var valFont = fitFont(dc, r[1], w * 0.88, rowHeight - dc.getFontHeight(Graphics.FONT_SMALL) - 4);
+                dc.setColor(nc(r[2]), Graphics.COLOR_TRANSPARENT);
+                dc.drawText(cx, y, valFont, r[1], Graphics.TEXT_JUSTIFY_CENTER);
+                dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
+                dc.drawText(cx, y + dc.getFontHeight(valFont), Graphics.FONT_SMALL, fitText(dc, r[0], w * 0.84, Graphics.FONT_SMALL), Graphics.TEXT_JUSTIFY_CENTER);
+            } else {
+                // Detail row: field label on top, large auto-sized value below
+                var valFont = fitFont(dc, r[1], w * 0.88, rowHeight - labelH - 6);
+                dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
+                dc.drawText(cx, y + 2, labelFont, fitText(dc, r[0], w * 0.84, labelFont), Graphics.TEXT_JUSTIFY_CENTER);
+                dc.setColor(nc(r[2]), Graphics.COLOR_TRANSPARENT);
+                dc.drawText(cx, y + labelH + 2, valFont, fitText(dc, r[1], w * 0.88, valFont), Graphics.TEXT_JUSTIFY_CENTER);
+            }
+            if (i + 1 < rows.size()) {
+                dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
+                dc.drawLine(w * 0.18, y + rowHeight - 2, w * 0.82, y + rowHeight - 2);
+            }
         }
     }
 
