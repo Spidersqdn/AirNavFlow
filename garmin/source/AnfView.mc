@@ -378,6 +378,25 @@ class AnfView extends WatchUi.View {
         }
     }
 
+    function drawNorth(dc, cx, scy) {
+        var r = scy;
+        var ux = -gMapSin;
+        var uy = -gMapCos;
+        var px = -uy;
+        var py = ux;
+        var rTip = r - 6;
+        var rNotch = r - 25;
+        var rTail = r - 33;
+        var hw = 11;
+        dc.setColor(nc(Graphics.COLOR_RED), Graphics.COLOR_TRANSPARENT);
+        dc.fillPolygon([
+            [cx + rTip * ux, scy + rTip * uy],
+            [cx + rTail * ux - hw * px, scy + rTail * uy - hw * py],
+            [cx + rNotch * ux, scy + rNotch * uy],
+            [cx + rTail * ux + hw * px, scy + rTail * uy + hw * py]
+        ]);
+    }
+
     function drawMap(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
@@ -395,10 +414,10 @@ class AnfView extends WatchUi.View {
         dc.drawCircle(cx, cy, rad);
         dc.drawCircle(cx, cy, rad / 2);
         dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx - (cx - 18) * gMapSin, h / 2 - 7 - (h / 2 - 18) * gMapCos, Graphics.FONT_XTINY, "N", Graphics.TEXT_JUSTIFY_CENTER);
         dc.drawText(cx + rad / 2 + 2, cy, Graphics.FONT_XTINY, (rng / 2.0).format("%.1f"), Graphics.TEXT_JUSTIFY_LEFT);
 
         if (mLat == null) {
+            drawNorth(dc, cx, h / 2);
             dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, cy - 20, Graphics.FONT_SMALL, "WAITING GPS", Graphics.TEXT_JUSTIFY_CENTER);
             drawStatus(dc);
@@ -441,6 +460,7 @@ class AnfView extends WatchUi.View {
             dc.drawCircle(cx, cy, 6);
         }
 
+        drawNorth(dc, cx, screenCy);
         if (mPick != null) { drawPick(dc, w, h); }
     }
 
