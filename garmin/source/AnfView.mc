@@ -384,14 +384,11 @@ class AnfView extends WatchUi.View {
         var uy = -gMapCos;
         var px = -uy;
         var py = ux;
-        var rN = r - 13;
-        var rTip = r - 23;
-        var rNotch = r - 36;
-        var rTail = r - 41;
-        var hw = 7;
+        var rTip = r - 6;
+        var rNotch = r - 25;
+        var rTail = r - 33;
+        var hw = 11;
         dc.setColor(nc(Graphics.COLOR_RED), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx + rN * ux, scy + rN * uy, Graphics.FONT_XTINY, "N",
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         dc.fillPolygon([
             [cx + rTip * ux, scy + rTip * uy],
             [cx + rTail * ux - hw * px, scy + rTail * uy - hw * py],
