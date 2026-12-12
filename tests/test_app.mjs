@@ -122,6 +122,7 @@ function buildSandbox() {
   const fns = [
     'esc', 'dms', 'dm',
     'parseCoordInput', 'formatDDM', 'formatDigitsInput', 'formatDDMInput',
+    'parseMetar', 'rwyWindComponents', 'densityAltitudeFt',
     'destinationPoint', 'sectorPoints',
     'notamCorridor', 'notamCoordToLL', 'notamField', 'notamEndMs', 'notamExpired',
     'parseOneNotam', 'splitNotams',
@@ -416,4 +417,87 @@ test('chartSha matches Node SHA-256 and chartOpen decrypts ANF1 AES-GCM', async 
   const tampered = blob.slice();
   tampered[tampered.length - 1] ^= 0xff;
   await assert.rejects(() => app.chartOpen(key, tampered.buffer));
+});
+
+/* ---------- 8. METAR Parser, Crosswind & Density Altitude ---------- */
+
+test('parseMetar decodes Thai & international METARs and flight categories', () => {
+  // VFR standard Thai METAR
+  const vfr = app.parseMetar('METAR VTBD 120700Z 11007KT 090V150 9999 FEW020 35/22 Q1010 NOSIG=');
+  assert.equal(vfr.icao, 'VTBD');
+  assert.equal(vfr.time, '120700Z');
+  assert.equal(vfr.wdir, 110);
+  assert.equal(vfr.wspd, 7);
+  assert.equal(vfr.wgust, null);
+  assert.equal(vfr.wvar, '090V150');
+  assert.equal(vfr.visM, 9999);
+  assert.equal(vfr.ceilFt, null);
+  assert.equal(vfr.temp, 35);
+  assert.equal(vfr.dewp, 22);
+  assert.equal(vfr.qnh, 1010);
+  assert.equal(vfr.fltCat, 'VFR');
+
+  // CAVOK + VRB wind
+  const cavok = app.parseMetar('VTCC 120700Z VRB04KT CAVOK 31/18 Q1012 NOSIG=');
+  assert.equal(cavok.wdir, 'VRB');
+  assert.equal(cavok.wspd, 4);
+  assert.equal(cavok.cavok, true);
+  assert.equal(cavok.fltCat, 'VFR');
+
+  // MVFR (BKN020 ceiling <= 3000 ft) + gust + weather + stop before TEMPO
+  const mvfr = app.parseMetar('VTSP 120700Z 09012G20KT 6000 -TSRA FEW018CB BKN020 29/25 Q1009 TEMPO 1500 +TSRA OVC004=');
+  assert.equal(mvfr.wspd, 12);
+  assert.equal(mvfr.wgust, 20);
+  assert.equal(mvfr.visM, 6000);
+  assert.equal(mvfr.ceilFt, 2000);
+  assert.deepEqual([...mvfr.wx], ['-TSRA']);
+  assert.equal(mvfr.fltCat, 'MVFR');
+
+  // IFR (ceiling 800 ft)
+  const ifr = app.parseMetar('VTBS 120700Z 18008KT 4000 BR OVC008 26/25 Q1011=');
+  assert.equal(ifr.ceilFt, 800);
+  assert.equal(ifr.fltCat, 'IFR');
+
+  // LIFR (vis 800 m) + negative temp + inHg altimeter
+  const lifr = app.parseMetar('KORD 120700Z 27015KT 1/2SM FG VV003 M02/M03 A2992 RMK AO2');
+  assert.equal(lifr.temp, -2);
+  assert.equal(lifr.dewp, -3);
+  assert.equal(lifr.qnh, 1013);
+  assert.equal(lifr.ceilFt, 300);
+  assert.equal(lifr.fltCat, 'LIFR');
+});
+
+test('rwyWindComponents and densityAltitudeFt accuracy', () => {
+  // Pure headwind (wind 210° 10 kt on RWY 210°)
+  const hw = app.rwyWindComponents(210, 10, null, 210);
+  assert.equal(hw.hw, 10);
+  assert.equal(hw.xw, 0);
+
+  // Pure tailwind (wind 030° 10 kt on RWY 210°)
+  const tw = app.rwyWindComponents(30, 10, null, 210);
+  assert.equal(tw.hw, -10);
+  assert.equal(tw.xw, 0);
+
+  // Pure crosswind from right (wind 300° 12G20 kt on RWY 210°)
+  const xr = app.rwyWindComponents(300, 12, 20, 210);
+  assert.equal(xr.hw, 0);
+  assert.equal(xr.xw, 12);
+  assert.equal(xr.xwSide, 'R');
+  assert.equal(xr.gXw, 20);
+
+  // Pure crosswind from left (wind 120° 10 kt on RWY 210°)
+  const xl = app.rwyWindComponents(120, 10, null, 210);
+  assert.equal(xl.hw, 0);
+  assert.equal(xl.xw, 10);
+  assert.equal(xl.xwSide, 'L');
+
+  // Calm & VRB
+  assert.equal(app.rwyWindComponents(0, 0, null, 210).hw, 0);
+  assert.equal(app.rwyWindComponents('VRB', 5, null, 210).vrb, true);
+
+  // Density altitude at sea level ISA (0 ft, 15°C, 1013.25 hPa) == 0 ft
+  assert.equal(app.densityAltitudeFt(0, 15, 1013.25), 0);
+  // Hot Bangkok day: VTBD 9 ft, 35°C, QNH 1010 (~2,500 ft DA)
+  const da = app.densityAltitudeFt(9, 35, 1010);
+  assert.ok(da > 2400 && da < 2600, `unexpected VTBD DA: ${da}`);
 });
