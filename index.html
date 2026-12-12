@@ -12278,7 +12278,8 @@ function cbRender(){
     }
     document.getElementById('cb'+id+'Prev').disabled=!x||(i<=0&&sl.page<=1);
     document.getElementById('cb'+id+'Next').disabled=!x||(i>=charts.length-1&&sl.page>=np);
-    var sh=document.getElementById('cb'+id+'Show');sh.disabled=!x;sh.checked=!!(x&&sl.show);
+    var canShow=!!x&&(!x.aip||!!(x.geo&&x.geo[(sl.page||1)-1])||!!(chartMeta.items[chartPageKey(x,sl.page||1)]||chartMeta.items[x.key])?.gcp?.length);
+    var sh=document.getElementById('cb'+id+'Show');sh.disabled=!canShow;sh.checked=canShow&&sl.show;
     var op=document.getElementById('cb'+id+'Op');op.value=sl.op;op.disabled=!sl.layer;
     var cs=document.getElementById('ch'+id+'Sel');
     if(cs&&document.activeElement!==cs){
@@ -12290,7 +12291,7 @@ function cbRender(){
       document.getElementById('ch'+id+'Prev').disabled=document.getElementById('cb'+id+'Prev').disabled;
       document.getElementById('ch'+id+'Next').disabled=document.getElementById('cb'+id+'Next').disabled;
       document.getElementById('ch'+id+'View').disabled=document.getElementById('ch'+id+'Geo').disabled=!x;
-      var cw=document.getElementById('ch'+id+'Show');cw.disabled=!x;cw.checked=!!(x&&sl.show);
+      var cw=document.getElementById('ch'+id+'Show');cw.disabled=!canShow;cw.checked=canShow&&sl.show;
       var co=document.getElementById('ch'+id+'Op');co.value=sl.op;co.disabled=!sl.layer;
     }
     document.getElementById('cb'+id+'Minus').hidden=document.getElementById('cb'+id+'Plus').hidden=!(sl.c&&sl.c.nts&&sl.layer);
@@ -12323,7 +12324,7 @@ function cbApply(k,zoom){
   cbClear(k);var sl=cbSlots[k],x=cbChart(sl.key);cbSave();
   if(!x||!sl.show){cbRender();return Promise.resolve();}
   var c=cbItem(x,sl.page),job=sl.job;
-  if(!(c.gcp&&c.gcp.length>=2)){cbRender();chartRender(x.name+' หน้า '+sl.page+' ยังไม่ตั้งพิกัด กด 📍 SET CHARTs');return Promise.resolve();}
+  if(!(c.gcp&&c.gcp.length>=2)){sl.show=false;cbRender();chartRender(x.aip?'หน้านี้ยังไม่มีพิกัดที่ตรวจสอบแล้ว · กด VIEW เพื่ออ่านชาร์ต':x.name+' หน้า '+sl.page+' ยังไม่ตั้งพิกัด กด 📍 SET CHARTs');return Promise.resolve();}
   cbRender();
   return cbLoad(c).then(function(){
     if(job!==sl.job){URL.revokeObjectURL(c.url);return;}
