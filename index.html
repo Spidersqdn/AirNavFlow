@@ -12014,7 +12014,7 @@ function chartDbUrl(path){
 function chartDbItems(){
   return chartDbAvailable().map(function(e){
     var c=chartMakeItem({key:'db:'+(e.k||e.f)});
-    c.db=e.f;c.dbU=e.u||'';c.name=e.f.replace(CHART_RE,'');c.bytesDb=e.bytes||0;c.labels=e.labels||null;
+    c.db=e.f;c.dbU=e.u||'';c.name=e.title||e.f.replace(CHART_RE,'');c.aip=!!e.aip;c.bytesDb=e.bytes||0;c.labels=e.labels||null;
     if(e.pages)c.pages=e.pages;
     c.geo=e.geo||null;c.ntsIdx=e.nts||null;
     c.dbSource=e.source;c.sourcePages=e.sourcePages;
@@ -12035,7 +12035,7 @@ function chartDbPreset(c,on){
   var g=c.geo&&c.geo[(c.page||1)-1];
   if(c.gcp&&c.gcp.length>=2&&!c.gcpAuto)return;
   c.nts=false;c.onMap=on;
-  if(!g){c.nts=true;chartNtsSet(c);return;}
+  if(!g){if(c.aip){c.gcp=[];c.onMap=false;return;}c.nts=true;chartNtsSet(c);return;}
   c.gcp=g.map(function(p){return {x:p[0],y:p[1],lat:p[2],lng:p[3]};});c.gcpAuto=true;
 }
 /* NOT TO SCALE (no grid fit): north-up, pinned at one known point (crossing of a lat + a long label, from
@@ -12307,7 +12307,7 @@ function cbItem(x,n){
   var c=chartMakeItem({key:x.key,file:x.file,fh:x.fh});
   if(x.db){
     c.db=x.db;c.dbU=x.dbU;c.bytesDb=x.bytesDb;c.name=x.name;c.labels=x.labels;c.geo=x.geo;c.ntsIdx=x.ntsIdx;c.pages=x.pages;
-    c.dbSource=x.dbSource;c.sourcePages=x.sourcePages;
+    c.dbSource=x.dbSource;c.sourcePages=x.sourcePages;c.aip=x.aip;
   }else c.pages=x.pages||c.pages;
   c.onPage=null;c.url=null;
   if(c.pages>1||c.sourcePages)chartPageMeta(c,n);else{c.page=1;if(c.db)chartDbPreset(c,true);}
