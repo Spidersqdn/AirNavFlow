@@ -15,7 +15,7 @@
 </style>
 <main>
   <h1>Import GPX · AirNavFlow</h1>
-  <p>เลือกไฟล์ GPX จากเครื่องเพื่อสร้าง <code>GARMIN.SET</code> โปรแกรมแปลงไฟล์ในเบราว์เซอร์แบบออฟไลน์</p>
+  <p>เลือกไฟล์ GPX จากเครื่องเพื่อสร้าง <code>AirNavFlow.SET</code> โปรแกรมแปลงไฟล์ในเบราว์เซอร์แบบออฟไลน์</p>
   <label for="gpx">ไฟล์ GPX</label>
   <input id="gpx" type="file" accept=".gpx,application/gpx+xml,application/xml">
   <div id="route-field" hidden>
@@ -23,10 +23,10 @@
     <select id="route"></select>
   </div>
   <p id="status" role="status"></p>
-  <button id="save" type="button" disabled>ดาวน์โหลด GARMIN.SET</button>
+  <button id="save" type="button" disabled>ดาวน์โหลด AirNavFlow.SET</button>
   <ol>
     <li>ออกจาก AirNavFlow แล้วเสียบนาฬิกากับคอม</li>
-    <li>คัดลอก <code>GARMIN.SET</code> ไปที่ <code>GARMIN\Apps\Settings</code> ให้ชื่อหลักตรงกับไฟล์ <code>garmin.prg</code></li>
+    <li>คัดลอก <code>AirNavFlow.SET</code> ไปที่ <code>GARMIN\Apps\Settings</code> ให้ชื่อหลักตรงกับไฟล์ <code>AirNavFlow.prg</code></li>
     <li>ถอดสาย เปิด AirNavFlow แล้วกด <strong>UP ค้าง → IMPORT GPX</strong></li>
   </ol>
 </main>
@@ -165,7 +165,7 @@
     if (!settings) return;
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([settings], { type: 'application/octet-stream' }));
-    link.download = 'GARMIN.SET';
+    link.download = 'AirNavFlow.SET';
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1500);
   });
