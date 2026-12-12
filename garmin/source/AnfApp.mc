@@ -104,11 +104,13 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     var mDragY = null;
     function onDrag(evt) {
-        if (mV.mMode == 1) {
+        if (mV.mMode == 1 || mV.mMode == 2) {
             var y = evt.getCoordinates()[1];
             if (evt.getType() != WatchUi.DRAG_TYPE_START && mDragY != null) {
                 var height = System.getDeviceSettings().screenHeight;
-                mV.scrollNearest((mDragY - y) / (height * NEAR_ROW_FRACTION));
+                var delta = (mDragY - y) / (height * NEAR_ROW_FRACTION);
+                if (mV.mMode == 1) { mV.scrollNearest(delta); }
+                else { mV.scrollInfo(delta); }
             }
             mDragY = evt.getType() == WatchUi.DRAG_TYPE_STOP ? null : y;
             return true;
@@ -126,6 +128,12 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             } else if (dir == WatchUi.SWIPE_RIGHT) { mV.leaveNearest(); }
             return true;
         }
+        if (mV.mMode == 2) {
+            if (dir == WatchUi.SWIPE_UP || dir == WatchUi.SWIPE_DOWN) {
+                mV.scrollInfo(dir == WatchUi.SWIPE_UP ? 1.0 : -1.0);
+            } else if (dir == WatchUi.SWIPE_RIGHT) { mV.closeAirport(); }
+            return true;
+        }
         if (mV.mMode == 4 && (dir == WatchUi.SWIPE_UP || dir == WatchUi.SWIPE_DOWN)) {
             mV.mHsiDataPage = !mV.mHsiDataPage;
             WatchUi.requestUpdate();
@@ -138,11 +146,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             return true;
         }
         if (dir == WatchUi.SWIPE_LEFT || dir == WatchUi.SWIPE_RIGHT) {
-            if (mV.mMode == 2) {
-                if (dir == WatchUi.SWIPE_RIGHT) { mV.closeAirport(); }
-            } else {
-                mV.movePage(dir == WatchUi.SWIPE_LEFT ? 1 : -1);
-            }
+            mV.movePage(dir == WatchUi.SWIPE_LEFT ? 1 : -1);
             return true;
         }
         return false;
