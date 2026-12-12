@@ -2091,7 +2091,7 @@ body.panel-hidden #panelResizer{display:none}
   </div>
   </div>
   <div class="umap-btns" style="margin-top:6px">
-    <button type="button" id="chartLoginBtn" class="chart-btn chart-loginbtn" hidden title="Password: open the charts built into the app (ชาร์ตในแอพ)">🔓 LOGIN</button>
+    <button type="button" id="chartLoginBtn" class="chart-btn chart-loginbtn" hidden title="เข้าสู่ระบบเพื่อเปิดชาร์ตที่มีรหัสผ่าน">🔓 LOGIN</button>
     <button type="button" id="importChartBtn" class="umap-import chart-import" title="Choose chart files (PNG/JPG/PDF). Files are read in place, nothing is copied into the app">📄 IMPORT</button>
     <button type="button" id="chartResetBtn" class="chart-btn" style="flex:0 0 auto" title="Remove the imported chart files its georeference from the app (files on your device are not touched)">🗑 RESET</button>
   </div>
@@ -11593,14 +11593,18 @@ Object.keys(chartMeta.items).forEach(function(k){chartMeta.items[k].onMap=false;
 var chartPane=map.createPane('charts');chartPane.style.zIndex=255;chartPane.style.pointerEvents='none';
 function chartMetaSave(){try{localStorage.setItem(CHART_META,JSON.stringify(chartMeta));}catch(e){}}
 /* PDF with several pages: each page has its own georeference, saved under 'path#pN'; 'path' keeps the page shown */
+function chartPageKey(c,n){
+  return c.sourcePages?'db:'+c.dbSource+'#p'+c.sourcePages[n-1]:c.key+'#p'+n;
+}
 function chartPut(c){
-  var v={gcp:c.gcpAuto?[]:c.gcp||[],ntsK:c.ntsK||0,opacity:c.opacity,onMap:!!c.onMap,page:c.page||0,pages:c.pages||0,w:c.w||0,h:c.h||0};
+  var page=c.page||0;
+  var v={gcp:c.gcpAuto?[]:c.gcp||[],ntsK:c.ntsK||0,opacity:c.opacity,onMap:!!c.onMap,page:c.sourcePages&&page?c.sourcePages[page-1]:page,pages:c.pages||0,w:c.w||0,h:c.h||0};
   chartMeta.items[c.key]=v;
-  if(c.pages>1&&c.page)chartMeta.items[c.key+'#p'+c.page]=v;
+  if(page&&(c.pages>1||c.sourcePages))chartMeta.items[chartPageKey(c,page)]=v;
   chartMetaSave();return Promise.resolve();
 }
 function chartPageMeta(c,n){
-  var m=chartMeta.items[c.key+'#p'+n],on=c.onMap;m=m||{};
+  var m=chartMeta.items[chartPageKey(c,n)],on=c.onMap;m=m||{};
   c.page=n;c.gcp=m.gcp||[];c.opacity=m.opacity||c.opacity||0.8;c.onMap=!!m.onMap;c.w=m.w||0;c.h=m.h||0;c.gcpAuto=false;c.nts=false;c.ntsK=m.ntsK||0;
   if(c.db)chartDbPreset(c,m.gcp?!!m.onMap:on);
 }
@@ -12114,13 +12118,29 @@ document.getElementById('importChartBtn').onclick=function(){
    'fp-charts-db-v1' only when the user asks. Their georeference is saved like folder charts (key 'db:<file>'). */
 var CHART_DB_URL=MAP_SITE+'charts/', CHART_DB_CACHE='fp-charts-db-v1', chartDbIdx=null;
 try{chartDbIdx=JSON.parse(localStorage.getItem('fp-charts-db-idx')||'null');}catch(e){}
+function chartDbEntries(){
+  return (chartDbIdx&&chartDbIdx.charts)||[];
+}
+function chartDbAvailable(){
+  return chartDbEntries().filter(function(e){return !e.u||!!chartKey;});
+}
+function chartDbUrl(path){
+  return CHART_DB_URL+path.split('/').map(encodeURIComponent).join('/');
+}
 function chartDbItems(){
-  if(chartLocked())return [];
-  return ((chartDbIdx&&chartDbIdx.charts)||[]).map(function(e){
-    var c=chartMakeItem({key:'db:'+e.f});
-    c.db=e.f;c.dbU=e.u||'';c.name=e.f.replace(CHART_RE,'');c.bytesDb=e.bytes||0;c.labels=e.labels||null;
+  return chartDbAvailable().map(function(e){
+    var c=chartMakeItem({key:'db:'+(e.k||e.f)});
+    c.db=e.f;c.dbU=e.u||'';c.name=e.title||e.f.replace(CHART_RE,'');c.aip=!!e.aip;c.bytesDb=e.bytes||0;c.labels=e.labels||null;
     if(e.pages)c.pages=e.pages;
-    c.geo=e.geo||null;c.ntsIdx=e.nts||null;chartDbPreset(c,chartMeta.items[c.key]?c.onMap:chartDbShow);
+    c.geo=e.geo||null;c.ntsIdx=e.nts||null;
+    c.dbSource=e.source;c.sourcePages=e.sourcePages;
+    if(c.sourcePages){
+      var saved=chartMeta.items[c.key]||chartMeta.items['db:'+c.dbSource];
+      var page=c.sourcePages.indexOf(saved?saved.page:0)+1;
+      chartPageMeta(c,page||1);
+    }else{
+      chartDbPreset(c,chartMeta.items[c.key]?c.onMap:chartDbShow);
+    }
     return c;
   });
 }
@@ -12131,7 +12151,7 @@ function chartDbPreset(c,on){
   var g=c.geo&&c.geo[(c.page||1)-1];
   if(c.gcp&&c.gcp.length>=2&&!c.gcpAuto)return;
   c.nts=false;c.onMap=on;
-  if(!g){c.nts=true;chartNtsSet(c);return;}
+  if(!g){if(c.aip){c.gcp=[];c.onMap=false;return;}c.nts=true;chartNtsSet(c);return;}
   c.gcp=g.map(function(p){return {x:p[0],y:p[1],lat:p[2],lng:p[3]};});c.gcpAuto=true;
 }
 /* NOT TO SCALE (no grid fit): north-up, pinned at one known point (crossing of a lat + a long label, from
@@ -12165,15 +12185,16 @@ function chartDbLoadIndex(){
     .then(function(j){
       if(!j||!Array.isArray(j.charts))return;
       chartDbIdx=j;try{localStorage.setItem('fp-charts-db-idx',JSON.stringify(j));}catch(e){}
-      chartKeyRestore();
-      var had=!!chartCur();chartDbMerge();chartRender();
-      if(!had)chartSelect(chartCur(),false);
-      chartDbOfflineState();
+      return chartKeyRestore().then(function(){
+        var had=!!chartCur();chartDbMerge();chartRender();
+        if(!had)chartSelect(chartCur(),false);
+        chartDbOfflineState();
+      });
     }).catch(function(){chartDbOfflineState();}); /* offline: keep the last list */
 }
 function chartDbFile(c){
   if(c.dbU&&!chartKey)return Promise.reject(new Error('🔒 LOGIN CHART ก่อน'));
-  var url=CHART_DB_URL+(c.dbU||c.db).split('/').map(encodeURIComponent).join('/');
+  var url=chartDbUrl(c.dbU||c.db);
   var cp=('caches' in window)?caches.open(CHART_DB_CACHE).then(function(k){return k.match(url);}).catch(function(){return null;}):Promise.resolve(null);
   /* a stale copy (offline cache or browser cache from before a DataBase update) has a different size than
      index.json says: fetch it again past the caches, and refresh the offline copy if there was one */
@@ -12188,57 +12209,63 @@ function chartDbFile(c){
     });
   }).then(function(b){return c.dbU?chartDecrypt(b):b;}).then(function(b){return new File([b],c.db.split('/').pop(),{lastModified:0});});
 }
-/* offline copy of every chart in the app (only on request) */
-var chartDbStored=0;
+/* Offline copies stay separate from the login state. Public downloads keep any cached encrypted charts. */
 function chartDbOfflineState(){
   var btn=document.getElementById('chartDbBtn');if(!btn)return;
-  var list=(!chartLocked()&&chartDbIdx&&chartDbIdx.charts)||[],inf=document.getElementById('chartDbInfo'),del=document.getElementById('chartDbDel');
-  btn.disabled=del.disabled=!list.length;if(!list.length){inf.textContent=navigator.onLine?'กำลังตรวจสอบ…':'ไม่มีรายการชาร์ต';return;}
-  var tot=list.reduce(function(s,e){return s+(e.bytes||0);},0),mb=function(b){return (b/1048576).toFixed(0)+' MB';};
+  var list=chartDbAvailable(),inf=document.getElementById('chartDbInfo'),del=document.getElementById('chartDbDel');
+  btn.disabled=!list.length||!navigator.onLine;del.disabled=true;
+  if(!list.length){
+    inf.textContent=chartLocked()?'🔒 LOGIN เพื่อโหลดชาร์ต':navigator.onLine&&!chartDbIdx?'กำลังตรวจสอบ…':'ไม่มีรายการชาร์ต';
+  }
   if(!('caches' in window)){btn.disabled=true;return;}
+  var tot=list.reduce(function(s,e){return s+(e.bytes||0);},0),mb=(tot/1048576).toFixed(0)+' MB';
   caches.open(CHART_DB_CACHE).then(function(k){return k.keys();}).then(function(ks){
-    chartDbStored=ks.length;
-    var all=ks.length>=list.length;
-    inf.textContent=all?'✓ '+list.length+' ไฟล์ · '+mb(tot):ks.length?'✓ '+ks.length+'/'+list.length+' ไฟล์':'ยังไม่โหลด ('+list.length+' ไฟล์, '+mb(tot)+')';
-    btn.textContent=all?'Update':'Download';btn.disabled=!navigator.onLine;del.disabled=!ks.length;
+    del.disabled=!ks.length;
+    if(!list.length)return;
+    var urls=new Set(ks.map(function(req){return req.url;}));
+    var count=list.filter(function(e){return urls.has(chartDbUrl(e.u||e.f));}).length;
+    var all=count===list.length;
+    inf.textContent=all?'✓ '+list.length+' ไฟล์ · '+mb:count?'✓ '+count+'/'+list.length+' ไฟล์':'ยังไม่โหลด ('+list.length+' ไฟล์, '+mb+')';
+    btn.textContent=all?'Update':'Download';btn.disabled=!navigator.onLine;
   }).catch(function(){});
 }
 function chartDbOffline(){
-  var list=(!chartLocked()&&chartDbIdx&&chartDbIdx.charts)||[],btn=document.getElementById('chartDbBtn');
+  var list=chartDbAvailable(),btn=document.getElementById('chartDbBtn');
   if(!list.length||!('caches' in window))return;
-  /* Download / Update (SPD 26 NOV): fetch every chart fresh (past the HTTP cache); only when all arrived,
-     delete the old offline copy (stale or old-format files too) and store the new set */
   btn.disabled=true;var got=[],i=0,inf=document.getElementById('chartDbInfo');
   (function next(){
     if(i>=list.length)return Promise.resolve();
-    var url=CHART_DB_URL+(list[i].u||list[i].f).split('/').map(encodeURIComponent).join('/');
+    var url=chartDbUrl(list[i].u||list[i].f);
     inf.textContent='กำลังโหลด '+(i+1)+'/'+list.length+' · '+list[i].f;
     return fetch(url,{cache:'reload'}).then(function(r){if(!r.ok)throw new Error(list[i].f+' '+r.status);got.push([url,r]);i++;return next();});
   })().then(function(){
     inf.textContent='กำลังบันทึก…';
-    return caches.delete(CHART_DB_CACHE).then(function(){return caches.open(CHART_DB_CACHE);})
-      .then(function(k){return Promise.all(got.map(function(x){return k.put(x[0],x[1]);}));});
+    return caches.open(CHART_DB_CACHE).then(function(k){
+      return Promise.all(got.map(function(x){return k.put(x[0],x[1]);})).then(function(){return k.keys();})
+        .then(function(ks){
+          var current=new Set(chartDbEntries().map(function(e){return chartDbUrl(e.u||e.f);}));
+          return Promise.all(ks.filter(function(req){return !current.has(req.url);}).map(function(req){return k.delete(req);}));
+        });
+    });
   }).then(function(){if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();})
   .catch(function(e){alert('เก็บออฟไลน์ไม่สำเร็จ: '+((e&&e.message)||e));})
-  .then(function(){btn.disabled=false;chartDbOfflineState();});
+  .then(chartDbOfflineState);
 }
 document.getElementById('chartDbBtn').onclick=chartDbOffline;
 document.getElementById('chartDbDel').onclick=function(){
   if(!('caches' in window)||!confirm('ลบชาร์ตในแอพที่เก็บไว้ออฟไลน์? (ยังเปิดดูออนไลน์ได้ พิกัดที่ตั้งไว้ยังอยู่)'))return;
   caches.delete(CHART_DB_CACHE).then(chartDbOfflineState);
 };
-/* ---- CHART login (SPD 26 NOV, thread "Login"): built-in charts are stored/served only as AES-256-GCM files
-   ('u' in index.json, format 'ANF1'+IV12+ciphertext). Key = PBKDF2-SHA256(password, enc.salt, enc.iter); the
-   password is checked by decrypting enc.check. Like FalCon2CP: asked on every app open, key kept in memory only
-   (nothing saved; hidden username "AirNavFlow" lets Keychain / Face ID / password manager fill it). Not logged in: no chart data at all (built-in list,
-   imported charts, offline row empty; IMPORT CHART asks for the password). No other UI change (SPD). */
-var chartKey=null,CHART_KEY_LS='fp-chart-key',chartAsked=false,chartWasLocked=true;
+/* ---- CHART login: only entries with an encrypted URL ('u') need a key.
+   enc.check verifies the PBKDF2-derived AES-GCM key. Login is offered only when protected entries exist. */
+var chartKey=null,CHART_KEY_LS='fp-chart-key';
 function chartEnc(){return chartDbIdx&&chartDbIdx.enc||null;}
-function chartLocked(){return !chartKey&&!(chartDbIdx&&!chartDbIdx.enc);}
-/* lock state changed: fill (or keep empty) every chart list */
+function chartLocked(){return !chartKey&&!!chartEnc();}
 function chartLockChanged(){
-  var lk=chartLocked(),lb=document.getElementById('chartLoginBtn');if(lb)lb.hidden=!(lk&&chartEnc());
-  if(chartWasLocked&&!lk){chartWasLocked=false;chartDbMerge();chartRender();chartDbOfflineState();if(typeof cbRender==='function')cbRender();}
+  var lb=document.getElementById('chartLoginBtn');if(lb)lb.hidden=!chartLocked();
+}
+function chartUnlocked(key){
+  chartKey=key;chartLockChanged();chartDbMerge();chartRender();chartDbOfflineState();
 }
 function chartB64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
 function chartOpen(key,buf){
@@ -12255,7 +12282,7 @@ function chartKeyCheck(key){var e=chartEnc();return e?chartOpen(key,chartB64(e.c
 function chartKeyRestore(){
   try{localStorage.removeItem(CHART_KEY_LS);}catch(e){}
   if(chartKey&&chartEnc())return chartKeyCheck(chartKey).catch(function(){chartKey=null;}).then(chartLockChanged);
-  chartLockChanged();return Promise.resolve();
+  chartKey=null;chartLockChanged();return Promise.resolve();
 }
 function chartLogin(pw){
   var e=chartEnc();
@@ -12266,7 +12293,7 @@ function chartLogin(pw){
     .then(function(k){return chartKeyCheck(k).catch(function(){throw new Error('รหัสผ่านไม่ถูกต้อง');});})
     .then(function(k){
       try{if(window.PasswordCredential)navigator.credentials.store(new PasswordCredential({id:'AirNavFlow',password:pw,name:'AirNavFlow'})).catch(function(){});}catch(x){} /* Chrome/Edge save prompt */
-      chartKey=k;chartLockChanged();return k;
+      chartUnlocked(k);return k;
     });
 }
 function chartLoginOpen(){
@@ -12327,7 +12354,7 @@ function chartBio(){
     .then(function(c){
       if(!c)throw new Error('cancel');
       return crypto.subtle.importKey('raw',chartB64(pk.k),{name:'AES-GCM'},false,['decrypt']).then(chartKeyCheck)
-        .then(function(k){chartKey=k;chartLoginClose();chartLockChanged();});
+        .then(function(k){chartUnlocked(k);chartLoginClose();});
     })
     .catch(function(){err.textContent='กด LOGIN (ช่องรหัสว่าง) เพื่อสแกนหน้า/นิ้ว หรือพิมพ์รหัส';})
     .then(function(){chartBusy=false;});
@@ -12342,10 +12369,8 @@ function chartBio(){
   };
   pw.addEventListener('input',function(){var e=chartEnc();if(e&&e.ph&&chartSha(pw.value)===e.ph)chartLoginPw(pw.value,true);});
   d.addEventListener('click',function(ev){if(!ev.target.closest('input,button,label'))chartBio();});
-  /* 🔓 OPEN CHART before IMPORT CHART (SPD 26 NOV 12:38): no login when the app opens; imported charts always work,
-     the built-in charts need this button + password / Face ID; shown only while they are locked */
   document.getElementById('chartLoginBtn').onclick=function(){chartLoginOpen();if(chartPk())chartBio();};
-  chartWasLocked=chartLocked();chartKeyRestore();
+  chartKeyRestore();
 })();
 /* ---- bottom bar (above NAVIGATION TRACKING): DEP Charts | MAP+ENROUTE | ARR Charts (SPD 25 NOV).
    Two charts on the map at once. Each slot holds its own copy of the chart page (independent of the sidebar
@@ -12369,7 +12394,8 @@ function cbRender(){
     }
     document.getElementById('cb'+id+'Prev').disabled=!x||(i<=0&&sl.page<=1);
     document.getElementById('cb'+id+'Next').disabled=!x||(i>=charts.length-1&&sl.page>=np);
-    var sh=document.getElementById('cb'+id+'Show');sh.disabled=!x;sh.checked=!!(x&&sl.show);
+    var canShow=!!x&&(!x.aip||!!(x.geo&&x.geo[(sl.page||1)-1])||!!(chartMeta.items[chartPageKey(x,sl.page||1)]||chartMeta.items[x.key])?.gcp?.length);
+    var sh=document.getElementById('cb'+id+'Show');sh.disabled=!canShow;sh.checked=canShow&&sl.show;
     var op=document.getElementById('cb'+id+'Op');op.value=sl.op;op.disabled=!sl.layer;
     var cs=document.getElementById('ch'+id+'Sel');
     if(cs&&document.activeElement!==cs){
@@ -12381,7 +12407,7 @@ function cbRender(){
       document.getElementById('ch'+id+'Prev').disabled=document.getElementById('cb'+id+'Prev').disabled;
       document.getElementById('ch'+id+'Next').disabled=document.getElementById('cb'+id+'Next').disabled;
       document.getElementById('ch'+id+'View').disabled=document.getElementById('ch'+id+'Geo').disabled=!x;
-      var cw=document.getElementById('ch'+id+'Show');cw.disabled=!x;cw.checked=!!(x&&sl.show);
+      var cw=document.getElementById('ch'+id+'Show');cw.disabled=!canShow;cw.checked=canShow&&sl.show;
       var co=document.getElementById('ch'+id+'Op');co.value=sl.op;co.disabled=!sl.layer;
     }
     document.getElementById('cb'+id+'Minus').hidden=document.getElementById('cb'+id+'Plus').hidden=!(sl.c&&sl.c.nts&&sl.layer);
@@ -12396,10 +12422,12 @@ function cbClear(k){
 /* own copy of chart page n (does not touch the sidebar chart or its saved meta) */
 function cbItem(x,n){
   var c=chartMakeItem({key:x.key,file:x.file,fh:x.fh});
-  if(x.db){c.db=x.db;c.dbU=x.dbU;c.bytesDb=x.bytesDb;c.name=x.name;c.labels=x.labels;c.geo=x.geo;c.ntsIdx=x.ntsIdx;c.pages=x.pages;}
-  else c.pages=x.pages||c.pages;
+  if(x.db){
+    c.db=x.db;c.dbU=x.dbU;c.bytesDb=x.bytesDb;c.name=x.name;c.labels=x.labels;c.geo=x.geo;c.ntsIdx=x.ntsIdx;c.pages=x.pages;
+    c.dbSource=x.dbSource;c.sourcePages=x.sourcePages;c.aip=x.aip;
+  }else c.pages=x.pages||c.pages;
   c.onPage=null;c.url=null;
-  if(c.pages>1)chartPageMeta(c,n);else{c.page=1;if(c.db)chartDbPreset(c,true);}
+  if(c.pages>1||c.sourcePages)chartPageMeta(c,n);else{c.page=1;if(c.db)chartDbPreset(c,true);}
   c.page=n;c.opacity=0.8;return c;
 }
 function cbLoad(c){
@@ -12412,7 +12440,7 @@ function cbApply(k,zoom){
   cbClear(k);var sl=cbSlots[k],x=cbChart(sl.key);cbSave();
   if(!x||!sl.show){cbRender();return Promise.resolve();}
   var c=cbItem(x,sl.page),job=sl.job;
-  if(!(c.gcp&&c.gcp.length>=2)){cbRender();chartRender(x.name+' หน้า '+sl.page+' ยังไม่ตั้งพิกัด กด 📍 SET CHARTs');return Promise.resolve();}
+  if(!(c.gcp&&c.gcp.length>=2)){sl.show=false;cbRender();chartRender(x.aip?'หน้านี้ยังไม่มีพิกัดที่ตรวจสอบแล้ว · กด VIEW เพื่ออ่านชาร์ต':x.name+' หน้า '+sl.page+' ยังไม่ตั้งพิกัด กด 📍 SET CHARTs');return Promise.resolve();}
   cbRender();
   return cbLoad(c).then(function(){
     if(job!==sl.job){URL.revokeObjectURL(c.url);return;}
