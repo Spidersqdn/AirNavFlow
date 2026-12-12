@@ -7848,12 +7848,12 @@ function writeRouteFile(offSel,fmt){
     var a=document.createElement('a');
     var url=URL.createObjectURL(blob);
     a.href=url;
-    a.download=fmt==='set'?'GARMIN.SET':kmzFileName(fmt==='garmin'?'gpx':fmt).replace('Flight_Route_',fmt==='garmin'?'Garmin_Course_':'Flight_Route_');
+    a.download=fmt==='set'?'AirNavFlow.SET':kmzFileName(fmt==='garmin'?'gpx':fmt).replace('Flight_Route_',fmt==='garmin'?'Garmin_Course_':'Flight_Route_');
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     setTimeout(function(){URL.revokeObjectURL(url);},1500);
-    if(fmt==='set')setTimeout(function(){alert('บันทึก GARMIN.SET แล้ว\nเสียบนาฬิกา (ปิดแอปก่อน) > คัดลอกไปที่ GARMIN\\Apps\\Settings\\\nชื่อหลักต้องตรงกับไฟล์ .prg (garmin.prg = GARMIN.SET)\nเปิดแอป > กดค้าง UP > IMPORT GPX');},400);
+    if(fmt==='set')setTimeout(function(){alert('บันทึก AirNavFlow.SET แล้ว\nเสียบนาฬิกา (ปิดแอปก่อน) > คัดลอกไปที่ GARMIN\\Apps\\Settings\\\nชื่อหลักต้องตรงกับไฟล์ .prg (AirNavFlow.prg = AirNavFlow.SET)\nเปิดแอป > กดค้าง UP > IMPORT GPX');},400);
   }).catch(function(e){
     alert('Unable to export '+fmt.toUpperCase()+'.'+(e&&e.message?'\n'+e.message:''));
   });
