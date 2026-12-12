@@ -347,7 +347,7 @@ class AnfTrack {
     }
 
     // Measure each field against the space available below its label: biggest font that fits.
-    // Number fonts (digits, ':' and '-' only) are much bigger; their line height has empty padding,
+    // Number fonts (digits, ':' and '-' only) have empty padding in their line height,
     // so ~75 % of it must fit, and the value is centred in its area.
     function drawMetric(dc, x, top, width, height, label, value) {
         var labelFont = Graphics.FONT_XTINY;
@@ -356,7 +356,7 @@ class AnfTrack {
         var valueHeight = height - labelHeight;
         var numeric = value.find("+") == null;
         var fonts = numeric
-            ? [Graphics.FONT_NUMBER_HOT, Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_NUMBER_MILD,
+            ? [Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_NUMBER_MILD,
                Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_TINY]
             : [Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_TINY];
         var font = labelFont;
@@ -383,30 +383,34 @@ class AnfTrack {
         var tt = (t / 3600).toString() + ":" + ((t / 60) % 60).format("%02d") + ":" + (t % 60).format("%02d");
         var u = Gregorian.utcInfo(Time.now(), Time.FORMAT_SHORT);
         var utc = u.hour.format("%02d") + ":" + u.min.format("%02d");
-        var lx = w * 0.295;
-        var rx = w * 0.705;
-        var cell = w * 0.39;
-        var top = h * 0.345;
-        var middle = h * 0.57;
-        var bottom = h * 0.795;
+        var lx = cx - w * 0.20;
+        var rx = cx + w * 0.20;
+        var cellWidth = w * 0.36;
+        var cy = h / 2;
+        var rowHeight = h * 0.19;
+        var rowInset = h * 0.012;
+        var top = cy - rowHeight;
+        var bottom = cy + rowHeight;
         var footer = h * 0.935;
-        var timerHeight = footer - dc.getFontHeight(Graphics.FONT_XTINY) / 2 - bottom - 4;
+        var timerTop = h * 0.735;
+        var timerBottom = footer - dc.getFontHeight(Graphics.FONT_XTINY) / 2 - rowInset;
         var alt = mBaroFt != null ? mBaroFt : mAltFt;
         var vsi = mVsi == null ? "---" : (mVsi > 0 ? "+" : "") + mVsi.toString();
 
-        drawTape(dc, cx, h / 2, cx - 4);
+        drawTape(dc, cx, cy, cx - 4);
         dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_BLACK);
-        dc.drawText(cx, h * 0.282, Graphics.FONT_LARGE,
+        dc.drawText(cx, h * 0.24, Graphics.FONT_MEDIUM,
             mHdgM == null ? "---°M" : mHdgM.toNumber().format("%03d") + "°M", VC);
 
         dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawLine(w * 0.16, middle - 4, w * 0.84, middle - 4);
-        dc.drawLine(cx, top + 2, cx, bottom - 8);
-        drawMetric(dc, lx, top, cell, middle - top - 5, "GS KT", mGs == null ? "---" : mGs.toNumber().toString());
-        drawMetric(dc, rx, top, cell, middle - top - 5, "BARO ALT FT", alt == null ? "---" : alt.toNumber().toString());
-        drawMetric(dc, lx, middle, cell * 0.95, bottom - middle - 4, "UTC", utc);
-        drawMetric(dc, rx, middle, cell * 0.95, bottom - middle - 4, "VSI FPM", vsi);
-        drawMetric(dc, cx, bottom, w * 0.5, timerHeight, null, tt);
+        dc.drawLine(w * 0.16, cy, w * 0.84, cy);
+        dc.drawLine(cx, top, cx, bottom);
+        var metricHeight = rowHeight - 2 * rowInset;
+        drawMetric(dc, lx, top + rowInset, cellWidth, metricHeight, "GS KT", mGs == null ? "---" : mGs.toNumber().toString());
+        drawMetric(dc, rx, top + rowInset, cellWidth, metricHeight, "BARO ALT FT", alt == null ? "---" : alt.toNumber().toString());
+        drawMetric(dc, lx, cy + rowInset, cellWidth, metricHeight, "UTC", utc);
+        drawMetric(dc, rx, cy + rowInset, cellWidth, metricHeight, "VSI FPM", vsi);
+        drawMetric(dc, cx, timerTop, w * 0.62, timerBottom - timerTop, null, tt);
 
         // next waypoint (green) and REC dot
         if (mNextNm != null) {
