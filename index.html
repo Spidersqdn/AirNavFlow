@@ -2132,7 +2132,7 @@ body.panel-hidden #panelResizer{display:none}
 <section class="offline-panel">
   <div class="offline-head"><b>OFFLINE DATA</b><small id="netStatus">…</small></div>
   <div class="off-row"><span class="off-name">OSM MAP</span><span class="offline-info" id="offlineInfo">…</span><button type="button" id="offlineDl">Download</button><button type="button" id="offlineDel">ลบ</button></div>
-  <div class="off-row"><label for="osmTheme">สีแผนที่ OSM</label><select id="osmTheme"><option value="light">Topo · พื้นขาว</option><option value="dark">Dark Mode</option></select></div>
+  <div class="off-row"><label for="osmTheme">สีแผนที่ OSM</label><select id="osmTheme"><option value="topo">Topo · ภูมิประเทศ</option><option value="light">พื้นขาว</option><option value="dark">Dark Mode</option></select></div>
   <div class="offline-bar" id="offlineBar"><div></div></div>
   <div class="off-row"><span class="off-name">TERRAIN</span><span class="offline-info" id="elevInfo">…</span><button type="button" id="elevDl">Download</button><button type="button" id="elevDel">ลบ</button></div>
   <div class="offline-bar" id="elevBar"><div></div></div>
@@ -4146,11 +4146,100 @@ var offlineBase=L.layerGroup(), offlineInner=null, offlinePM=null, offlineMaxZ=1
 var offlineState={stored:false,bytes:0,savedAt:0,onServer:null,busy:false};
 
 var osmTheme=document.getElementById('osmTheme');
-try{if(localStorage.getItem('fp-osm-theme')==='dark')osmTheme.value='dark';}catch(e){}
+try{
+  var savedOsmTheme=localStorage.getItem('fp-osm-theme');
+  if(savedOsmTheme==='light'||savedOsmTheme==='dark')osmTheme.value=savedOsmTheme;
+}catch(e){}
+
+// Protomaps basemap colors for Thailand's offline vector tiles.
+var osmTopoColors={
+  background: "#faf7ed",
+  earth: "#faf7ed",
+  park_a: "#d6e8c3",
+  park_b: "#c6dfaf",
+  hospital: "#e4dad9",
+  industrial: "#d1dde1",
+  school: "#e4ded7",
+  wood_a: "#c0d9a8",
+  wood_b: "#aacb93",
+  pedestrian: "#e3e0d4",
+  scrub_a: "#e2e8c9",
+  scrub_b: "#d2dfb9",
+  glacier: "#e7e7e7",
+  sand: "#e2e0d7",
+  beach: "#e8e4d0",
+  aerodrome: "#e4ded1",
+  runway: "#a69c90",
+  water: "#92c7df",
+  zoo: "#c6dcdc",
+  military: "#dcdcdc",
+  tunnel_other_casing: "#e0e0e0",
+  tunnel_minor_casing: "#e0e0e0",
+  tunnel_link_casing: "#e0e0e0",
+  tunnel_major_casing: "#e0e0e0",
+  tunnel_highway_casing: "#e0e0e0",
+  tunnel_other: "#d5d5d5",
+  tunnel_minor: "#d5d5d5",
+  tunnel_link: "#d5d5d5",
+  tunnel_major: "#d5d5d5",
+  tunnel_highway: "#d5d5d5",
+  pier: "#e0e0e0",
+  buildings: "#cccccc",
+  minor_service_casing: "#e0e0e0",
+  minor_casing: "#e0e0e0",
+  link_casing: "#e0e0e0",
+  major_casing_late: "#c9ad7e",
+  highway_casing_late: "#b99766",
+  other: "#ebebeb",
+  minor_service: "#ebebeb",
+  minor_a: "#ebebeb",
+  minor_b: "#ffffff",
+  link: "#f6d398",
+  major_casing_early: "#c9ad7e",
+  major: "#f7d69a",
+  highway_casing_early: "#b99766",
+  highway: "#efbe71",
+  railway: "#a7b1b3",
+  boundaries: "#adadad",
+  bridges_other_casing: "#e0e0e0",
+  bridges_minor_casing: "#e0e0e0",
+  bridges_link_casing: "#e0e0e0",
+  bridges_major_casing: "#e0e0e0",
+  bridges_highway_casing: "#e0e0e0",
+  bridges_other: "#ebebeb",
+  bridges_minor: "#ffffff",
+  bridges_link: "#f6d398",
+  bridges_major: "#f7d69a",
+  bridges_highway: "#efbe71",
+  roads_label_minor: "#625e54",
+  roads_label_minor_halo: "#ffffff",
+  roads_label_major: "#5b513e",
+  roads_label_major_halo: "#ffffff",
+  ocean_label: "#38677d",
+  subplace_label: "#58574b",
+  subplace_label_halo: "#fffdf5",
+  city_label: "#383a30",
+  city_label_halo: "#fffdf5",
+  state_label: "#777566",
+  state_label_halo: "#e0e0e0",
+  country_label: "#a3a3a3",
+  address_label: "#91888b",
+  address_label_halo: "#ffffff",
+  pois: {"blue":"#1A8CBD","green":"#20834D","lapis":"#315BCF","pink":"#EF56BA","red":"#F2567A","slategray":"#6A5B8F","tangerine":"#CB6704","turquoise":"#00C3D4"},
+  landcover: {"grassland":"#e5ecd2","barren":"#f3ead4","urban_area":"#ebe7df","farmland":"#edf0d9","glacier":"#f7fcff","scrub":"#dce5c6","forest":"#c4dbaf"}
+};
 
 function refreshOfflineStyle(){
   if(!offlinePM)return;
-  var layer=protomapsL.leafletLayer({url:offlinePM,flavor:osmTheme.value,lang:'th',maxDataZoom:offlineMaxZ});
+  var options={url:offlinePM,lang:'th',maxDataZoom:offlineMaxZ};
+  if(osmTheme.value==='topo'){
+    options.backgroundColor=osmTopoColors.background;
+    options.paintRules=protomapsL.paintRules(osmTopoColors);
+    options.labelRules=protomapsL.labelRules(osmTopoColors,'th');
+  }else{
+    options.flavor=osmTheme.value;
+  }
+  var layer=protomapsL.leafletLayer(options);
   if(osmTheme.value==='light'){
     layer.backgroundColor='#ffffff';
     layer.paintRules.forEach(function(rule){
