@@ -126,6 +126,7 @@ function buildSandbox() {
     'esc', 'dms', 'dm',
     'parseCoordInput', 'formatDDM', 'formatDigitsInput', 'formatDDMInput',
     'parseMetar', 'rwyWindComponents', 'densityAltitudeFt', 'windTriangle',
+    'normalizeBearing', 'smoothBearing', 'rotateMapDelta',
     'destinationPoint', 'sectorPoints',
     'notamCorridor', 'notamCoordToLL', 'notamField', 'notamEndMs', 'notamExpired',
     'parseOneNotam', 'splitNotams',
@@ -552,4 +553,22 @@ test('windTriangle E6B accuracy (WCA, HDG, GS, wraparound, and WIND>TAS)', () =>
   assert.equal(bad.gs, 0);
   const badHead = app.windTriangle(50, 0, 0, 55);
   assert.equal(badHead.unflyable, true);
+});
+
+test('North Up / Track Up bearing helpers and screen-to-map delta rotation', () => {
+  assert.equal(app.normalizeBearing(370), 10);
+  assert.equal(app.normalizeBearing(-15), 345);
+  assert.ok(Number.isNaN(app.normalizeBearing('')));
+
+  // Shortest-arc smoothing across 359° <-> 001°
+  assert.ok(Math.abs(app.smoothBearing(350, 10, 0.5) - 0) < 1e-6);
+  assert.ok(Math.abs(app.smoothBearing(10, 350, 0.5) - 0) < 1e-6);
+
+  // Heading East (090°): map rotates -90° CCW so East is UP;
+  // tapping/dragging UP on screen (0, -100) maps to +East (+100, 0) in Leaflet pane coords
+  const [rx, ry] = app.rotateMapDelta(0, -100, 90);
+  assert.ok(Math.abs(rx - 100) < 1e-6 && Math.abs(ry) < 1e-6);
+  // Heading South (180°): dragging UP (0, -100) maps to +South (0, +100)
+  const [sx, sy] = app.rotateMapDelta(0, -100, 180);
+  assert.ok(Math.abs(sx) < 1e-6 && Math.abs(sy - 100) < 1e-6);
 });

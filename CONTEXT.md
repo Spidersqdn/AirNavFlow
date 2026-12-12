@@ -95,6 +95,7 @@ tests/                test_app.mjs (Node) + test_python.py (unittest), run by ci
 ## 6. App features (where things are)
 - **Map:** Leaflet + Protomaps vector (MAP_MAXZOOM 13) from DataBase pmtiles, satellite online.
   Contour (ft) drawn client-side from elevation.pmtiles: 500 ft z10-11, 200 ft z12, 100 ft z13+.
+  Top-left controls: Zoom | Night Mode (`fp-night-mode-v1`) | North Up / Track Up compass (`OrientCtl`, `fp-map-orient-v1`, v222).
 - **Map tap** (On MAP): point + popup Add ROUTE / Add Off-ROUTE W.Pt / CANCEL. Long-press: Lat/Long,
   Radial/DME, elevation, Add buttons, 📋 COPY. Off-route add buttons always named "Add Off-ROUTE W.Pt".
 - **Left panel tabs** AIRPORT / LAT/LONG / RADIAL/DME: Add ROUTE | BACK TRACK | Add Off-ROUTE W.Pt.
