@@ -48,7 +48,7 @@ tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not commit
 - **Master copies of AD.txt, RWY.txt, สนามบิน ทบ.txt are in DataBase/CoWork. Edit there only.**
   AirNavFlow `cowork-sync.yml` copies them to `data/` every 6 h (backup). App load order:
   CoWork -> offline cache -> `data/`.
-- AirNavFlow-only data in `data/`: `มทบ.txt`, `CSAR.txt`, `ผบ.ฝูง.txt`.
+- Encrypted POC contacts in `DataBase/AirNavFlow/poc/*.txt.enc`: `มทบ.txt`, `CSAR.txt`, `ผบ.ฝูง.txt` (encrypted with the same `CHART_KEY` + `charts/enc.json`; unlocked in memory by 🔓 LOGIN; cached encrypted in `fp-poc-enc-v1`).
 - AIP data embedded as JS constants in index.html: `AIRSPACES_DB`, `VTBD_*_REPORTING_POINTS`,
   `NOTAM_DB`. Enroute AMDT 09/26, airspace 01 OCT 2026. Source https://aip.caat.or.th/ (public).
 - Charts: SPD rule: imported user chart files are NOT stored in the app; read from the picked
@@ -57,9 +57,9 @@ tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not commit
 - Offline place search: index used only when offline AND map downloaded. Online search =
   ICAO -> Nominatim; index only as backup.
 - Copyright caution: repos are public (charts, AIP).
-- CHART login (v178): built-in charts are stored + served only encrypted (`<file>.enc`, AES-256-GCM,
-  key = PBKDF2(password, index.json `enc`)). Password = DataBase secret CHART_KEY. Built-in
-  charts need 🔓 LOGIN (password / Face ID); imported charts always work; no login at app open.
+- CHART & POC login (v178/v218): built-in charts (`charts/*.enc`) + POC contacts (`poc/*.txt.enc`)
+  are stored + served only encrypted (AES-256-GCM, key = PBKDF2(password, index.json `enc`)).
+  Password = DataBase secret CHART_KEY. Need 🔓 LOGIN (password / Face ID); imported charts always work; no login at app open.
 
 ## 4. Deploy and automation (all GitHub Actions, no AI needed)
 | Workflow | Repo | When | Does |
