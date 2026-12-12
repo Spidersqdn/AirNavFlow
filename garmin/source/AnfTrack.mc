@@ -17,6 +17,10 @@ import Toybox.WatchUi;
 const MAX_PATH = 600;
 const MAG_VAR = -0.6;   // deg, + = East. Central Thailand ~0.6 W [Unverified: check current AIP/WMM]
 
+const TRACK_PARAMETERS = 0;
+const TRACK_WAYPOINT = 1;
+const TRACK_AIRPORT = 2;
+
 class AnfTrack {
     var mOn = false;        // TRACK running
     var mRoute = true;      // draw flown track on MAP
@@ -35,6 +39,10 @@ class AnfTrack {
     var mHdgM = null;       // heading, degrees magnetic
     var mWpts = [];         // route from Settings: [[name, lat, lon], ...]
     var mOff = [];          // off-route Wpts (after '|'): [[name, lat, lon], ...]
+    var mPage = TRACK_PARAMETERS;
+    var mTrackAirport = null;
+    var mHsiAirport = null; // selected airport [ICAO, name, lat, lon, ...]
+    var mHsiOrigin = null;  // direct-to leg origin
     var mNext = 0;          // index of the next waypoint
     var mNextNm = null;
     var mLat = null;        // last position
@@ -219,9 +227,11 @@ class AnfTrack {
         // off-route Wpts: blue triangles
         for (var k = 0; k < mOff.size(); k++) {
             var o = mOff[k];
-            var ox = cx + (o[2] - lon0) * kx;
-            var oy = cy - (o[1] - lat0) * ky;
-            if ((ox - cx) * (ox - cx) + (oy - cy) * (oy - cy) > cx * cx) { continue; }
+            var east = (o[2] - lon0) * kx;
+            var north = (o[1] - lat0) * ky;
+            var ox = cx + mapRight(east, north);
+            var oy = cy - mapUp(east, north);
+            if (ox < -8 || ox > dc.getWidth() + 8 || oy < -8 || oy > dc.getHeight() + 8) { continue; }
             dc.setColor(nc(Graphics.COLOR_BLUE), Graphics.COLOR_TRANSPARENT);
             dc.fillPolygon([[ox, oy - 8], [ox - 7, oy + 5], [ox + 7, oy + 5]]);
             dc.drawText(ox + 9, oy - 10, Graphics.FONT_XTINY, o[0], Graphics.TEXT_JUSTIFY_LEFT);
@@ -232,8 +242,10 @@ class AnfTrack {
         var py = null;
         for (var i = 0; i < mWpts.size(); i++) {
             var w = mWpts[i];
-            var qx = cx + (w[2] - lon0) * kx;
-            var qy = cy - (w[1] - lat0) * ky;
+            var nextEast = (w[2] - lon0) * kx;
+            var nextNorth = (w[1] - lat0) * ky;
+            var qx = cx + mapRight(nextEast, nextNorth);
+            var qy = cy - mapUp(nextEast, nextNorth);
             if (px != null) {
                 dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
                 dc.drawLine(px, py, qx, qy);
@@ -256,12 +268,16 @@ class AnfTrack {
         dc.setColor(nc(Graphics.COLOR_PINK), Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(3);
         var p = mPath[0];
-        var px = cx + (p[1] - lon0) * kx;
-        var py = cy - (p[0] - lat0) * ky;
+        var east = (p[1] - lon0) * kx;
+        var north = (p[0] - lat0) * ky;
+        var px = cx + mapRight(east, north);
+        var py = cy - mapUp(east, north);
         for (var i = 1; i < mPath.size(); i++) {
             p = mPath[i];
-            var qx = cx + (p[1] - lon0) * kx;
-            var qy = cy - (p[0] - lat0) * ky;
+            var nextEast = (p[1] - lon0) * kx;
+            var nextNorth = (p[0] - lat0) * ky;
+            var qx = cx + mapRight(nextEast, nextNorth);
+            var qy = cy - mapUp(nextEast, nextNorth);
             dc.drawLine(px, py, qx, qy);
             px = qx;
             py = qy;
@@ -292,7 +308,7 @@ class AnfTrack {
     }
 
     // heading tape on the top of the bezel, rotates with heading; pointer at 12 o'clock
-    function drawTape(dc, cx, cy, r) {
+    function drawTape(dc, cx, cy, r, targetBrg) {
         var VC = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         var hd = mHdgM == null ? 0 : mHdgM;
         var base = (hd / 5).toNumber() * 5;
@@ -314,13 +330,13 @@ class AnfTrack {
         dc.fillPolygon([[cx, py], [cx - 7, py + 18], [cx + 7, py + 18]]);
 
         //    next waypoint arrow (green, orange when beyond +-70 deg and clamped to the tape edge)
-        if (mNextBrg != null && mHdgM != null) {
-            var rel = mNextBrg - (mHdgM + MAG_VAR);
+        if (targetBrg != null && mHdgM != null) {
+            var rel = targetBrg - (mHdgM + MAG_VAR);
             while (rel > 180) { rel -= 360; }
             while (rel < -180) { rel += 360; }
             var edge = rel > 70 || rel < -70;
-            if (rel > 70) { rel = 70; }
-            if (rel < -70) { rel = -70; }
+            if (mPage != TRACK_AIRPORT && rel > 70) { rel = 70; }
+            if (mPage != TRACK_AIRPORT && rel < -70) { rel = -70; }
             var ar = Math.toRadians(rel);
             var sx2 = Math.sin(ar);
             var cy2 = Math.cos(ar);
@@ -328,7 +344,16 @@ class AnfTrack {
             var ty = cy - (r - 4) * cy2;
             var bx = cx + (r - 30) * sx2;
             var by = cy - (r - 30) * cy2;
-            dc.setColor(nc(edge ? Graphics.COLOR_ORANGE : Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);
+            if (mPage == TRACK_AIRPORT && edge) {
+                var limit = Math.toRadians(rel < 0 ? -70 : 70);
+                var ax = cx + (r - 18) * Math.sin(limit);
+                var ay = cy - (r - 18) * Math.cos(limit);
+                tx = ax + 12 * sx2;
+                ty = ay - 12 * cy2;
+                bx = ax - 12 * sx2;
+                by = ay + 12 * cy2;
+            }
+            dc.setColor(nc(edge && mPage != TRACK_AIRPORT ? Graphics.COLOR_ORANGE : Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);
             dc.fillPolygon([[tx, ty], [bx + 9 * cy2, by + 9 * sx2], [bx - 9 * cy2, by - 9 * sx2]]);
         }
 
@@ -374,7 +399,7 @@ class AnfTrack {
         dc.drawText(x, valueTop + valueHeight / 2, font, value, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    function draw(dc) {
+    function draw(dc, airport) {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var cx = w / 2;
@@ -392,25 +417,62 @@ class AnfTrack {
         var top = cy - rowHeight;
         var bottom = cy + rowHeight;
         var footer = h * 0.935;
-        var timerTop = h * 0.735;
-        var timerBottom = footer - dc.getFontHeight(Graphics.FONT_XTINY) / 2 - rowInset;
+        var utcTop = h * 0.735;
+        var utcBottom = footer - dc.getFontHeight(Graphics.FONT_XTINY) / 2 - rowInset;
         var alt = mBaroFt != null ? mBaroFt : mAltFt;
         var vsi = mVsi == null ? "---" : (mVsi > 0 ? "+" : "") + mVsi.toString();
 
-        drawTape(dc, cx, cy, cx - 4);
+        var targetNm = mNextNm;
+        var targetBrg = mNextBrg;
+        var target = mNext < mWpts.size() ? mWpts[mNext] : null;
+        var title = mHdgM == null ? "---°M" : mHdgM.toNumber().format("%03d") + "°M";
+        if (mPage == TRACK_AIRPORT) {
+            target = airport == null ? null : [airport[0], airport[2], airport[3]];
+            title = target == null ? "NO AIRPORT" : target[0];
+            targetNm = null;
+            targetBrg = null;
+            if (target != null && mLat != null && mLon != null) {
+                targetNm = nm(mLat, mLon, target[1], target[2]);
+                targetBrg = brg(mLat, mLon, target[1], target[2]);
+            }
+        } else if (mPage == TRACK_WAYPOINT) {
+            title = target == null ? "NO ROUTE" : target[0];
+        }
+        drawTape(dc, cx, cy, cx - 4, targetBrg);
         dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_BLACK);
-        dc.drawText(cx, h * 0.24, Graphics.FONT_MEDIUM,
-            mHdgM == null ? "---°M" : mHdgM.toNumber().format("%03d") + "°M", VC);
+        dc.drawText(cx, h * 0.24, mPage == TRACK_PARAMETERS ? Graphics.FONT_MEDIUM : Graphics.FONT_SMALL, title, VC);
 
         dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
         dc.drawLine(w * 0.16, cy, w * 0.84, cy);
         dc.drawLine(cx, top, cx, bottom);
         var metricHeight = rowHeight - 2 * rowInset;
+        if (mPage != TRACK_PARAMETERS) {
+            var bearing = "---";
+            var distance = "---";
+            var ttg = "--:--";
+            var eta = "--:--";
+            if (targetNm != null && mLat != null && target != null) {
+                bearing = brg(target[1], target[2], mLat, mLon).toNumber().format("%03d");
+                distance = targetNm.format("%.1f");
+                if (mGs != null && mGs > 5) {
+                    var sec = (targetNm / mGs * 3600).toNumber();
+                    ttg = (sec / 60).toString() + ":" + (sec % 60).format("%02d");
+                    var arrival = (u.hour * 3600 + u.min * 60 + u.sec + sec) % 86400;
+                    eta = (arrival / 3600).format("%02d") + ":" + ((arrival / 60) % 60).format("%02d");
+                }
+            }
+            drawMetric(dc, lx, top + rowInset, cellWidth, metricHeight, "BRG", bearing);
+            drawMetric(dc, rx, top + rowInset, cellWidth, metricHeight, "TTG", ttg);
+            drawMetric(dc, lx, cy + rowInset, cellWidth, metricHeight, "NM", distance);
+            drawMetric(dc, rx, cy + rowInset, cellWidth, metricHeight, "ETA", eta);
+            drawMetric(dc, cx, utcTop, w * 0.62, footer - utcTop, "UTC", utc);
+            return;
+        }
         drawMetric(dc, lx, top + rowInset, cellWidth, metricHeight, "GS KT", mGs == null ? "---" : mGs.toNumber().toString());
         drawMetric(dc, rx, top + rowInset, cellWidth, metricHeight, "BARO ALT FT", alt == null ? "---" : alt.toNumber().toString());
-        drawMetric(dc, lx, cy + rowInset, cellWidth, metricHeight, "UTC", utc);
+        drawMetric(dc, lx, cy + rowInset, cellWidth, metricHeight, "TIMER", tt);
         drawMetric(dc, rx, cy + rowInset, cellWidth, metricHeight, "VSI FPM", vsi);
-        drawMetric(dc, cx, timerTop, w * 0.62, timerBottom - timerTop, null, tt);
+        drawMetric(dc, cx, utcTop, w * 0.62, utcBottom - utcTop, "UTC", utc);
 
         // next waypoint (green) and REC dot
         if (mNextNm != null) {
@@ -444,21 +506,29 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         var id = item.getId();
         var previous = mV.activePage();
         WatchUi.popView(WatchUi.SLIDE_DOWN);
-        if (id == :paper) {
-            gPaperOn = !gPaperOn;
+        if (id == :northUp || id == :trackUp) {
+            mV.mTrackUp = id == :trackUp;
+            Application.Storage.setValue("trackUp", mV.mTrackUp);
+        } else if (id == :nativeOrientation) {
+            if (WatchUi has :showToast) { WatchUi.showToast("Watch settings > Map > Orientation", {}); }
+        } else if (id == :paper) {
+            mV.mAirspaceMap = true;
+            gPaperOn = true;
             Application.Storage.setValue("paper", gPaperOn);
         } else if (id == :night) {
             setNight(!gNight);
-        } else if (id == :touch) {
-            gTouch = !gTouch;
-            Application.Storage.setValue("touch", gTouch);
-            if (mV.usesGarminMap()) { mV.setMapBrowse(gTouch); }
+        } else if (id == :nextWpt) {
+            mV.mTrk.mHsiAirport = null;
+            mV.mTrk.mHsiOrigin = null;
+        } else if (id == :nearest) {
+            mV.showNearest();
+            return;
         } else if (id == :importGpx) {
             mV.importGpx();
         } else if (id == :browseMap) {
             mV.centerMap();
         } else if (id == :map) {
-            mV.mAirspaceMap = !mV.mAirspaceMap;
+            mV.mAirspaceMap = false;
         } else if (id == :export) {
             mV.mTrk.save();
         } else if (id == :reset) {
@@ -472,17 +542,25 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
 
 function anfMenu(v) {
     var m = new WatchUi.Menu2({ :title => "AirNavFlow" });
-    m.addItem(new WatchUi.MenuItem("IMPORT GPX", "Load USB settings", :importGpx, {}));
-    m.addItem(new WatchUi.ToggleMenuItem("TOUCH", "In AirNavFlow", :touch, gTouch, {}));
-    if (v.isBrowsingMap()) {
-        m.addItem(new WatchUi.MenuItem("CENTER GPS", "back to own position", :browseMap, {}));
+    if (v.usesGarminMap()) {
+        m.addItem(new WatchUi.MenuItem("Orientation", "Watch settings > Map", :nativeOrientation, {}));
+    } else if (v.mMode == 0) {
+        m.addItem(new WatchUi.MenuItem("North Up", v.mTrackUp ? null : "Selected", :northUp, {}));
+        m.addItem(new WatchUi.MenuItem("Track Up", v.mTrackUp ? "Selected" : null, :trackUp, {}));
     }
     if (v.mMode == 0 && !gNight) {
-        m.addItem(new WatchUi.MenuItem(v.mAirspaceMap ? "GARMIN MAP" : "AIRSPACE MAP", null, :map, {}));
+        m.addItem(new WatchUi.MenuItem("TOPO MAP", null, :paper, {}));
+        m.addItem(new WatchUi.MenuItem("GARMIN MAP", null, :map, {}));
+        if (v.isBrowsingMap()) {
+            m.addItem(new WatchUi.MenuItem("CENTER GPS", null, :browseMap, {}));
+        }
+    } else if (v.mMode == 4) {
+        m.addItem(new WatchUi.MenuItem("NEXT WAYPOINT", null, :nextWpt, {}));
     }
-    if (v.mMode == 0 && v.mAirspaceMap && !gNight) {
-        m.addItem(new WatchUi.ToggleMenuItem("TOPO MAP", "white, TopoActive-like", :paper, gPaperOn, {}));
+    if (v.mMode == 0 || v.mMode == 3 || v.mMode == 4) {
+        m.addItem(new WatchUi.MenuItem("NEAREST", null, :nearest, {}));
     }
+    m.addItem(new WatchUi.MenuItem("IMPORT GPX", "Load USB settings", :importGpx, {}));
     m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
     if (v.mMode == 3) {
         m.addItem(new WatchUi.MenuItem("EXPORT", "save to Garmin Connect", :export, {}));

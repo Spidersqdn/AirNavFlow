@@ -157,9 +157,9 @@ tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not commit
 
 ### Garmin watch app (`garmin/`, 2026-12)
 - `garmin/` = USB .prg for fenix 7 Sapphire Solar (fenix7) + 7 Pro family; `garmin-iq/` = Store Beta (own app ID, 35 map watches, same source via monkey.jungle). SPD builds on Windows 11.
-- Pages (START order): MAP > TRACK (D2 style) > HSI (D2 style, Black Hawk) > NEAREST > INFO. Hold UP = menu (TOPO MAP, GARMIN MAP, CENTER GPS, IMPORT GPX, TOUCH, NIGHT MODE, SYNC DATA, EXPORT/RESET on TRACK).
+- Watch pages cycle MAP → TRACK → HSI. Swipe vertically within TRACK (Parameters / Next Waypoint / Nearest Airport) or HSI (compass / NAV DATA). Hold UP → NEAREST opens the scrollable airport list. Selection sets the target from HSI or TRACK page 3 and opens INFO elsewhere. BACK returns to the caller. See `garmin/README.md`.
 - Data: SYNC pulls `data/garmin-airports.json` (airports + AIRSPACES_DB). For sideloads, web EXPORT > WATCH .SET (or `garmin/gpx-import.html` from GPX) makes `GARMIN.SET` for USB transfer to `GARMIN/Apps/Settings`; hold UP > IMPORT GPX. The existing `route` property accepts EXPORT GARMIN text.
-- MAP = app's own map (AnfBase.mc: Natural Earth base + AWS terrain contours every 500 ft, `tools/garmin_basemap.py`), **TOPO MAP** white TopoActive-like style is default (toggle saved). Airspace, airports, route, off-route, blinking own-ship dot. Optional GARMIN MAP (device map, airspace as dots, Touch Map Only works). Night mode = red on black on all pages. HSI: TL GS, TR nearest off-route Wpt, BL next Wpt, BR TTG.
+- TOPO MAP supports North Up and Track Up with own ship one third above the lower edge. GARMIN MAP overlays airports, dotted airspace and the imported ROUTE on device cartography. Native orientation is set on the watch. HSI DTK is active-leg course, TRK is ground track, both magnetic. CDI full scale ±2 NM.
 
 #### Handoff — 2026-12-11 (Thailand)
 - PR #191–#205 merged: GARMIN export, pages, HSI/Night, own map + contours + TOPO MAP, WATCH .SET export (v207), build fix, garmin-iq Store build, page order.

@@ -1,3 +1,4 @@
+import Toybox.System;
 // AirNavFlow watch app (fenix 7 Pro): nearest airports with BRG/DIST, airport info (RWY, freq, navaids)
 // and an onboard Garmin map with a separate schematic for airspace.
 // Data: data/garmin-airports.json on the AirNavFlow Pages site, synced before flight, kept in Storage for offline use.
@@ -8,7 +9,6 @@ import Toybox.WatchUi;
 
 // ---------- night mode (whole app): every colour becomes a dim red, black stays black ----------
 var gNight = false;
-var gTouch = true;
 var gPaperOn = true;    // TOPO MAP (default on, saved)
 var gPaper = false;     // true only while the own MAP page is drawn cream (not in night mode)
 
@@ -48,8 +48,6 @@ class AnfApp extends Application.AppBase {
     function onStart(state) {
         var n = Application.Storage.getValue("night");
         gNight = n != null && n;
-        var touch = Application.Storage.getValue("touch");
-        gTouch = touch != false;
         var pv = Application.Storage.getValue("paper"); gPaperOn = (pv == null) ? true : (pv == true);
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPos));
     }
@@ -98,23 +96,47 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     // System > Touch > General Use > Map Only. Drag/tap/swipe go to the native map (pan / zoom).
     // On the AIRSPACE MAP a tap on an airport / Wpt opens the info box in the lower third.
     function onTap(evt) {
-        if (!gTouch) { return true; }
         if (mV.isBrowsingMap()) { mV.mMapMoved = true; return false; }
         if (mV.usesGarminMap()) { return false; }
         var c = evt.getCoordinates();
         return mV.onTapAt(c[0], c[1]);
     }
 
+    var mDragY = null;
     function onDrag(evt) {
-        if (!gTouch) { return true; }
+        if (mV.mMode == 1) {
+            var y = evt.getCoordinates()[1];
+            if (evt.getType() != WatchUi.DRAG_TYPE_START && mDragY != null) {
+                var height = System.getDeviceSettings().screenHeight;
+                mV.scrollNearest((mDragY - y) / (height * NEAR_ROW_FRACTION));
+            }
+            mDragY = evt.getType() == WatchUi.DRAG_TYPE_STOP ? null : y;
+            return true;
+        }
         if (mV.isBrowsingMap()) { mV.mMapMoved = true; }
         return false;
     }
 
     function onSwipe(evt) {
-        if (!gTouch) { return true; }
         if (mV.isBrowsingMap()) { mV.mMapMoved = true; return false; }
         var dir = evt.getDirection();
+        if (mV.mMode == 1) {
+            if (dir == WatchUi.SWIPE_UP || dir == WatchUi.SWIPE_DOWN) {
+                mV.scrollNearest(dir == WatchUi.SWIPE_UP ? 1 : -1);
+            } else if (dir == WatchUi.SWIPE_RIGHT) { mV.leaveNearest(); }
+            return true;
+        }
+        if (mV.mMode == 4 && (dir == WatchUi.SWIPE_UP || dir == WatchUi.SWIPE_DOWN)) {
+            mV.mHsiDataPage = !mV.mHsiDataPage;
+            WatchUi.requestUpdate();
+            return true;
+        }
+        if (mV.mMode == 3 && (dir == WatchUi.SWIPE_UP || dir == WatchUi.SWIPE_DOWN)) {
+            var step = dir == WatchUi.SWIPE_UP ? 1 : 2;
+            mV.mTrk.mPage = (mV.mTrk.mPage + step) % 3;
+            WatchUi.requestUpdate();
+            return true;
+        }
         if (dir == WatchUi.SWIPE_LEFT || dir == WatchUi.SWIPE_RIGHT) {
             if (mV.mMode == 2) {
                 if (dir == WatchUi.SWIPE_RIGHT) { mV.closeAirport(); }
@@ -128,7 +150,8 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     // BACK: map moved by touch -> back to GPS position; info box open -> close it; otherwise leave the app
     function onBack() {
-        if (mV.closeAirport()) { return true; }
+        if (mV.closeAirport() || mV.leaveNearest()) { return true; }
+        if (mV.mMode != 0) { mV.showMap(); return true; }
         if (mV.isBrowsingMap() && mV.mMapMoved) {
             mV.centerMap();
             return true;
@@ -145,8 +168,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             return true;
         }
         if ((key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP) && mV.mMode != 0) {
-            mV.showMap();
-            return true;
+            return onBack();
         }
         return false;
     }

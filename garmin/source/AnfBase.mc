@@ -52,11 +52,15 @@ class AnfBase {
                     dc.setColor(nc(ln[0] % 50 == 0 ? 0xAAAA55 : 0x555500), Graphics.COLOR_TRANSPARENT);
                     dc.setPenWidth(1);
                 }
-                var px = cx + (ln[2] - lon1000) * sx;
-                var py = cy - (ln[1] - lat1000) * sy;
+                var east = (ln[2] - lon1000) * sx;
+                var north = (ln[1] - lat1000) * sy;
+                var px = cx + mapRight(east, north);
+                var py = cy - mapUp(east, north);
                 for (var j = 3; j + 1 < ln.size(); j += 2) {
-                    var qx = cx + (ln[j + 1] - lon1000) * sx;
-                    var qy = cy - (ln[j] - lat1000) * sy;
+                    var nextEast = (ln[j + 1] - lon1000) * sx;
+                    var nextNorth = (ln[j] - lat1000) * sy;
+                    var qx = cx + mapRight(nextEast, nextNorth);
+                    var qy = cy - mapUp(nextEast, nextNorth);
                     if (!((px < 0 && qx < 0) || (py < 0 && qy < 0) || (px > w && qx > w) || (py > h && qy > h))) {
                         dc.drawLine(px, py, qx, qy);
                     }
@@ -150,11 +154,15 @@ class AnfBase {
         dc.setPenWidth(pen);
         for (var i = 0; i < lines.size(); i++) {
             var ln = lines[i] as Array<Number>;
-            var px = cx + (ln[1] - lon1000) * sx;
-            var py = cy - (ln[0] - lat1000) * sy;
+            var east = (ln[1] - lon1000) * sx;
+            var north = (ln[0] - lat1000) * sy;
+            var px = cx + mapRight(east, north);
+            var py = cy - mapUp(east, north);
             for (var j = 2; j + 1 < ln.size(); j += 2) {
-                var qx = cx + (ln[j + 1] - lon1000) * sx;
-                var qy = cy - (ln[j] - lat1000) * sy;
+                var nextEast = (ln[j + 1] - lon1000) * sx;
+                var nextNorth = (ln[j] - lat1000) * sy;
+                var qx = cx + mapRight(nextEast, nextNorth);
+                var qy = cy - mapUp(nextEast, nextNorth);
                 // skip segments fully outside the screen
                 if (!((px < 0 && qx < 0) || (py < 0 && qy < 0) || (px > w && qx > w) || (py > h && qy > h))) {
                     dc.drawLine(px, py, qx, qy);
@@ -175,8 +183,10 @@ class AnfBase {
         for (var i = 0; i < t.size(); i++) {
             var p = t[i] as Array;
             if (p[3] > maxRank) { continue; }
-            var x = cx + (p[2] - lon1000) * sx;
-            var y = cy - (p[1] - lat1000) * sy;
+            var east = (p[2] - lon1000) * sx;
+            var north = (p[1] - lat1000) * sy;
+            var x = cx + mapRight(east, north);
+            var y = cy - mapUp(east, north);
             if (x < 0 || y < 0 || x > dc.getWidth() || y > dc.getHeight()) { continue; }
             dc.fillCircle(x, y, 2);
             dc.drawText(x + 4, y - 9, Graphics.FONT_XTINY, p[0], Graphics.TEXT_JUSTIFY_LEFT);

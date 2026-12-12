@@ -1,3 +1,4 @@
+import Toybox.System;
 import Toybox.Application;
 import Toybox.Communications;
 import Toybox.Graphics;
@@ -11,9 +12,18 @@ const ANF_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin-airports.js
 const NM_R = 3440.065;
 const RANGES = [5, 10, 20, 40, 80];
 const N_NEAR = 6;
-const NEAR_TOP = 44;
-const NEAR_ROW_HEIGHT = 30;
+
+const NEAR_VISIBLE = 3;
+const NEAR_ROW_FRACTION = 0.255;
+const NEAR_TOP_FRACTION = 0.18;
+const MAP_SHIP_Y = 2.0 / 3.0;
 const TOPO_CREAM = 0xF5EEDC;
+
+// Rotation from local east/north to screen right/up, shared by every map layer.
+var gMapCos = 1.0;
+var gMapSin = 0.0;
+function mapRight(east, north) { return east * gMapCos - north * gMapSin; }
+function mapUp(east, north) { return east * gMapSin + north * gMapCos; }
 
 class AnfView extends WatchUi.View {
     var mAps = [];      // [icao, name, lat, lon, elev, [[key, value], ...]]
@@ -22,16 +32,22 @@ class AnfView extends WatchUi.View {
     var mStatus = "";
     var mLat = null;
     var mLon = null;
+    var mTrackUp = false;
+    var mLastTrack = 0.0;
+    var mMapAngle = 0.0;
     var mHdg = null;    // degrees true, only when moving
     var mGsKt = 0.0;
     var mMode = 0;      // 0 MAP, 1 NEAREST, 2 INFO, 3 TRACK, 4 HSI
     var mTrk = null;
+    var mHsiDataPage = false;
     var mTimer = null;
     var mBlink = true;  // own-ship dot on MAP
     var mRange = 2;     // index in RANGES
     var mSel = 0;       // selected row in NEAREST
     var mInfoIcao = null; // pin the selected airport even as GPS changes the nearest list
     var mScroll = 0;    // first line in INFO
+    var mNearFrom = 0;
+    var mNearFirst = 0.0;
     var mNear = [];     // [[apIndex, nm, brg], ...] nearest first
     var mPick = null;   // tapped point on MAP: [kind "AD"|"WPT"|"OFF", index]
     var mProj = null;   // last MAP projection [cx, cy, kx, ky] for tap hit-test
@@ -41,6 +57,7 @@ class AnfView extends WatchUi.View {
 
     function initialize() {
         View.initialize();
+        mTrackUp = Application.Storage.getValue("trackUp") == true;
         mTrk = new AnfTrack();
         loadStore();
         mTimer = new Timer.Timer();
@@ -129,6 +146,7 @@ class AnfView extends WatchUi.View {
         if (info.heading != null && mGsKt > 5) {
             mHdg = Math.toDegrees(info.heading);
             if (mHdg < 0) { mHdg += 360; }
+            mLastTrack = mHdg;
         } else {
             mHdg = null;
         }
@@ -206,14 +224,6 @@ class AnfView extends WatchUi.View {
 
     var mMapMoved = false;
 
-    function setMapBrowse(on as Boolean) as Void {
-        if (mGarminMap == null) { return; }
-        mGarminMap.setMapMode(on ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
-        mMapMoved = false;
-        mGarminMap.setRange();
-        WatchUi.requestUpdate();
-    }
-
     // back to own position after panning by touch (map stays in touch mode)
     function centerMap() as Void {
         mMapMoved = false;
@@ -233,10 +243,10 @@ class AnfView extends WatchUi.View {
 
     function movePage(dir) {
         var previous = activePage();
-        var next = [3, 0, 1, 4, 1];
-        var back = [1, 4, 1, 0, 3];
         mPick = null;
-        mMode = dir > 0 ? next[mMode] : back[mMode];
+        if (mMode == 0) { mMode = dir > 0 ? 3 : 4; }
+        else if (mMode == 3) { mMode = dir > 0 ? 4 : 0; }
+        else if (mMode == 4) { mMode = dir > 0 ? 0 : 3; }
         changePage(previous);
     }
 
@@ -246,9 +256,46 @@ class AnfView extends WatchUi.View {
         changePage(previous);
     }
 
+    function showNearest() {
+        var previous = activePage();
+        mNearFrom = mMode;
+        mMode = 1;
+        mSel = 0;
+        mNearFirst = 0.0;
+        calcNear();
+        changePage(previous);
+    }
+
+    function leaveNearest() {
+        if (mMode != 1) { return false; }
+        var previous = activePage();
+        mMode = mNearFrom;
+        changePage(previous);
+        return true;
+    }
+
+    function scrollNearest(rows) {
+        var last = mNear.size() - NEAR_VISIBLE;
+        if (last < 0) { last = 0; }
+        mNearFirst += rows;
+        if (mNearFirst < 0) { mNearFirst = 0.0; }
+        if (mNearFirst > last) { mNearFirst = last; }
+        mSel = mNearFirst.toNumber();
+        WatchUi.requestUpdate();
+    }
+
     function openAirport(row) {
         if (mMode != 1 || row < 0 || row >= mNear.size()) { return false; }
         mSel = row;
+        if (mNearFrom == 3 && mTrk.mPage == TRACK_AIRPORT) {
+            mTrk.mTrackAirport = mAps[mNear[row][0]];
+            return leaveNearest();
+        }
+        if (mNearFrom == 4) {
+            mTrk.mHsiAirport = mAps[mNear[row][0]];
+            mTrk.mHsiOrigin = [mLat, mLon];
+            return leaveNearest();
+        }
         mInfoIcao = mAps[mNear[row][0]][0];
         mScroll = 0;
         mMode = 2;
@@ -277,10 +324,12 @@ class AnfView extends WatchUi.View {
             mSel = mSel + dir;
             if (mSel < 0) { mSel = 0; }
             if (mSel >= mNear.size()) { mSel = mNear.size() > 0 ? mNear.size() - 1 : 0; }
+            if (mSel < mNearFirst) { mNearFirst = mSel; }
+            if (mSel >= mNearFirst + NEAR_VISIBLE) { mNearFirst = mSel - NEAR_VISIBLE + 1; }
         } else if (mMode == 3) {
             if (dir < 0) { mTrk.toggle(); } else { mTrk.toggleRoute(); }
         } else if (mMode == 4) {
-            mTrk.stepWpt(dir);
+            if (mTrk.mHsiAirport == null) { mTrk.stepWpt(dir); }
         } else {
             mScroll = mScroll + dir;
             if (mScroll < 0) { mScroll = 0; }
@@ -309,9 +358,12 @@ class AnfView extends WatchUi.View {
         } else if (mMode == 2) {
             drawInfo(dc);
         } else if (mMode == 3) {
-            mTrk.draw(dc);
+            var airport = mTrk.mTrackAirport;
+            if (airport == null && mNear.size() > 0) { airport = mAps[mNear[0][0]]; }
+            mTrk.draw(dc, airport);
         } else {
-            drawHsi(dc, mTrk);
+            if (mHsiDataPage) { drawHsiData(dc, mTrk, mHdg); }
+            else { drawHsi(dc, mTrk); }
         }
     }
 
@@ -319,8 +371,12 @@ class AnfView extends WatchUi.View {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var cx = w / 2;
-        var cy = h / 2;
+        var cy = (h * MAP_SHIP_Y).toNumber();
         var rng = RANGES[mRange];
+        mMapAngle = mTrackUp ? mLastTrack : 0.0;
+        var angle = Math.toRadians(mMapAngle);
+        gMapCos = Math.cos(angle);
+        gMapSin = Math.sin(angle);
         var rad = cx - 8;
         var s = rad.toFloat() / rng;
 
@@ -328,7 +384,7 @@ class AnfView extends WatchUi.View {
         dc.drawCircle(cx, cy, rad);
         dc.drawCircle(cx, cy, rad / 2);
         dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, 4, Graphics.FONT_XTINY, "N", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(cx - (cx - 18) * gMapSin, h / 2 - 7 - (h / 2 - 18) * gMapCos, Graphics.FONT_XTINY, "N", Graphics.TEXT_JUSTIFY_CENTER);
         dc.drawText(cx + rad / 2 + 2, cy, Graphics.FONT_XTINY, (rng / 2.0).format("%.1f"), Graphics.TEXT_JUSTIFY_LEFT);
 
         if (mLat == null) {
@@ -340,7 +396,10 @@ class AnfView extends WatchUi.View {
 
         mProj = [cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s];
         if (mBase == null) { mBase = new AnfBase(); }
-        mBase.draw(dc, cx, cy, mProj[2], mProj[3], mLat, mLon, rng);
+        var screenCy = h / 2;
+        var centerLat = mLat + (cy - screenCy) * gMapCos / mProj[3];
+        var centerLon = mLon + (cy - screenCy) * gMapSin / mProj[2];
+        mBase.draw(dc, cx, screenCy, mProj[2], mProj[3], centerLat, centerLon, rng);
         drawAirspace(dc, cx, cy, s, rng);
         mTrk.drawWpts(dc, cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s, mLat, mLon);
         mTrk.drawPath(dc, cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s, mLat, mLon);
@@ -349,8 +408,8 @@ class AnfView extends WatchUi.View {
         for (var i = 0; i < mAps.size(); i++) {
             var a = mAps[i];
             var db = distBrg(mLat, mLon, a[2], a[3]);
-            if (db[0] <= rng) {
-                var br = Math.toRadians(db[1]);
+            if (db[0] * s <= cy + 10) {
+                var br = Math.toRadians(db[1] - mMapAngle);
                 var x = cx + db[0] * s * Math.sin(br);
                 var y = cy - db[0] * s * Math.cos(br);
                 drawAirportSym(dc, x, y);
@@ -362,7 +421,7 @@ class AnfView extends WatchUi.View {
         // own ship: blinking yellow dot (1 s on / 1 s off), track line when moving
         dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_TRANSPARENT);
         if (mHdg != null) {
-            var t = Math.toRadians(mHdg);
+            var t = Math.toRadians(mHdg - mMapAngle);
             dc.drawLine(cx + 8 * Math.sin(t), cy - 8 * Math.cos(t), cx + rad * Math.sin(t), cy - rad * Math.cos(t));
         }
         if (mBlink) {
@@ -377,9 +436,11 @@ class AnfView extends WatchUi.View {
     // ---------- tap on MAP: info box in the lower 1/3 ----------
     // returns true when the tap was used (MAP page only)
     function onTapAt(x, y) {
-        if (mMode == 1 && y >= NEAR_TOP) {
-            var row = ((y - NEAR_TOP) / NEAR_ROW_HEIGHT).toNumber();
-            return openAirport(row);
+        if (mMode == 1) {
+            var height = System.getDeviceSettings().screenHeight;
+            var row = (y / height.toFloat() - NEAR_TOP_FRACTION) / NEAR_ROW_FRACTION + mNearFirst;
+            if (row >= 0 && row < mNear.size()) { openAirport(row.toNumber()); }
+            return true;
         }
         if (mMode != 0) { return false; }
         if (mProj == null || mLat == null) { return true; }
@@ -404,8 +465,10 @@ class AnfView extends WatchUi.View {
     }
 
     function hitD(x, y, lat, lon) {
-        var px = mProj[0] + (lon - mLon) * mProj[2];
-        var py = mProj[1] - (lat - mLat) * mProj[3];
+        var east = (lon - mLon) * mProj[2];
+        var north = (lat - mLat) * mProj[3];
+        var px = mProj[0] + mapRight(east, north);
+        var py = mProj[1] - mapUp(east, north);
         return (px - x) * (px - x) + (py - y) * (py - y);
     }
 
@@ -463,15 +526,15 @@ class AnfView extends WatchUi.View {
         for (var j = 0; j < lines.size(); j++) {
             var dy = (y - h / 2).abs() + 8;
             var maxW = 2 * Math.sqrt(cx * cx - dy * dy) - 12;
-            dc.drawText(cx, y, Graphics.FONT_XTINY, fitText(dc, lines[j], maxW), VC);
+            dc.drawText(cx, y, Graphics.FONT_XTINY, fitText(dc, lines[j], maxW, Graphics.FONT_XTINY), VC);
             y += 20;
         }
     }
 
-    function fitText(dc, t, maxW) {
-        if (dc.getTextWidthInPixels(t, Graphics.FONT_XTINY) <= maxW) { return t; }
+    function fitText(dc, t, maxW, font) {
+        if (dc.getTextWidthInPixels(t, font) <= maxW) { return t; }
         var n = t.length();
-        while (n > 3 && dc.getTextWidthInPixels(t.substring(0, n) + "..", Graphics.FONT_XTINY) > maxW) { n -= 1; }
+        while (n > 3 && dc.getTextWidthInPixels(t.substring(0, n) + "..", font) > maxW) { n -= 1; }
         return t.substring(0, n) + "..";
     }
 
@@ -490,8 +553,10 @@ class AnfView extends WatchUi.View {
             var z = mAs[i];
             var d = z[4];
             if ((d[0] - mLat).abs() > lim + 1.0 || (d[1] - mLon).abs() > lim + 1.0) { continue; }
-            var lx = cx + (d[1] - mLon) * kx;
-            var ly = cy - (d[0] - mLat) * ky;
+            var east = (d[1] - mLon) * kx;
+            var north = (d[0] - mLat) * ky;
+            var lx = cx + mapRight(east, north);
+            var ly = cy - mapUp(east, north);
             if (gPaper && (dc has :setFill)) {
                 drawAirspaceFill(dc, z, lx, ly, s, kx, ky);
             }
@@ -502,9 +567,9 @@ class AnfView extends WatchUi.View {
             } else if (z[3].equals("S")) {
                 var rr = d[2] * s;
                 // drawArc: degrees, 0 = east, counter-clockwise; bearings run clockwise from north
-                dc.drawArc(lx, ly, rr, Graphics.ARC_CLOCKWISE, 90 - d[3], 90 - d[4]);
-                var b1 = Math.toRadians(d[3]);
-                var b2 = Math.toRadians(d[4]);
+                dc.drawArc(lx, ly, rr, Graphics.ARC_CLOCKWISE, 90 - d[3] + mMapAngle, 90 - d[4] + mMapAngle);
+                var b1 = Math.toRadians(d[3] - mMapAngle);
+                var b2 = Math.toRadians(d[4] - mMapAngle);
                 dc.drawLine(lx, ly, lx + rr * Math.sin(b1), ly - rr * Math.cos(b1));
                 dc.drawLine(lx, ly, lx + rr * Math.sin(b2), ly - rr * Math.cos(b2));
             } else {
@@ -513,8 +578,10 @@ class AnfView extends WatchUi.View {
                 var py = ly;
                 for (var j = 1; j <= n; j++) {
                     var q = (j % n) * 2;
-                    var qx = cx + (d[q + 1] - mLon) * kx;
-                    var qy = cy - (d[q] - mLat) * ky;
+                    var nextEast = (d[q + 1] - mLon) * kx;
+                    var nextNorth = (d[q] - mLat) * ky;
+                    var qx = cx + mapRight(nextEast, nextNorth);
+                    var qy = cy - mapUp(nextEast, nextNorth);
                     dc.drawLine(px, py, qx, qy);
                     px = qx;
                     py = qy;
@@ -550,12 +617,14 @@ class AnfView extends WatchUi.View {
             var radius = d[2] * s;
             points.add([x, y]);
             for (var i = 0; i <= 36; i++) {
-                var b = Math.toRadians(d[3] + sweep * i / 36.0);
+                var b = Math.toRadians(d[3] - mMapAngle + sweep * i / 36.0);
                 points.add([x + radius * Math.sin(b), y - radius * Math.cos(b)]);
             }
         } else {
             for (var j = 0; j + 1 < d.size(); j += 2) {
-                points.add([x + (d[j + 1] - d[1]) * kx, y - (d[j] - d[0]) * ky]);
+                var east = (d[j + 1] - d[1]) * kx;
+                var north = (d[j] - d[0]) * ky;
+                points.add([x + mapRight(east, north), y - mapUp(east, north)]);
             }
         }
         if (points.size() >= 3 && points.size() <= 64) { dc.fillPolygon(points); }
@@ -581,22 +650,34 @@ class AnfView extends WatchUi.View {
         var w = dc.getWidth();
         var cx = w / 2;
         dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, 18, Graphics.FONT_XTINY, "NEAREST  BRG°T  NM", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(cx, dc.getHeight() * (0.055 - mNearFirst * NEAR_ROW_FRACTION), Graphics.FONT_SMALL, "Nearest Airports", Graphics.TEXT_JUSTIFY_CENTER);
         if (mNear.size() == 0) {
             dc.drawText(cx, 100, Graphics.FONT_SMALL, mLat == null ? "WAITING GPS" : "NO DATA", Graphics.TEXT_JUSTIFY_CENTER);
             drawStatus(dc);
             return;
         }
         if (mSel >= mNear.size()) { mSel = mNear.size() - 1; }
-        var y = NEAR_TOP;
+        var height = dc.getHeight();
+        var rowHeight = height * NEAR_ROW_FRACTION;
+        var last = mNear.size() - NEAR_VISIBLE;
+        if (last < 0) { last = 0; }
+        if (mNearFirst > last) { mNearFirst = last; }
         for (var i = 0; i < mNear.size(); i++) {
+            var y = height * NEAR_TOP_FRACTION + rowHeight * (i - mNearFirst);
+            if (y + rowHeight <= 0 || y >= height) { continue; }
             var n = mNear[i];
+            var ap = mAps[n[0]];
+            var value = ap[0] + " " + fmtNm(n[1]) + "nm " + fmtBrg(n[2]) + "°T";
             dc.setColor(nc(i == mSel ? Graphics.COLOR_YELLOW : Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, y, Graphics.FONT_TINY,
-                mAps[n[0]][0] + "  " + fmtBrg(n[2]) + "  " + fmtNm(n[1]), Graphics.TEXT_JUSTIFY_CENTER);
-            y += NEAR_ROW_HEIGHT;
+            var font = dc.getTextWidthInPixels(value, Graphics.FONT_MEDIUM) <= w * 0.88 ? Graphics.FONT_MEDIUM : Graphics.FONT_SMALL;
+            dc.drawText(cx, y, font, value, Graphics.TEXT_JUSTIFY_CENTER);
+            dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, y + dc.getFontHeight(font), Graphics.FONT_SMALL, fitText(dc, ap[1], w * 0.84, Graphics.FONT_SMALL), Graphics.TEXT_JUSTIFY_CENTER);
+            if (i + 1 < mNear.size()) {
+                dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
+                dc.drawLine(w * 0.18, y + rowHeight - 2, w * 0.82, y + rowHeight - 2);
+            }
         }
-        drawStatus(dc);
     }
 
     function drawInfo(dc) {
