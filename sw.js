@@ -4,7 +4,7 @@
    - Province borders / fonts: stale-while-revalidate
    - lib/ (vendor CSS/JS + pdf.js): fetched once into its own cache, kept across app versions
    - map/*.pmtiles is NOT handled here: the app stores it in its own cache ('fp-offline-map-v1') */
-var APP_CACHE='fp-app-v221';
+var APP_CACHE='fp-app-v222';
 var RUNTIME_CACHE='fp-runtime-v1';
 var LIB_CACHE='fp-lib-v1';   /* rename when an existing file in lib/ is replaced */
 var CORE_LIB=['lib/leaflet.css','lib/leaflet.min.js','lib/jszip.min.js','lib/pmtiles.js','lib/protomaps-leaflet.min.js'];
