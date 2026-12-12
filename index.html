@@ -678,7 +678,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
 </style>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#30343a">
+<meta name="theme-color" id="metaThemeColor" content="#30343a">
+<script>try{if(localStorage.getItem('fp-night-mode-v1')==='1'){document.documentElement.classList.add('night-mode');document.getElementById('metaThemeColor').content='#070202';}}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1861,6 +1862,200 @@ body.panel-hidden #panelResizer{display:none}
   #navDock .nav-track{display:grid;grid-template-columns:5fr 4fr;gap:10px;align-items:center}
   #navDock .nav-track-stats{margin-top:0}
 }
+/* Night Mode button beside Leaflet zoom control (top-left) */
+.leaflet-top.leaflet-left .leaflet-control-night{clear:none;margin-left:8px}
+.leaflet-control-night a.night-toggle-btn{
+  width:28px;height:28px;line-height:28px;padding:0;
+  display:flex;align-items:center;justify-content:center;
+  background-color:rgba(30,36,44,.92);color:#f5b335;border-bottom:none;border-radius:4px;
+  cursor:pointer;-webkit-tap-highlight-color:transparent;
+}
+.leaflet-control-night a.night-toggle-btn:hover,
+.leaflet-control-night a.night-toggle-btn:focus{background-color:rgba(46,54,66,.96);color:#ffd166}
+.leaflet-touch .leaflet-control-night a.night-toggle-btn{width:34px;height:34px;line-height:34px;border-radius:2px}
+.leaflet-control-night a.night-toggle-btn svg{width:17px;height:17px;display:block;pointer-events:none}
+.leaflet-touch .leaflet-control-night a.night-toggle-btn svg{width:19px;height:19px}
+
+/* Whole-app Cockpit Night Mode (red-on-black, low glare for night flying) */
+html.night-mode{
+  --ink:#070202;--panel:#0e0404;--panel2:#1b0707;--line:#521818;
+  --text:#e65a4c;--mute:#9c3830;--amber:#ff6647;--cyan:#d94a3c;
+  --red:#ff3b30;--orange:#e0523c;--yellow:#f05d42;
+  color-scheme:dark;
+}
+html.night-mode,html.night-mode body{background:#070202;color:var(--text)}
+html.night-mode #panel{background:#0c0303;border-color:var(--line)}
+html.night-mode #map{background:#050101}
+html.night-mode #navDock,
+html.night-mode .nav-track,
+html.night-mode .elevation-profile,
+html.night-mode .waypoint-input-panel{background:#0b0303;border-color:var(--line)}
+html.night-mode input,html.night-mode select,html.night-mode textarea,
+html.night-mode .q-list,html.night-mode .nav-track-stats div,
+html.night-mode #elevChartWrap,html.night-mode #umapSel,html.night-mode #chartSel,
+html.night-mode .ch-sel,html.night-mode .offline-head small,html.night-mode .offline-bar,
+html.night-mode .insert-wp-btn,html.night-mode .insert-wp-mini,html.night-mode #insertModeBanner{
+  background:#140505;color:var(--text);border-color:var(--line);
+}
+html.night-mode input[type=checkbox],html.night-mode input[type=range]{accent-color:var(--amber)}
+html.night-mode input::placeholder,html.night-mode textarea::placeholder{color:#782a24}
+html.night-mode button:hover{border-color:var(--amber)}
+html.night-mode .cb-box{background:#120404;border-color:#8f2a22;--c:#e0523c}
+html.night-mode .cb-map{border-color:#b53a2a;--c:#ff6647}
+html.night-mode .cb-box::before{background:#0b0303;color:var(--c)}
+html.night-mode .cb-l1 select{background:#080202;border-color:#521818;color:var(--text)}
+html.night-mode .chart-panel{--orange:#e0523c}
+html.night-mode .chart-sec{border-color:rgba(224,82,60,.45)}
+html.night-mode .units button[aria-pressed=true],
+html.night-mode .wp-tabs button[aria-pressed="true"],
+html.night-mode .route-sel button[aria-pressed="true"],
+html.night-mode .actions button.active,
+html.night-mode .nav-track .actions button.active,
+html.night-mode #onMapBtn[aria-pressed="true"],
+html.night-mode .wp-add,
+html.night-mode #importKmz,
+html.night-mode .umap-import,
+html.night-mode .chart-import,
+html.night-mode .wp-edit-tabs button.active,
+html.night-mode #chartLoginOk,
+html.night-mode .chart-loginbtn,
+html.night-mode .wp-editor-save,
+html.night-mode .offroute-addroute,
+html.night-mode .rpt-popup .rpt-add-btn,
+html.night-mode .ap button,
+html.night-mode .mapinfo-popup .mi-btns button{
+  background:#8f1d14!important;border-color:#ff5a45!important;color:#ffd4cc!important;
+}
+html.night-mode .wp-add.backtrack-add,
+html.night-mode .wp-add.offroute-add,
+html.night-mode .wp-edit-tabs .offroute-map-edit-btn,
+html.night-mode .wp-edit-tabs .route-map-edit-btn,
+html.night-mode .route-edit-add-again,
+html.night-mode .route-edit-add-offroute,
+html.night-mode .offroute-save,
+html.night-mode .offroute-delete,
+html.night-mode .rpt-popup .rpt-add-alt,
+html.night-mode .mapinfo-popup .mi-btns button.mi-off{
+  background:#2c0909!important;border-color:#8f2a22!important;color:#f07868!important;
+}
+html.night-mode .mapinfo-popup .mi-btns button.mi-cancel{
+  background:transparent!important;border-color:#6b221c!important;color:var(--text)!important;
+}
+html.night-mode .offline-head small.on{color:#ff6647;border-color:#8f2d24}
+html.night-mode .offline-head small.off{color:#a83c32;border-color:#6b221c}
+html.night-mode .dot{background:#9e2218;color:#ffd4cc}
+html.night-mode #panelToggle,
+html.night-mode #status,
+html.night-mode #elevHoverInfo,
+html.night-mode .radar-ctl{background:rgba(14,4,4,.94);color:var(--text);border-color:var(--line)}
+html.night-mode .radar-ctl .rd-slider{accent-color:var(--amber)}
+html.night-mode td .wp-move:hover:not(:disabled),
+html.night-mode .insert-wp-btn:hover,
+html.night-mode .insert-wp-mini:hover{background:#290909}
+
+/* Elevation profile SVG in Night Mode */
+html.night-mode .elev-grid{stroke:#401414}
+html.night-mode .elev-axis{stroke:#7a2626}
+html.night-mode .elev-line{stroke:#ff5a45}
+html.night-mode .elev-fill{fill:rgba(224,60,45,.18)}
+html.night-mode .elev-label,html.night-mode .elev-axis-title{fill:#d9534f}
+html.night-mode .elev-waypoint{stroke:#b83b30}
+html.night-mode .elev-waypoint-label{fill:#e05a47}
+html.night-mode .elev-hover-line{stroke:#ff6b54}
+html.night-mode .elev-hover-dot{fill:#1a0505;stroke:#ff6b54}
+
+/* Leaflet controls, popups & tooltips in Night Mode */
+html.night-mode .leaflet-bar a{background-color:#140505;color:#e65a4c;border-bottom-color:#4d1919}
+html.night-mode .leaflet-bar a:hover,
+html.night-mode .leaflet-bar a:focus{background-color:#260909;color:#ff7864}
+html.night-mode .leaflet-bar a.leaflet-disabled{background-color:#0d0303;color:#5c2020}
+html.night-mode .leaflet-touch .leaflet-bar,
+html.night-mode .leaflet-touch .leaflet-control-layers{border-color:rgba(180,45,35,.48)}
+html.night-mode .leaflet-control-night a.night-toggle-btn{
+  background-color:#260606;color:#ff453a;box-shadow:0 0 8px rgba(255,59,48,.45);
+}
+html.night-mode .leaflet-control-night a.night-toggle-btn:hover{background-color:#380909;color:#ff6b5e}
+html.night-mode .leaflet-control-layers,
+html.night-mode .leaflet-control-layers-expanded{background:#120404;color:var(--text);border-color:#5c1d1d}
+html.night-mode .leaflet-control-layers-toggle{filter:brightness(.7) sepia(1) hue-rotate(-45deg) saturate(6)}
+html.night-mode .leaflet-control-layers-separator{border-top-color:#4d1919}
+html.night-mode .leaflet-control-layers-overlays span[style]{color:#e65a4c!important}
+html.night-mode .leaflet-control-scale-line{
+  background:rgba(14,4,4,.92)!important;color:#e65a4c!important;
+  border-color:#7a2626!important;text-shadow:none!important;
+}
+html.night-mode .leaflet-container .leaflet-control-attribution{background:rgba(10,3,3,.85);color:#8c3129}
+html.night-mode .leaflet-container .leaflet-control-attribution a{color:#b54035}
+html.night-mode .leaflet-attribution-flag{filter:brightness(.65) sepia(1) hue-rotate(-45deg) saturate(6)}
+html.night-mode .leaflet-popup-content-wrapper,
+html.night-mode .leaflet-popup-tip{background:#140505;color:var(--text);border:1px solid #5c1d1d;box-shadow:0 3px 14px rgba(0,0,0,.75)}
+html.night-mode .leaflet-container a.leaflet-popup-close-button{color:#c94a3d}
+html.night-mode .leaflet-container a.leaflet-popup-close-button:hover{color:#ff6b54}
+html.night-mode .ap .ap-sec,html.night-mode .rtaf-sec{color:#ff6647;border-bottom-color:#4d1919}
+html.night-mode .ap .ap-row,html.night-mode .ap .ap-row b{color:var(--text)}
+html.night-mode .airspace-popup pre{background:#0a0202;color:var(--text);border-color:#4d1919}
+html.night-mode .wp-editor label{color:var(--mute)}
+html.night-mode .wp-editor input{background:#0b0303;color:var(--text);border-color:var(--line)}
+html.night-mode .leaflet-tooltip{background:#140505;color:var(--text);border-color:#6b221c}
+html.night-mode .leaflet-tooltip-top:before{border-top-color:#6b221c}
+html.night-mode .leaflet-tooltip-bottom:before{border-bottom-color:#6b221c}
+html.night-mode .leaflet-tooltip-left:before{border-left-color:#6b221c}
+html.night-mode .leaflet-tooltip-right:before{border-right-color:#6b221c}
+
+/* Map markers & labels in Night Mode */
+html.night-mode .pin{background:#a8241a;color:#ffd4cc;border-color:#ff6647}
+html.night-mode .pin.first{background:#d93829;color:#ffe0d6;border-color:#ff8066}
+html.night-mode .pin.route-map-edit,html.night-mode .offroute-pin.map-edit{background:#c73424;border-color:#ff9480;color:#ffe4dc}
+html.night-mode .leglabel{background:rgba(14,4,4,.92);color:#ff6b4f;border-color:#8f2a22}
+html.night-mode .apt{background:rgba(14,4,4,.92);color:#e65a4c;border-color:#7a241e}
+html.night-mode .gps-dot{background:#ff3b30;border-color:#ffd0c4;box-shadow:0 0 0 3px rgba(255,59,48,.35),0 1px 6px rgba(0,0,0,.85)}
+html.night-mode .gps-label{background:rgba(14,4,4,.92);color:#ff7052;border-color:#ff453a}
+html.night-mode .rpt-light,html.night-mode .rpt-heli{background:#180505;color:#e65a4c;border-color:#8f2a22}
+html.night-mode .mtblbl span,html.night-mode .rtaflbl span,html.night-mode .rtalbl span{background:rgba(14,4,4,.88);color:#e65a4c;border-color:#8f2a22}
+html.night-mode .rtalbl span:before{background:#d9483b}
+html.night-mode .offroute-pin{background:#240808;border-color:#c94a3d;color:#ff8066}
+html.night-mode .offroute-tooltip{background:rgba(14,4,4,.94);color:#e65a4c;border-color:#7a241e}
+html.night-mode .provlbl{color:#c94a3d;text-shadow:0 0 3px #000,0 0 3px #000}
+html.night-mode .notam-pin{background:#9e1b14;color:#ffd4cc;border-color:#ff5a45}
+html.night-mode .measure-pin{background:#1a0505;color:#ff7052;border-color:#ff5a45}
+html.night-mode .measure-label{background:rgba(14,4,4,.94);color:#ff7052;border-color:#9e2d24}
+html.night-mode .chart-nts{background:rgba(14,4,4,.92);color:#ff5a45;border-color:#ff5a45}
+
+/* Map tiles, charts & vector overlays in Night Mode */
+html.night-mode #map .leaflet-tile-pane{filter:brightness(.65) sepia(1) hue-rotate(-45deg) saturate(6) brightness(.72)}
+html.night-mode #map.night-base-light .leaflet-tile-pane{filter:invert(1) brightness(.65) sepia(1) hue-rotate(-45deg) saturate(6) brightness(.78)}
+html.night-mode #map .leaflet-charts-pane,
+html.night-mode #map .leaflet-userMaps-pane{filter:invert(1) brightness(.65) sepia(1) hue-rotate(-45deg) saturate(6) brightness(.78)}
+html.night-mode #map .leaflet-overlay-pane,
+html.night-mode #map .leaflet-terrainTop-pane,
+html.night-mode #map .leaflet-prov-pane,
+html.night-mode #map .leaflet-mtb-pane,
+html.night-mode #map .leaflet-radar-pane{filter:brightness(.70) sepia(1) hue-rotate(-45deg) saturate(6) brightness(.90)}
+
+/* Modals, chart viewer & dialogs in Night Mode */
+html.night-mode #chartLoginDlg{background:#120404;color:var(--text);border:1px solid var(--line)}
+html.night-mode #chartLoginDlg .lg-s{color:var(--mute)}
+html.night-mode #chartLoginDlg input[type=password]{background:#080202;color:var(--text);border-color:var(--line)}
+html.night-mode #chartLoginCancel{background:#1d0707;color:var(--text)}
+html.night-mode #chartViewer{background:#070202}
+html.night-mode #chartViewer .cv-geo{background:#240808;color:#ff7052}
+html.night-mode #chartViewer .cv-pgsel{background:#080202;border-color:var(--orange);color:var(--orange)}
+html.night-mode #chartViewer .cv-stage{background:#090202}
+html.night-mode #chartViewer .cv-wrap{filter:invert(1) brightness(.65) sepia(1) hue-rotate(-45deg) saturate(6) brightness(.78)}
+html.night-mode #miniMapModal,html.night-mode #flightLogModal,html.night-mode #slideModal,html.night-mode #nsModal{background:rgba(0,0,0,.82)}
+html.night-mode #miniMapModal .mm-img,html.night-mode #flightLogModal .mm-img,html.night-mode #slideModal .mm-img,html.night-mode #nsModal .mm-img{background:#090202}
+html.night-mode #miniMapModal .mm-img img,html.night-mode #miniMapModal #mmLive,
+html.night-mode #flightLogModal .mm-img img,html.night-mode #nsModal .mm-img img{
+  filter:invert(1) brightness(.65) sepia(1) hue-rotate(-45deg) saturate(6) brightness(.78);
+}
+html.night-mode #slideModal .mm-img img{filter:brightness(.65) sepia(1) hue-rotate(-45deg) saturate(6) brightness(.75)}
+html.night-mode #miniMapModal #mmTblPrev,html.night-mode #miniMapModal .mm-tbar{background:#120404}
+html.night-mode #miniMapModal .mm-thead{background:#4d1212;color:#ffd4cc}
+html.night-mode #miniMapModal .mm-sharego{background:#8f1d14;color:#ffd4cc}
+html.night-mode #miniMapModal .mm-rwy input{background:#080202;color:var(--text);border-color:var(--line)}
+html.night-mode .app-dlg-box{background:#120404!important;color:var(--text)!important;border-color:var(--line)!important}
+html.night-mode .app-dlg-box button{background:#1d0707!important;color:var(--text)!important;border-color:var(--line)!important}
+html.night-mode .app-dlg-box button.app-dlg-pri{background:#8f1d14!important;border-color:#ff5a45!important;color:#ffd4cc!important}
 </style>
 </head>
 <body>
@@ -4282,16 +4477,18 @@ function styleOfflineLines(layer,dark){
 
 function refreshOfflineStyle(){
   if(!offlinePM)return;
+  var nightOn=document.documentElement.classList.contains('night-mode');
+  var isDark=nightOn||osmTheme.value==='dark';
   var options={url:offlinePM,lang:'th',maxDataZoom:offlineMaxZ};
-  if(osmTheme.value==='topo'){
+  if(!isDark&&osmTheme.value==='topo'){
     options.backgroundColor=osmTopoColors.background;
     options.paintRules=protomapsL.paintRules(osmTopoColors);
     options.labelRules=protomapsL.labelRules(osmTopoColors,'th');
   }else{
-    options.flavor=osmTheme.value;
+    options.flavor=isDark?'dark':osmTheme.value;
   }
   var layer=protomapsL.leafletLayer(options);
-  styleOfflineLines(layer,osmTheme.value==='dark');
+  styleOfflineLines(layer,isDark);
   if(offlineInner)offlineBase.removeLayer(offlineInner);
   offlineInner=layer;
   offlineBase.addLayer(layer);
@@ -4312,6 +4509,53 @@ function setOfflineSource(source){
 }
 
 var map=L.map('map',{center:[13.5,101],zoom:6,layers:[sat],worldCopyJump:true});
+/* Night Mode toggle beside zoom control (top-left): red-on-black cockpit tone across the whole app */
+var nightModeBtn=null;
+var NIGHT_KEY='fp-night-mode-v1';
+var NIGHT_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+function syncNightMapClass(){
+  var el=document.getElementById('map');
+  if(!el)return;
+  el.classList.toggle('night-base-light',map.hasLayer(osm)||map.hasLayer(topo));
+}
+function setNightMode(on,save){
+  var root=document.documentElement;
+  var was=root.classList.contains('night-mode');
+  root.classList.toggle('night-mode',!!on);
+  var mc=document.getElementById('metaThemeColor');
+  if(mc)mc.content=on?'#070202':'#30343a';
+  if(nightModeBtn){
+    nightModeBtn.setAttribute('aria-pressed',on?'true':'false');
+    nightModeBtn.title=on?'ปิด Night Mode (กลับโหมดปกติ)':'เปิด Night Mode (โหมดบินกลางคืน)';
+  }
+  if(save){try{localStorage.setItem(NIGHT_KEY,on?'1':'0');}catch(e){}}
+  syncNightMapClass();
+  if(was!==!!on&&offlinePM)refreshOfflineStyle();
+}
+var NightModeCtl=L.Control.extend({
+  options:{position:'topleft'},
+  onAdd:function(){
+    var c=L.DomUtil.create('div','leaflet-control-night leaflet-bar');
+    var a=L.DomUtil.create('a','night-toggle-btn',c);
+    a.href='#';a.setAttribute('role','button');
+    a.setAttribute('aria-label','Night Mode (โหมดบินกลางคืน)');
+    a.innerHTML=NIGHT_SVG;
+    nightModeBtn=a;
+    L.DomEvent.disableClickPropagation(c);
+    L.DomEvent.disableScrollPropagation(c);
+    L.DomEvent.on(a,'click',function(e){
+      L.DomEvent.preventDefault(e);
+      setNightMode(!document.documentElement.classList.contains('night-mode'),true);
+    });
+    return c;
+  }
+});
+new NightModeCtl().addTo(map);
+map.on('baselayerchange layeradd layerremove',syncNightMapClass);
+(function(){
+  var saved=false;try{saved=localStorage.getItem(NIGHT_KEY)==='1';}catch(e){}
+  setNightMode(saved,false);
+})();
 /* Safari gesture fallback stays on the menu; Leaflet handles map gestures independently. */
 (function(){
   var panel=document.getElementById('panel'),touchMenu=window.matchMedia('(any-pointer:coarse)');
@@ -6950,11 +7194,13 @@ function navTrackExport(){
   var bg=document.createElement('div');
   bg.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px';
   var box=document.createElement('div');
+  box.className='app-dlg-box';
   box.style.cssText='background:#3a3f46;color:#fff;border:1px solid #666d76;border-radius:10px;padding:16px;max-width:360px;width:100%;font:14px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)';
   bg.appendChild(box);
   function close(){if(bg.parentNode)document.body.removeChild(bg);}
   function btn(label,fn,primary){
     var b=document.createElement('button');b.type='button';b.textContent=label;
+    if(primary)b.className='app-dlg-pri';
     b.style.cssText='display:block;width:100%;margin:0;padding:10px;border-radius:8px;border:1px solid '+(primary?'#f5b335':'#666d76')+';background:'+(primary?'#f5b335':'transparent')+';color:'+(primary?'#1a1200':'#fff')+';font:600 14px system-ui,sans-serif;cursor:pointer';
     b.onclick=fn;return b;
   }
@@ -7392,12 +7638,14 @@ function askKmzOffRoute(offs){
     var bg=document.createElement('div');
     bg.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px';
     var box=document.createElement('div');
+    box.className='app-dlg-box';
     box.style.cssText='background:#3a3f46;color:#fff;border:1px solid #666d76;border-radius:10px;padding:16px;max-width:360px;width:100%;max-height:90vh;display:flex;flex-direction:column;font:14px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)';
     bg.appendChild(box);
     function close(v){if(bg.parentNode)document.body.removeChild(bg);res(v);}
     function btn(label,primary,fn){
       var b=document.createElement('button');
       b.type='button';b.textContent=label;
+      if(primary)b.className='app-dlg-pri';
       b.style.cssText='display:block;width:100%;margin:6px 0;padding:10px;border-radius:8px;border:1px solid #666d76;background:'+(primary?'#4a5058':'transparent')+';color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer';
       b.onclick=fn;return b;
     }
@@ -8041,6 +8289,7 @@ function askImportMode(r){
     var bg=document.createElement('div');
     bg.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px';
     var box=document.createElement('div');
+    box.className='app-dlg-box';
     box.style.cssText='background:#3a3f46;color:#fff;border:1px solid #666d76;border-radius:10px;padding:16px;max-width:340px;width:100%;font:14px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)';
     var t=document.createElement('div');
     t.style.cssText='margin-bottom:12px';
@@ -8049,6 +8298,7 @@ function askImportMode(r){
     [['append','ต่อท้าย route เดิม'],['off','เก็บ route เดิม (ใส่ใน Imported ROUTE ทั้งหมด)'],['replace','แทนที่ route เดิม'],['cancel','ยกเลิก']].forEach(function(o){
       var b=document.createElement('button');
       b.type='button';b.textContent=o[1];
+      if(o[0]!=='cancel')b.className='app-dlg-pri';
       b.style.cssText='display:block;width:100%;margin:6px 0;padding:10px;border-radius:8px;border:1px solid #666d76;background:'+(o[0]==='cancel'?'transparent':'#4a5058')+';color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer';
       b.onclick=function(){document.body.removeChild(bg);res(o[0]);};
       box.appendChild(b);
