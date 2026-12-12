@@ -1,0 +1,419 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { webcrypto, createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import os from 'node:os';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const SW = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+
+function extractScriptBlocks(html) {
+  const blocks = [];
+  const rx = /<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi;
+  let m;
+  while ((m = rx.exec(html))) blocks.push(m[1]);
+  return blocks;
+}
+
+const SCRIPTS = extractScriptBlocks(HTML);
+const APP_JS = SCRIPTS[SCRIPTS.length - 1];
+
+/** Extract a named top-level function from APP_JS using brace matching (comment/string aware). */
+function extractFunction(src, name) {
+  const rx = new RegExp(`(^|\\n)function\\s+${name}\\s*\\(`);
+  const m = rx.exec(src);
+  if (!m) throw new Error(`Function not found in index.html: ${name}`);
+  const start = m.index + m[1].length;
+  let i = src.indexOf('{', start);
+  if (i < 0) throw new Error(`Body not found for: ${name}`);
+  let depth = 0;
+  let str = null;
+  let inLine = false;
+  let inBlock = false;
+  let inRegex = false;
+  let inCharClass = false;
+  let prevTok = '{';
+  for (; i < src.length; i++) {
+    const ch = src[i];
+    const next = src[i + 1];
+    if (inLine) {
+      if (ch === '\n') inLine = false;
+      continue;
+    }
+    if (inBlock) {
+      if (ch === '*' && next === '/') { inBlock = false; i++; }
+      continue;
+    }
+    if (str) {
+      if (ch === '\\') { i++; continue; }
+      if (ch === str) { str = null; prevTok = 'v'; }
+      continue;
+    }
+    if (inRegex) {
+      if (ch === '\\') { i++; continue; }
+      if (ch === '[') { inCharClass = true; continue; }
+      if (ch === ']') { inCharClass = false; continue; }
+      if (ch === '/' && !inCharClass) { inRegex = false; prevTok = 'v'; }
+      continue;
+    }
+    if (ch === '/' && next === '/') { inLine = true; i++; continue; }
+    if (ch === '/' && next === '*') { inBlock = true; i++; continue; }
+    if (ch === '/' && '([{:;,=!?&|~+-*%^<>'.includes(prevTok)) { inRegex = true; continue; }
+    if (ch === "'" || ch === '"' || ch === '`') { str = ch; continue; }
+    if (ch === '{') { depth++; prevTok = '{'; continue; }
+    if (ch === '}') {
+      depth--;
+      prevTok = '}';
+      if (depth === 0) return src.slice(start, i + 1);
+      continue;
+    }
+    if (!/\s/.test(ch)) {
+      // Treat 'return' / 'case' / 'typeof' before '/' as regex-allowing prefix
+      if (/[a-zA-Z0-9_$]/.test(ch)) {
+        const tail = src.slice(Math.max(0, i - 6), i + 1);
+        prevTok = /\b(return|case|throw|in|of)$/.test(tail) ? '=' : 'v';
+      } else {
+        prevTok = ch;
+      }
+    }
+  }
+  throw new Error(`Unclosed brace for: ${name}`);
+}
+
+/** Extract a single-line var declaration from APP_JS. */
+function extractVarLine(src, name) {
+  const rx = new RegExp(`(?:^|\\n)(var\\s+${name}\\b[^\\n]*)`);
+  const m = rx.exec(src);
+  if (!m) throw new Error(`Var not found in index.html: ${name}`);
+  return m[1];
+}
+
+function buildSandbox() {
+  const ctx = {
+    console,
+    Math,
+    Date,
+    Number,
+    String,
+    Array,
+    Object,
+    RegExp,
+    Error,
+    Uint8Array,
+    DataView,
+    TextEncoder,
+    TextDecoder,
+    Promise,
+    atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    crypto: webcrypto,
+    isFinite,
+    isNaN,
+    parseFloat,
+    parseInt,
+    pts: [],
+  };
+  vm.createContext(ctx);
+
+  const fns = [
+    'esc', 'dms', 'dm',
+    'parseCoordInput', 'formatDDM', 'formatDigitsInput', 'formatDDMInput',
+    'destinationPoint', 'sectorPoints',
+    'notamCorridor', 'notamCoordToLL', 'notamField', 'notamEndMs', 'notamExpired',
+    'parseOneNotam', 'splitNotams',
+    'dist', 'course', 'pDistToSegment',
+    'xmlEsc', 'buildRouteGpx', 'garminRouteText', 'buildRouteGarmin',
+    'csvCell', 'buildRouteCsv', 'garminSetFile',
+    'thinTrack', 'resolveImport', 'parseCsvRoute',
+    'chartB64', 'chartOpen', 'chartSha',
+    'parseDataTxt', 'latLngToMgrs', 'ddmShort', 'mgrsToLatLng',
+  ];
+
+  const bundle = [
+    extractVarLine(APP_JS, 'R_NM'),
+    extractVarLine(APP_JS, 'NOTAM_COORD_RX'),
+    ...fns.map((n) => extractFunction(APP_JS, n)),
+  ].join('\n\n');
+
+  vm.runInContext(bundle, ctx);
+  return ctx;
+}
+
+const app = buildSandbox();
+
+/* ---------- 1. Syntax & Repo Integrity ---------- */
+
+test('JS syntax check: all <script> blocks in index.html and sw.js', () => {
+  assert.ok(SCRIPTS.length >= 5, 'expected inline vendor + app scripts');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'anf-test-'));
+  try {
+    SCRIPTS.forEach((code, idx) => {
+      const f = path.join(tmpDir, `script_${idx}.js`);
+      fs.writeFileSync(f, code, 'utf8');
+      execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' });
+    });
+    execFileSync(process.execPath, ['--check', path.join(ROOT, 'sw.js')], { stdio: 'pipe' });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('PWA manifest, service worker assets, and CONTEXT.md length', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
+  assert.ok(manifest.name && manifest.start_url);
+  for (const icon of manifest.icons || []) {
+    assert.ok(fs.existsSync(path.join(ROOT, icon.src)), `missing manifest icon: ${icon.src}`);
+  }
+  assert.match(SW, /var\s+APP_CACHE\s*=\s*'fp-app-v\d+'/);
+  for (const lib of ['lib/pdf.min.js', 'lib/pdf.worker.min.js']) {
+    assert.ok(fs.existsSync(path.join(ROOT, lib)), `missing vendored lib: ${lib}`);
+  }
+  const ctxLines = fs.readFileSync(path.join(ROOT, 'CONTEXT.md'), 'utf8').trimEnd().split('\n').length;
+  assert.ok(ctxLines <= 200, `CONTEXT.md exceeds 200 lines (${ctxLines})`);
+});
+
+/* ---------- 2. Security / Privacy Guard ---------- */
+
+test('Security: no plaintext POC files or phone numbers in index.html / data/', () => {
+  for (const plain of ['มทบ.txt', 'CSAR.txt', 'ผบ.ฝูง.txt']) {
+    assert.equal(fs.existsSync(path.join(ROOT, 'data', plain)), false, `plaintext POC file present: data/${plain}`);
+  }
+  const phoneRx = /0[689]\d-\d{3}-\d{4}/g;
+  assert.equal(HTML.match(phoneRx), null, 'found plaintext phone number in index.html');
+  for (const f of fs.readdirSync(path.join(ROOT, 'data'))) {
+    if (!f.endsWith('.txt')) continue;
+    const txt = fs.readFileSync(path.join(ROOT, 'data', f), 'utf8');
+    assert.equal(txt.match(phoneRx), null, `found plaintext phone number in data/${f}`);
+  }
+});
+
+/* ---------- 3. Coordinates & MGRS ---------- */
+
+test('parseCoordInput handles digits-only, DDM, DMS, decimal, and rejects invalid', () => {
+  // Digits only: LAT 6 = DDMMmm (N), LONG 7 = DDDMMmm (E)
+  assert.ok(Math.abs(app.parseCoordInput('135475', true) - (13 + 54.75 / 60)) < 1e-6);
+  assert.ok(Math.abs(app.parseCoordInput('1003645', false) - (100 + 36.45 / 60)) < 1e-6);
+
+  // DDM with prefix/suffix
+  assert.ok(Math.abs(app.parseCoordInput("13°54.750'N", true) - (13 + 54.75 / 60)) < 1e-6);
+  assert.ok(Math.abs(app.parseCoordInput('N13 54.750', true) - (13 + 54.75 / 60)) < 1e-6);
+  assert.ok(Math.abs(app.parseCoordInput('E100 36.450', false) - (100 + 36.45 / 60)) < 1e-6);
+  assert.ok(Math.abs(app.parseCoordInput('13 54.750 S', true) + (13 + 54.75 / 60)) < 1e-6);
+
+  // Compact DDM & DMS
+  assert.ok(Math.abs(app.parseCoordInput('1354.75N', true) - (13 + 54.75 / 60)) < 1e-6);
+  assert.ok(Math.abs(app.parseCoordInput('135445N', true) - (13 + 54 / 60 + 45 / 3600)) < 1e-6);
+  assert.ok(Math.abs(app.parseCoordInput('1003627E', false) - (100 + 36 / 60 + 27 / 3600)) < 1e-6);
+
+  // Decimal degrees
+  assert.ok(Math.abs(app.parseCoordInput('13.9125', true) - 13.9125) < 1e-9);
+  assert.ok(Math.abs(app.parseCoordInput('-100.5', false) + 100.5) < 1e-9);
+
+  // Invalid inputs
+  assert.ok(Number.isNaN(app.parseCoordInput('', true)));
+  assert.ok(Number.isNaN(app.parseCoordInput('13 60.0 N', true)));
+  assert.ok(Number.isNaN(app.parseCoordInput('91 00.0 N', true)));
+  assert.ok(Number.isNaN(app.parseCoordInput('181 00.0 E', false)));
+  assert.ok(Number.isNaN(app.parseCoordInput('13 54.0 E', true))); // wrong hemisphere for lat
+  assert.ok(Number.isNaN(app.parseCoordInput('not-a-coord', true)));
+});
+
+test('formatDDM / formatDigitsInput / ddmShort formatting', () => {
+  assert.equal(app.formatDDM(13 + 54.75 / 60, true), "13°54.750'N");
+  assert.equal(app.formatDDM(100 + 36.45 / 60, false), "100°36.450'E");
+  assert.equal(app.formatDigitsInput(13 + 54.75 / 60, true), '135475');
+  assert.equal(app.formatDigitsInput(100 + 36.45 / 60, false), '1003645');
+  assert.equal(app.ddmShort(13 + 54.75 / 60, true), "N13°54.75'");
+  assert.equal(app.ddmShort(100 + 36.45 / 60, false), "E100°36.45'");
+});
+
+test('MGRS round-trip accuracy across Thailand (< 5 m)', () => {
+  const samples = [
+    ['VTBD', 13.9125, 100.60675],
+    ['VTCC', 18.76685, 98.96264],
+    ['VTSP', 8.1132, 98.31687],
+    ['VTUU', 15.25128, 104.87023],
+  ];
+  for (const [name, lat, lng] of samples) {
+    const mgrs = app.latLngToMgrs(lat, lng);
+    assert.match(mgrs, /^(47|48)[NPQ]\s[A-Z]{2}\s\d{5}\s\d{5}$/, `${name} bad MGRS: ${mgrs}`);
+    const ll = app.mgrsToLatLng(mgrs);
+    assert.ok(ll, `${name} mgrsToLatLng returned null for ${mgrs}`);
+    assert.ok(Math.abs(ll[0] - lat) < 5e-5, `${name} lat drift: ${ll[0]} vs ${lat}`);
+    assert.ok(Math.abs(ll[1] - lng) < 5e-5, `${name} lng drift: ${ll[1]} vs ${lng}`);
+  }
+  assert.equal(app.mgrsToLatLng('INVALID'), null);
+  assert.equal(app.latLngToMgrs(89, 100), '');
+});
+
+/* ---------- 4. Navigation Math ---------- */
+
+test('dist, course, destinationPoint, and pDistToSegment', () => {
+  const a = { lat: 13.0, lng: 100.0 };
+  const bNorth = { lat: 14.0, lng: 100.0 };
+  assert.ok(Math.abs(app.dist(a, bNorth) - 60.0) < 0.15);
+  assert.ok(Math.abs(app.course(a, bNorth) - 0) < 0.01);
+  assert.ok(Math.abs(app.course(bNorth, a) - 180) < 0.01);
+
+  const [lat2, lng2] = app.destinationPoint(13.9125, 100.60675, 45, 100);
+  assert.ok(Math.abs(app.dist({ lat: 13.9125, lng: 100.60675 }, { lat: lat2, lng: lng2 }) - 100) < 0.01);
+  assert.ok(Math.abs(app.course({ lat: 13.9125, lng: 100.60675 }, { lat: lat2, lng: lng2 }) - 45) < 0.05);
+
+  // Cross-track distance on segment
+  const mid = { lat: 13.5, lng: 100.0 };
+  assert.ok(app.pDistToSegment(mid, a, bNorth) < 1e-6);
+  const [offLat, offLng] = app.destinationPoint(13.5, 100.0, 90, 5);
+  assert.ok(Math.abs(app.pDistToSegment({ lat: offLat, lng: offLng }, a, bNorth) - 5) < 0.05);
+  // Point south of A -> distance to A
+  assert.ok(Math.abs(app.pDistToSegment({ lat: 12.5, lng: 100.0 }, a, bNorth) - 30) < 0.1);
+});
+
+/* ---------- 5. NOTAM Parser ---------- */
+
+test('splitNotams & parseOneNotam: circle, polygon, corridor, FIR-wide, expiry', () => {
+  const sample = [
+    '(A1234/26 NOTAMN',
+    'Q) VTBB/QWMLW/IV/BO/W/000/100/1400N10030E005',
+    'A) VTBB B) 2612010000 C) 2712312359',
+    'E) MIL EXER RADIUS 5 NM CENTERED ON 140000N1003000E',
+    'F) GND G) 10000FT AMSL)',
+    '',
+    '(A1235/26 NOTAMN',
+    'Q) VTBB/QRDCA/IV/BO/W/000/150/1500N10100E020',
+    'A) VTBB B) 2001010000 C) 2001020000',
+    'E) DANGER AREA WI 150000N1010000E 150000N1011000E 151000N1011000E 151000N1010000E 150000N1010000E',
+    'F) SFC G) FL150)',
+    '',
+    '(A1236/26 NOTAMN',
+    'Q) VTBB/QARLC/IV/NBO/E/000/999/1400N10030E999',
+    'A) VTBB B) 2612010000 C) PERM',
+    'E) FIR WIDE CHECKLIST)',
+  ].join('\n');
+
+  const chunks = app.splitNotams(sample);
+  assert.equal(chunks.length, 3);
+
+  const n1 = app.parseOneNotam(chunks[0]);
+  assert.equal(n1.id, 'A1234/26');
+  assert.equal(n1.radiusNM, 5);
+  assert.equal(n1.poly, null);
+  assert.ok(Math.abs(n1.lat - 14.0) < 1e-4 && Math.abs(n1.lng - 100.5) < 1e-4);
+  assert.equal(app.notamExpired(n1), false);
+
+  const n2 = app.parseOneNotam(chunks[1]);
+  assert.equal(n2.id, 'A1235/26');
+  assert.equal(n2.poly.length, 4); // duplicate closing vertex removed
+  assert.equal(app.notamExpired(n2), true);
+
+  const n3 = app.parseOneNotam(chunks[2]);
+  assert.equal(n3.id, 'A1236/26');
+  assert.equal(n3.endMs, 0); // PERM never expires
+  assert.equal(app.notamExpired(n3), false);
+  assert.equal(n3.listOnly, true); // Q-line radius >= 100 NM
+
+  // Corridor NOTAM
+  const corr = app.parseOneNotam(
+    '(A1237/26 NOTAMN\nA) VTBB B) 2612010000 C) PERM\nE) AIRCRAFT OPS 2 NM EITHER SIDE OF A LINE 140000N1000000E TO 143000N1000000E)'
+  );
+  assert.ok(corr && Array.isArray(corr.poly) && corr.poly.length === 4);
+});
+
+test('Live notam/latest.txt parses cleanly if present', () => {
+  const latestPath = path.join(ROOT, 'notam', 'latest.txt');
+  if (!fs.existsSync(latestPath)) return;
+  const raw = fs.readFileSync(latestPath, 'utf8')
+    .split('\n').filter((l) => !/^#/.test(l)).join('\n');
+  const chunks = app.splitNotams(raw);
+  assert.ok(chunks.length > 0, 'notam/latest.txt should contain NOTAM blocks');
+  const parsed = chunks.map((c) => app.parseOneNotam(c)).filter(Boolean);
+  assert.ok(parsed.length > 0, 'at least one NOTAM in latest.txt should parse');
+});
+
+/* ---------- 6. Route Export / Import & Data Files ---------- */
+
+test('CSV export -> import round-trip with Thai names & special chars', () => {
+  app.pts = [
+    { lat: 13.9125, lng: 100.60675, name: 'VTBD ดอนเมือง', remark: 'DEP, RWY "21R"' },
+    { lat: 14.874444, lng: 100.663333, name: 'VTBL', remark: 'ARR' },
+  ];
+  const off = [{ lat: 14.5, lng: 100.8, name: 'OFF 1', remark: 'Landmark' }];
+
+  const csv = app.buildRouteCsv(off);
+  assert.ok(csv.startsWith('\uFEFF'), 'CSV should include UTF-8 BOM for Excel');
+  const back = app.parseCsvRoute(csv);
+  assert.equal(back.route.length, 2);
+  assert.equal(back.off.length, 1);
+  assert.equal(back.route[0].name, 'VTBD ดอนเมือง');
+  assert.equal(back.route[0].remark, 'DEP, RWY "21R"');
+  assert.ok(Math.abs(back.route[1].lat - 14.874444) < 1e-5);
+  assert.equal(back.off[0].name, 'OFF 1');
+});
+
+test('GPX, Garmin GPX, Garmin route text, and .SET binary export', () => {
+  app.pts = [
+    { lat: 13.9125, lng: 100.60675, name: 'VTBD & Co', remark: 'Start' },
+    { lat: 14.874444, lng: 100.663333, name: 'VTBL', remark: '' },
+  ];
+  const off = [{ lat: 14.2, lng: 100.5, name: 'จุดสำรอง', remark: '' }];
+
+  const gpx = app.buildRouteGpx(off);
+  assert.match(gpx, /<rtept lat="13\.9125000" lon="100\.6067500"><name>VTBD &amp; Co<\/name>/);
+  assert.match(gpx, /<wpt lat="14\.2000000" lon="100\.5000000">/);
+
+  const gCourse = app.buildRouteGarmin(off);
+  assert.match(gCourse, /<trk><name>VTBD &amp; Co - VTBL<\/name>/);
+  assert.ok((gCourse.match(/<trkpt /g) || []).length > 2, 'Garmin course should densify legs');
+
+  const rtxt = app.garminRouteText(off);
+  assert.equal(rtxt, 'VTBD_&_Co 13.91250 100.60675;VTBL 14.87444 100.66333|OFF1 14.20000 100.50000');
+
+  const setBytes = app.garminSetFile(rtxt);
+  const dv = new DataView(setBytes.buffer, setBytes.byteOffset, setBytes.byteLength);
+  assert.equal(dv.getUint32(0), 0xabcdabcd);
+  const strBlockSize = dv.getUint32(4);
+  assert.equal(dv.getUint32(8 + strBlockSize), 0xda7ada7a);
+});
+
+test('parseDataTxt parses data/AD.txt, RWY.txt, and สนามบิน ทบ.txt', () => {
+  for (const name of ['AD.txt', 'RWY.txt', 'สนามบิน ทบ.txt']) {
+    const raw = fs.readFileSync(path.join(ROOT, 'data', name), 'utf8');
+    const rows = app.parseDataTxt(raw);
+    assert.ok(rows.length > 10, `expected >10 rows in data/${name}, got ${rows.length}`);
+  }
+});
+
+/* ---------- 7. Encryption / Hash Helpers ---------- */
+
+test('chartSha matches Node SHA-256 and chartOpen decrypts ANF1 AES-GCM', async () => {
+  for (const s of ['', 'AirNavFlow', 'ทดสอบรหัสผ่าน 2026']) {
+    const expected = createHash('sha256').update(s, 'utf8').digest('hex');
+    assert.equal(app.chartSha(s), expected);
+  }
+
+  const rawKey = webcrypto.getRandomValues(new Uint8Array(32));
+  const iv = webcrypto.getRandomValues(new Uint8Array(12));
+  const key = await webcrypto.subtle.importKey('raw', rawKey, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  const plainText = '11 | พ.อ. ทดสอบ | 44 | ตำแหน่ง | 081-000-0000\n';
+  const ct = new Uint8Array(await webcrypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(plainText)));
+
+  const blob = new Uint8Array(4 + 12 + ct.length);
+  blob.set(new TextEncoder().encode('ANF1'), 0);
+  blob.set(iv, 4);
+  blob.set(ct, 16);
+
+  const decrypted = await app.chartOpen(key, blob.buffer);
+  assert.equal(new TextDecoder('utf-8').decode(decrypted), plainText);
+
+  // Bad magic & tampered ciphertext must reject
+  const badMagic = blob.slice();
+  badMagic[0] = 0x00;
+  await assert.rejects(() => app.chartOpen(key, badMagic.buffer));
+
+  const tampered = blob.slice();
+  tampered[tampered.length - 1] ^= 0xff;
+  await assert.rejects(() => app.chartOpen(key, tampered.buffer));
+});

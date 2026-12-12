@@ -31,8 +31,9 @@ KM/                   knowledge notes; start at KM/README.md
 garmin/               Connect IQ watch app for fenix 7 / 7 Pro (Monkey C, USB .prg); see garmin/README.md
 garmin-iq/            Store/Beta build: own app ID + 35 map watches; jungle reuses ../garmin/source + resources
 tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not committed)
-.github/workflows/    build-map-and-deploy.yml, cowork-sync.yml, notam-import.yml, apps-script-deploy.yml
+.github/workflows/    build-map-and-deploy.yml, ci.yml, cowork-sync.yml, notam-import.yml, apps-script-deploy.yml
 .github/scripts/      notam_import.py
+tests/                test_app.mjs (Node) + test_python.py (unittest), run by ci.yml
 ```
 
 ### DataBase layout (served at https://spidersqdn.github.io/DataBase/<folder>/)
@@ -65,6 +66,7 @@ tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not commit
 | Workflow | Repo | When | Does |
 |---|---|---|---|
 | build-map-and-deploy | AirNavFlow | push to main / manual | deploy Pages |
+| ci | AirNavFlow | PR / push to main / manual | JS + Python tests, security + APP_CACHE bump checks |
 | build-map-and-deploy | DataBase | push, 2nd of month, manual | build pmtiles, indexes, deploy |
 | cowork-sync | AirNavFlow | every 6 h | copy CoWork files to data/, redeploy |
 | notam-import | AirNavFlow | push to notam/inbox/**, daily 01:00 UTC | convert NOTAM, keep 3 days |
