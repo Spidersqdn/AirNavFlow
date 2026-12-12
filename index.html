@@ -4488,7 +4488,7 @@ function refreshOfflineStyle(){
     options.flavor=isDark?'dark':osmTheme.value;
   }
   var layer=protomapsL.leafletLayer(options);
-  styleOfflineLines(layer,isDark);
+  if(!isDark)styleOfflineLines(layer,false);
   if(offlineInner)offlineBase.removeLayer(offlineInner);
   offlineInner=layer;
   offlineBase.addLayer(layer);
