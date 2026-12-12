@@ -738,7 +738,7 @@ th:first-child,td:first-child{text-align:left}
 td{padding:7px 4px;border-top:1px solid var(--line);text-align:right;font-family:var(--mono)}
 td:first-child{font-family:var(--sans)}
 td button{padding:0 7px;line-height:22px;color:var(--red);background:none;border:none}
-.dot{display:inline-block;width:20px;height:20px;border-radius:50%;background:var(--amber);color:#1a1200;text-align:center;font:600 12px/20px var(--mono);margin-right:6px}
+.dot{display:inline-block;width:20px;height:20px;border-radius:50%;background:#9333ea;color:#fff;text-align:center;font:600 12px/20px var(--mono);margin-right:6px}
 .empty{color:var(--mute);font-size:14px;line-height:1.6;padding:8px 0}
 .notam-input-panel{padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
 .notam-input-panel textarea{width:100%;height:82px;font-size:11px;font-family:var(--mono);resize:vertical}
@@ -755,9 +755,9 @@ td button{padding:0 7px;line-height:22px;color:var(--red);background:none;border
 .actions{display:flex;gap:8px;padding:12px 18px 16px}
 .actions button{flex:1}
 .note{font-size:11px;color:var(--mute);padding:0 18px 16px;line-height:1.55}
-.pin{width:26px;height:26px;border-radius:50%;background:var(--amber);color:#1a1200;border:2px solid #fff;text-align:center;font:600 13px/22px var(--mono);box-shadow:0 1px 6px rgba(0,0,0,.5)}
+.pin{width:26px;height:26px;border-radius:50%;background:#9333ea;color:#fff;border:2px solid #fff;text-align:center;font:600 13px/22px var(--mono);box-shadow:0 1px 6px rgba(0,0,0,.5)}
 .pin.first{background:var(--cyan)}
-.leglabel{background:rgba(55,60,67,.90);color:var(--amber);border:1px solid var(--amber);border-radius:4px;padding:1px 6px;font:500 12px var(--mono);white-space:nowrap;width:auto!important;height:auto!important;transform:translate(-50%,-50%)}
+.leglabel{background:rgba(55,60,67,.90);color:#d8b4fe;border:1px solid #a855f7;border-radius:4px;padding:1px 6px;font:500 12px var(--mono);white-space:nowrap;width:auto!important;height:auto!important;transform:translate(-50%,-50%)}
 .apt{background:rgba(55,60,67,.92);color:var(--cyan);border:1px solid var(--cyan);border-radius:4px;padding:1px 5px;font:500 11px var(--mono);white-space:nowrap;transform:translate(-50%,-50%);display:inline-block}
 .provlbl{display:none;color:#fff;font:500 12px var(--sans);text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap;transform:translate(-50%,-50%);width:auto!important;height:auto!important;pointer-events:none}
 .z7 .provlbl{display:block}
@@ -1810,9 +1810,9 @@ td .wp-delete{
   background:#68727c;
 }
 .pin.route-map-edit{
-  background:#f5b335;
-  border-color:#fff2c5;
-  color:#1a1200;
+  background:#9333ea;
+  border-color:#e9d5ff;
+  color:#fff;
 }
 
 /* Hide-menu bar: collapse the side panel so the map gets the full screen */
@@ -6515,7 +6515,7 @@ function renderElevationProfile(){
         radius:7,
         color:'#ffffff',
         weight:2,
-        fillColor:'#f5b335',
+        fillColor:'#a855f7',
         fillOpacity:.95
       }).addTo(elevHoverLayer);
 
@@ -6560,7 +6560,7 @@ function startInsertWaypoint(index){
 
 function drawOtherRoute(){
   if(!otherPts.length)return;
-  var col=routeActive==='main'?'#3b82f6':'#f5b335';
+  var col=routeActive==='main'?'#3b82f6':'#a855f7';
   var lbl=routeActive==='main'?'สำรอง':'หลัก';
   for(var i=1;i<otherPts.length;i++){
     L.polyline(arc(otherPts[i-1],otherPts[i]),{color:col,weight:2.5,opacity:.8,dashArray:'8 7',interactive:false}).addTo(lineLayer);
@@ -6618,7 +6618,7 @@ function drawLines(){
     }else if(ev!=='err')pend=true;
 
     var path=arc(a,b);
-    L.polyline(path,{color:'#f5b335',weight:3,opacity:.95,interactive:false}).addTo(lineLayer);
+    L.polyline(path,{color:'#a855f7',weight:3,opacity:.95,interactive:false}).addTo(lineLayer);
     var mid=path[Math.floor(path.length/2)];
     L.marker(mid,{
       interactive:false,
