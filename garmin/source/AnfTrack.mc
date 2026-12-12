@@ -351,7 +351,7 @@ class AnfTrack {
     // so ~75 % of it must fit, and the value is centred in its area.
     function drawMetric(dc, x, top, width, height, label, value) {
         var labelFont = Graphics.FONT_XTINY;
-        var labelHeight = dc.getFontHeight(labelFont);
+        var labelHeight = label == null ? 0 : dc.getFontHeight(labelFont);
         var valueTop = top + labelHeight;
         var valueHeight = height - labelHeight;
         var numeric = value.find("+") == null;
@@ -366,8 +366,10 @@ class AnfTrack {
                 break;
             }
         }
-        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, top, labelFont, label, Graphics.TEXT_JUSTIFY_CENTER);
+        if (label != null) {
+            dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x, top, labelFont, label, Graphics.TEXT_JUSTIFY_CENTER);
+        }
         dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, valueTop + valueHeight / 2, font, value, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
@@ -404,7 +406,7 @@ class AnfTrack {
         drawMetric(dc, rx, top, cell, middle - top - 5, "BARO ALT FT", alt == null ? "---" : alt.toNumber().toString());
         drawMetric(dc, lx, middle, cell * 0.95, bottom - middle - 4, "UTC", utc);
         drawMetric(dc, rx, middle, cell * 0.95, bottom - middle - 4, "VSI FPM", vsi);
-        drawMetric(dc, cx, bottom, w * 0.5, timerHeight, "TIMER", tt);
+        drawMetric(dc, cx, bottom, w * 0.5, timerHeight, null, tt);
 
         // next waypoint (green) and REC dot
         if (mNextNm != null) {

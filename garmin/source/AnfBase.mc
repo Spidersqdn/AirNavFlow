@@ -121,7 +121,7 @@ class AnfBase {
                     layer(dc, d, "r", 0x555555, 4, cx, cy, sx, sy, lat1000, lon1000);   // road casing
                     layer(dc, d, "r", 0xFF5500, 2, cx, cy, sx, sy, lat1000, lon1000);
                 }
-                layer(dc, d, "v", 0x00AAFF, 2, cx, cy, sx, sy, lat1000, lon1000);
+                layer(dc, d, "v", 0x00AAFF, 3, cx, cy, sx, sy, lat1000, lon1000);
                 layer(dc, d, "k", 0x00AAFF, 2, cx, cy, sx, sy, lat1000, lon1000);
                 layer(dc, d, "c", 0x0055AA, 2, cx, cy, sx, sy, lat1000, lon1000);
                 layer(dc, d, "b", 0xAA00AA, 3, cx, cy, sx, sy, lat1000, lon1000);

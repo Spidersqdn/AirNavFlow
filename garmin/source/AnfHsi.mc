@@ -35,13 +35,19 @@ function hsiLeg(trk) {
 // Black Hawk top view (white silhouette from SPD's picture, resources/drawables/heli.png 26x39), nose up
 var gHeliBmp = null;
 var gHeliRed = null;
+var gCardinalFont = null;
 var gCardFont = null;   // vector font for card labels turned toward the centre (null = plain text)
 
-function hsiCardFont() {
-    if (gCardFont == null && (Graphics has :getVectorFont)) {
-        gCardFont = Graphics.getVectorFont({ :face => ["RobotoCondensedBold", "RobotoRegular", "BionicBold"], :size => 20 });
+function hsiCardFont(cardinal) {
+    if (Graphics has :getVectorFont) {
+        var faces = ["RobotoCondensedBold", "RobotoRegular", "BionicBold"];
+        if (cardinal && gCardinalFont == null) {
+            gCardinalFont = Graphics.getVectorFont({ :face => faces, :size => 28 });
+        } else if (!cardinal && gCardFont == null) {
+            gCardFont = Graphics.getVectorFont({ :face => faces, :size => 20 });
+        }
     }
-    return gCardFont;
+    return cardinal ? gCardinalFont : gCardFont;
 }
 
 function hsiHeli(dc, x, y) {
@@ -77,18 +83,16 @@ function drawHsi(dc, trk) {
             var lbl = b == 0 ? "N" : (b == 90 ? "E" : (b == 180 ? "S" : (b == 270 ? "W" : (b / 10).toString())));
             var lxp = cx + (r - 30) * sx;
             var lyp = cy - (r - 30) * cs;
-            var vf = hsiCardFont();
+            var cardinal = b % 90 == 0;
+            var vf = hsiCardFont(cardinal);
             if (vf != null && (dc has :drawAngledText)) {
                 dc.drawAngledText(lxp, lyp, vf, lbl, VC, -(b - hd));
             } else {
-                dc.drawText(lxp, lyp, Graphics.FONT_XTINY, lbl, VC);
+                dc.drawText(lxp, lyp, cardinal ? Graphics.FONT_SMALL : Graphics.FONT_XTINY, lbl, VC);
             }
         }
     }
-    // inner ring
-    var ri = (r * 0.55).toNumber();
-    dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
-    dc.drawCircle(cx, cy, ri);
+    var ri = (r * 0.55).toNumber(); // course arrow gap and CDI scale geometry
 
     // heading box + lubber line
     var hb = hsiNorm(hd).toNumber().format("%03d") + "°";
@@ -121,10 +125,14 @@ function drawHsi(dc, trk) {
         var px = -uy;   // right of course on screen
         var py = ux;
         var dot = ri / 3.0;
-        // CDI dots
+        // Two ticks each side of center: 1 NM per tick, ±2 NM full scale.
         dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(cx - 2 * dot * px, cy - 2 * dot * py, cx + 2 * dot * px, cy + 2 * dot * py);
         for (var k = -2; k <= 2; k++) {
-            if (k != 0) { dc.drawCircle(cx + k * dot * px, cy + k * dot * py, 3); }
+            var tx0 = cx + k * dot * px;
+            var ty0 = cy + k * dot * py;
+            var len = (k.abs() == 1) ? 4 : 7;
+            dc.drawLine(tx0 - len * ux, ty0 - len * uy, tx0 + len * ux, ty0 + len * uy);
         }
         dc.setColor(nc(HSI_MAG), Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(4);
@@ -147,6 +155,11 @@ function drawHsi(dc, trk) {
 
     // centre: Black Hawk, nose up (heading-up display)
     hsiHeli(dc, cx, cy);
+
+    if (leg != null && leg[0] != null) {
+        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_BLACK);
+        dc.drawText(cx, h * 0.79, Graphics.FONT_XTINY, "CDI ±2 NM", VC);
+    }
 
     // corner data
     var lx = w * 0.28;

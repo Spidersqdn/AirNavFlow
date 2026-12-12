@@ -11,6 +11,9 @@ const ANF_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin-airports.js
 const NM_R = 3440.065;
 const RANGES = [5, 10, 20, 40, 80];
 const N_NEAR = 6;
+const NEAR_TOP = 44;
+const NEAR_ROW_HEIGHT = 30;
+const TOPO_CREAM = 0xF5EEDC;
 
 class AnfView extends WatchUi.View {
     var mAps = [];      // [icao, name, lat, lon, elev, [[key, value], ...]]
@@ -27,6 +30,7 @@ class AnfView extends WatchUi.View {
     var mBlink = true;  // own-ship dot on MAP
     var mRange = 2;     // index in RANGES
     var mSel = 0;       // selected row in NEAREST
+    var mInfoIcao = null; // pin the selected airport even as GPS changes the nearest list
     var mScroll = 0;    // first line in INFO
     var mNear = [];     // [[apIndex, nm, brg], ...] nearest first
     var mPick = null;   // tapped point on MAP: [kind "AD"|"WPT"|"OFF", index]
@@ -227,13 +231,40 @@ class AnfView extends WatchUi.View {
         }
     }
 
-    function nextMode() {
+    function movePage(dir) {
         var previous = activePage();
-        // page order (SPD): MAP(0) -> TRACK(3) -> HSI(4) -> NEAREST(1) -> INFO(2) -> MAP; mode numbers unchanged
-        var next = [3, 2, 0, 4, 1];   // next[mode]
-        mMode = next[mMode];
-        mScroll = 0;
+        var next = [3, 0, 1, 4, 1];
+        var back = [1, 4, 1, 0, 3];
+        mPick = null;
+        mMode = dir > 0 ? next[mMode] : back[mMode];
         changePage(previous);
+    }
+
+    function showMap() {
+        var previous = activePage();
+        mMode = 0;
+        changePage(previous);
+    }
+
+    function openAirport(row) {
+        if (mMode != 1 || row < 0 || row >= mNear.size()) { return false; }
+        mSel = row;
+        mInfoIcao = mAps[mNear[row][0]][0];
+        mScroll = 0;
+        mMode = 2;
+        WatchUi.requestUpdate();
+        return true;
+    }
+
+    function closeAirport() {
+        if (mMode != 2) { return false; }
+        for (var i = 0; i < mNear.size(); i++) {
+            if (mAps[mNear[i][0]][0].equals(mInfoIcao)) { mSel = i; break; }
+        }
+        mInfoIcao = null;
+        mMode = 1;
+        WatchUi.requestUpdate();
+        return true;
     }
 
     function step(dir) {
@@ -245,7 +276,7 @@ class AnfView extends WatchUi.View {
         } else if (mMode == 1) {
             mSel = mSel + dir;
             if (mSel < 0) { mSel = 0; }
-            if (mSel >= N_NEAR) { mSel = N_NEAR - 1; }
+            if (mSel >= mNear.size()) { mSel = mNear.size() > 0 ? mNear.size() - 1 : 0; }
         } else if (mMode == 3) {
             if (dir < 0) { mTrk.toggle(); } else { mTrk.toggleRoute(); }
         } else if (mMode == 4) {
@@ -268,7 +299,7 @@ class AnfView extends WatchUi.View {
 
     function onUpdate(dc as Graphics.Dc) as Void {
         gPaper = mMode == 0 && gPaperOn && !gNight;
-        dc.setColor(nc(Graphics.COLOR_BLACK), gPaper ? Graphics.COLOR_WHITE : Graphics.COLOR_BLACK);
+        dc.setColor(nc(Graphics.COLOR_BLACK), gPaper ? TOPO_CREAM : Graphics.COLOR_BLACK);
         dc.clear();
         calcNear();
         if (mMode == 0) {
@@ -340,24 +371,16 @@ class AnfView extends WatchUi.View {
             dc.drawCircle(cx, cy, 6);
         }
 
-        // nearest airport + GS at the bottom (black background over airspace lines)
-        dc.setColor(nc(Graphics.COLOR_GREEN), Graphics.COLOR_BLACK);
-        var txt = "RNG " + rng + " NM";
-        if (mNear.size() > 0) {
-            var n = mNear[0];
-            txt = mAps[n[0]][0] + " " + fmtBrg(n[2]) + "° " + fmtNm(n[1]) + "NM";
-        }
-        if (mPick != null) {
-            drawPick(dc, w, h);
-            return;
-        }
-        dc.drawText(cx, h - 52, Graphics.FONT_XTINY, txt, Graphics.TEXT_JUSTIFY_CENTER);
-        dc.drawText(cx, h - 32, Graphics.FONT_XTINY, "GS " + mGsKt.toNumber() + " KT  R" + rng, Graphics.TEXT_JUSTIFY_CENTER);
+        if (mPick != null) { drawPick(dc, w, h); }
     }
 
     // ---------- tap on MAP: info box in the lower 1/3 ----------
     // returns true when the tap was used (MAP page only)
     function onTapAt(x, y) {
+        if (mMode == 1 && y >= NEAR_TOP) {
+            var row = ((y - NEAR_TOP) / NEAR_ROW_HEIGHT).toNumber();
+            return openAirport(row);
+        }
         if (mMode != 0) { return false; }
         if (mProj == null || mLat == null) { return true; }
         if (mPick != null) { mPick = null; WatchUi.requestUpdate(); return true; }   // tap again = close
@@ -467,10 +490,13 @@ class AnfView extends WatchUi.View {
             var z = mAs[i];
             var d = z[4];
             if ((d[0] - mLat).abs() > lim + 1.0 || (d[1] - mLon).abs() > lim + 1.0) { continue; }
-            dc.setColor(nc(asColor(z[0])), Graphics.COLOR_TRANSPARENT);
-            dc.setPenWidth(z[0].equals("D") ? 1 : 2);
             var lx = cx + (d[1] - mLon) * kx;
             var ly = cy - (d[0] - mLat) * ky;
+            if (gPaper && (dc has :setFill)) {
+                drawAirspaceFill(dc, z, lx, ly, s, kx, ky);
+            }
+            dc.setColor(nc(asColor(z[0])), Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(z[0].equals("D") ? 1 : 2);
             if (z[3].equals("C")) {
                 dc.drawCircle(lx, ly, d[2] * s);
             } else if (z[3].equals("S")) {
@@ -497,6 +523,42 @@ class AnfView extends WatchUi.View {
             dc.drawText(lx + 3, ly + 2, Graphics.FONT_XTINY, z[1], Graphics.TEXT_JUSTIFY_LEFT);
         }
         dc.setPenWidth(1);
+    }
+
+    // Draw translucent fills over terrain. Keep full-resolution boundaries above each fill.
+    function drawAirspaceFill(dc, z, x, y, s, kx, ky) {
+        var d = z[4];
+        var shape = z[3];
+        var kind = z[0];
+        if (kind.equals("P")) {
+            dc.setFill(0x30E15367);
+        } else if (kind.equals("R")) {
+            dc.setFill(0x30A86CCC);
+        } else if (kind.equals("D")) {
+            dc.setFill(0x32EA9A39);
+        } else {
+            return;
+        }
+        if (shape.equals("C")) {
+            dc.fillCircle(x, y, d[2] * s);
+            return;
+        }
+        var points = [] as Array<Graphics.Point2D>;
+        if (shape.equals("S")) {
+            var sweep = d[4] - d[3];
+            if (sweep <= 0) { sweep += 360; }
+            var radius = d[2] * s;
+            points.add([x, y]);
+            for (var i = 0; i <= 36; i++) {
+                var b = Math.toRadians(d[3] + sweep * i / 36.0);
+                points.add([x + radius * Math.sin(b), y - radius * Math.cos(b)]);
+            }
+        } else {
+            for (var j = 0; j + 1 < d.size(); j += 2) {
+                points.add([x + (d[j + 1] - d[1]) * kx, y - (d[j] - d[0]) * ky]);
+            }
+        }
+        if (points.size() >= 3 && points.size() <= 64) { dc.fillPolygon(points); }
     }
 
     // airport symbol like the VFR chart: white disc, purple ring, purple airplane (north up)
@@ -526,13 +588,13 @@ class AnfView extends WatchUi.View {
             return;
         }
         if (mSel >= mNear.size()) { mSel = mNear.size() - 1; }
-        var y = 44;
+        var y = NEAR_TOP;
         for (var i = 0; i < mNear.size(); i++) {
             var n = mNear[i];
             dc.setColor(nc(i == mSel ? Graphics.COLOR_YELLOW : Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, y, Graphics.FONT_TINY,
                 mAps[n[0]][0] + "  " + fmtBrg(n[2]) + "  " + fmtNm(n[1]), Graphics.TEXT_JUSTIFY_CENTER);
-            y += 30;
+            y += NEAR_ROW_HEIGHT;
         }
         drawStatus(dc);
     }
@@ -540,16 +602,19 @@ class AnfView extends WatchUi.View {
     function drawInfo(dc) {
         var w = dc.getWidth();
         var cx = w / 2;
-        if (mNear.size() == 0) {
+        var a = null;
+        for (var i = 0; i < mAps.size(); i++) {
+            if (mAps[i][0].equals(mInfoIcao)) { a = mAps[i]; break; }
+        }
+        if (a == null) {
             dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, 100, Graphics.FONT_SMALL, "NO AIRPORT", Graphics.TEXT_JUSTIFY_CENTER);
             return;
         }
-        var n = mNear[mSel < mNear.size() ? mSel : 0];
-        var a = mAps[n[0]];
+        var db = distBrg(mLat, mLon, a[2], a[3]);
         var lines = [
             a[1],
-            fmtBrg(n[2]) + "°T  " + fmtNm(n[1]) + " NM",
+            fmtBrg(db[1]) + "°T  " + fmtNm(db[0]) + " NM",
             "ELEV " + a[4] + " FT"
         ];
         var inf = a[5];
