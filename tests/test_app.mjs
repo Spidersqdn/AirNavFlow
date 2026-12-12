@@ -13,9 +13,12 @@ const SW = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 
 function extractScriptBlocks(html) {
   const blocks = [];
-  const rx = /<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi;
+  const rx = /<script(?:\s([^>]*))?>([\s\S]*?)<\/script>/gi;
   let m;
-  while ((m = rx.exec(html))) blocks.push(m[1]);
+  while ((m = rx.exec(html))) {
+    if (m[1] && /\bsrc\s*=/.test(m[1])) continue;
+    if (m[2].trim()) blocks.push(m[2]);
+  }
   return blocks;
 }
 
@@ -148,8 +151,8 @@ const app = buildSandbox();
 
 /* ---------- 1. Syntax & Repo Integrity ---------- */
 
-test('JS syntax check: all <script> blocks in index.html and sw.js', () => {
-  assert.ok(SCRIPTS.length >= 5, 'expected inline vendor + app scripts');
+test('JS syntax check: inline scripts in index.html, vendored lib/*.js, and sw.js', () => {
+  assert.ok(SCRIPTS.length >= 2, 'expected inline startup + app scripts');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'anf-test-'));
   try {
     SCRIPTS.forEach((code, idx) => {
@@ -157,6 +160,9 @@ test('JS syntax check: all <script> blocks in index.html and sw.js', () => {
       fs.writeFileSync(f, code, 'utf8');
       execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' });
     });
+    for (const f of fs.readdirSync(path.join(ROOT, 'lib'))) {
+      if (f.endsWith('.js')) execFileSync(process.execPath, ['--check', path.join(ROOT, 'lib', f)], { stdio: 'pipe' });
+    }
     execFileSync(process.execPath, ['--check', path.join(ROOT, 'sw.js')], { stdio: 'pipe' });
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -170,8 +176,18 @@ test('PWA manifest, service worker assets, and CONTEXT.md length', () => {
     assert.ok(fs.existsSync(path.join(ROOT, icon.src)), `missing manifest icon: ${icon.src}`);
   }
   assert.match(SW, /var\s+APP_CACHE\s*=\s*'fp-app-v\d+'/);
-  for (const lib of ['lib/pdf.min.js', 'lib/pdf.worker.min.js']) {
+  for (const lib of [
+    'lib/leaflet.css', 'lib/leaflet.min.js', 'lib/jszip.min.js',
+    'lib/pmtiles.js', 'lib/protomaps-leaflet.min.js',
+    'lib/pdf.min.js', 'lib/pdf.worker.min.js',
+  ]) {
     assert.ok(fs.existsSync(path.join(ROOT, lib)), `missing vendored lib: ${lib}`);
+  }
+  // Every local <script src> and <link rel="stylesheet" href> in index.html must exist
+  for (const m of HTML.matchAll(/<(?:script[^>]+src|link[^>]+rel="stylesheet"[^>]+href)="([^"]+)"/gi)) {
+    const ref = m[1];
+    if (/^https?:\/\//i.test(ref)) continue;
+    assert.ok(fs.existsSync(path.join(ROOT, ref)), `missing local asset referenced in index.html: ${ref}`);
   }
   const ctxLines = fs.readFileSync(path.join(ROOT, 'CONTEXT.md'), 'utf8').trimEnd().split('\n').length;
   assert.ok(ctxLines <= 200, `CONTEXT.md exceeds 200 lines (${ctxLines})`);
