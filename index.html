@@ -782,7 +782,9 @@ td button{padding:0 7px;line-height:22px;color:var(--red);background:none;border
 .notam-pin{width:22px;height:22px;border-radius:50%;background:#ff4d4d;color:#fff;border:2px solid #fff;text-align:center;font:bold 14px/18px sans-serif;box-shadow:0 1px 5px rgba(0,0,0,.5)}
 .leaflet-control-layers{background:#112233;color:#f1f3f5;border:1px solid #666d76}
 .leaflet-control-layers label{font-size:12px}
-#osmTheme{display:block;width:auto;margin:3px 0 4px 20px;font-size:13px}
+.osm-base-row{display:flex;align-items:center;gap:6px}
+.osm-base-row label{white-space:nowrap;flex:0 0 auto}
+#osmTheme{display:inline-block;width:auto;margin:0;padding:1px 6px;font-size:12px;line-height:1.3}
 /* Portrait (phone or tablet): map on top = 2/3 of the screen, panel below = 1/3 */
 @media (orientation:portrait){
   body{flex-direction:column-reverse}
@@ -4343,7 +4345,7 @@ var offlineState={stored:false,bytes:0,savedAt:0,onServer:null,busy:false};
 var osmTheme=document.createElement('select');
 osmTheme.id='osmTheme';
 osmTheme.setAttribute('aria-label','สีแผนที่ Offline Map');
-osmTheme.add(new Option('Topo','topo'));
+osmTheme.add(new Option('Light','topo'));
 osmTheme.add(new Option('Dark','dark'));
 try{
   var savedOsmTheme=localStorage.getItem('fp-osm-theme');
@@ -6211,8 +6213,34 @@ var layerCtl=L.control.layers(
    '<span style="color:#ff9f1a;font-weight:600">NOTAM on Route</span>':notamRouteLayer
  }
 ).addTo(map);
-// Leaflet rebuilds the radio list when layers change. Keep the selector just below it.
-layerCtl.getContainer().querySelector('.leaflet-control-layers-base').after(osmTheme);
+// Keep the Light/Dark selector on the same row as "Offline Map" even when Leaflet rebuilds the list.
+function mountOsmTheme(){
+  var base=layerCtl.getContainer().querySelector('.leaflet-control-layers-base');
+  if(!base)return;
+  var labels=base.querySelectorAll('label'),offLabel=null;
+  for(var i=0;i<labels.length;i++){
+    if(labels[i].textContent.trim()==='Offline Map'){offLabel=labels[i];break;}
+  }
+  if(offLabel){
+    var row=offLabel.parentNode;
+    if(!row||!row.classList.contains('osm-base-row')){
+      row=document.createElement('div');
+      row.className='osm-base-row';
+      offLabel.parentNode.insertBefore(row,offLabel);
+      row.appendChild(offLabel);
+    }
+    row.appendChild(osmTheme);
+  }else{
+    base.after(osmTheme);
+  }
+}
+var origLayerUpdate=layerCtl._update;
+layerCtl._update=function(){
+  var res=origLayerUpdate.apply(this,arguments);
+  mountOsmTheme();
+  return res;
+};
+mountOsmTheme();
 function fitLayerCtl(){
   var c=layerCtl.getContainer();
   var h=map.getSize().y-(c.offsetTop||10)-20;
