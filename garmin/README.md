@@ -21,26 +21,47 @@
 
 ตัวแปลงรองรับ `<rtept>` และ `<trkpt>` ใน GPX รวมถึง GPX จาก EXPORT GARMIN ของ AirNavFlow โดยใช้พิกัด `<wpt>` จริงของ Off-Route ถ้า GPX มีหลาย Route หรือ Track Segment ให้เลือกช่วงที่จะนำเข้า
 
-## ปุ่ม
-- **START** = เปลี่ยนหน้า MAP → TRACK → HSI → NEAREST → INFO (หัวข้อด้านล่างเรียงตามหน้าที่ของแต่ละหน้า)
-- **UP / DOWN** = ตามหน้า (ด้านล่าง)
-- **กดค้าง UP** (ทุกหน้า) = เมนู TOPO MAP / GARMIN MAP / CENTER GPS / IMPORT GPX / TOUCH / NIGHT MODE / SYNC DATA (+ EXPORT / RESET ในหน้า TRACK)
-- **TOUCH** (เปิดอยู่) หน้า MAP แผนที่ Garmin พร้อมสัมผัสทันที ใช้ได้แม้ตั้ง **System → Touch → General Use → Map Only**: ลาก = เลื่อน, UP/DOWN = ซูม, START = หน้าถัดไป, BACK = กลับตำแหน่ง GPS (กดอีกครั้ง = ออกแอป) หรือ **UP ค้าง → CENTER GPS** หน้า AIRSPACE MAP สัมผัสใช้ได้เฉพาะเมื่อ Touch ระบบเปิดทั้งหมด [Inference] หากปิดสัมผัสระดับระบบ ให้กด **START + DOWN ค้างพร้อมกัน**
-- **BACK** = ปิดกล่องข้อมูล หรือออกจากแอป
+## หน้าและปุ่ม
 
-## หน้าจอ
-1. **MAP** เปิดด้วยแผนที่ของแอปเองแบบ **TOPO MAP** (พื้นขาว, ค่าเริ่มต้น; ปิดได้เป็นพื้นดำ): ชายฝั่ง, พรมแดน, แม่น้ำ/ทะเลสาบ, ถนนหลัก + เส้นจังหวัด + **contour ทุก 500 ft** (≤20 NM; 40 NM แสดงทุก 1000 ft), ชื่อเมือง (เล็กลงตามระยะ) จาก Natural Earth 1:10m + Airspace P/R/D, สนามบิน, ROUTE, Off-Route, จุดเหลืองกะพริบ แตะจุดเพื่อดูชื่อ/ระยะ UP/DOWN = ระยะ 5–80 NM
-   - ข้อมูลแผนที่: `resources/basemap/` (ช่องละ 2×2°, contour ช่องละ 1×1° จาก AWS Terrain Tiles z8, โหลดเฉพาะ 4 ช่องรอบตัว, รวม ~1.2 MB) สร้างใหม่ด้วย `python3 tools/garmin_basemap.py` (ต้องมี numpy, pillow, contourpy) (ไฟล์ `source/AnfBaseIds.mc` สร้างอัตโนมัติ)
-   - **UP ค้าง → TOPO MAP** = พื้นขาวแบบ TopoActive (contour น้ำตาล ทุก 1000 ft เข้ม 5000 ft หนา, ถนนส้มขอบเทา, น้ำฟ้า, พรมแดนม่วง, จุดตัวเราสีม่วงแดง) เปิดเป็นค่าเริ่มต้น (ปิดได้ จำค่าไว้); Night mode ใช้พื้นดำแดงเสมอ
-   - **UP ค้าง → GARMIN MAP** = ใช้แผนที่ Garmin ในเครื่องแทน (ลากด้วย Touch แบบ Map Only ได้ Airspace เป็นจุดประ) กด **UP ค้าง → AIRSPACE MAP** เพื่อกลับ
-   - หน้าแผนที่ของแอปเองรับ Touch เฉพาะเมื่อ Touch ระบบเปิดทั้งหมด (Map Only ใช้ได้กับ GARMIN MAP เท่านั้น [Inference])
-2. **TRACK** (แบบ D2) วงทิศ (N E S W แดง) + ลูกศรน้ำเงิน (ทิศเรา) + ลูกศรเขียว (Next Wpt, ส้มเมื่อเกิน ±70°), HDG °M, GS | BARO ALT, UTC | VSI, TIMER, ชื่อ Next Wpt + NM
-   - UP = TRACK เริ่ม/หยุด (บันทึก Activity), DOWN = ROUTE เปิด/ปิด, เมนู EXPORT = บันทึกเข้า Garmin Connect
-3. **HSI** (แบบ D2) วงทิศหมุนตามหัว (ตัวเลขหันเข้าศูนย์กลาง), กรอบ HDG, ลูกศร course ชมพู + CDI (1 จุด = 1 NM), ฮ. Black Hawk กลางจอ
-   - ซ้ายบน GS (KT), ขวาบน Off-Route Wpt ใกล้สุด (ชื่อ + NM + ลูกศรชี้) เมื่อมีเส้นทางจะแสดง Wpt ถัดไป + NM ที่ซ้ายล่างและ TTG (นาที:วินาที) ที่ขวาล่าง หมุด Off-Route อยู่ตามพิกัดจริงบน MAP
-   - UP/DOWN = Wpt ก่อน/ถัดไป
-4. **NEAREST** สนามบินใกล้สุด 6 แห่ง BRG °T / NM, UP/DOWN เลือก
-5. **INFO** สนามที่เลือก: ชื่อ, BRG/NM, ELEV, RWY, TWR, ILS, TAC, NDB (UP/DOWN เลื่อน)
+กด START หรือปัดซ้าย/ขวาเพื่อวน **MAP → TRACK → HSI → MAP** บน GARMIN MAP การลากใช้เลื่อนแผนที่ ให้กด START เพื่อเปลี่ยนหน้า
+
+| หน้า | ปัดขึ้น/ลง | กด UP ค้าง |
+|---|---|---|
+| MAP | ลากเพื่อเลื่อน GARMIN MAP | เลือก TOPO MAP หรือ GARMIN MAP ในโหมดกลางวัน, NEAREST |
+| TRACK | วน Parameters → Next Waypoint → Nearest Airport | NEAREST, EXPORT, RESET |
+| HSI | สลับวงเข็มกับ NAV DATA | NEXT WAYPOINT หรือ NEAREST เพื่อเลือกเป้าหมาย |
+
+เมนูร่วมมี IMPORT GPX, NIGHT MODE และ SYNC DATA ใช้ BACK จาก TRACK หรือ HSI เพื่อกลับ MAP
+
+### MAP
+
+- **TOPO MAP** ใช้แผนที่ของแอป พื้นครีมในโหมดกลางวัน แสดงภูมิประเทศ แม่น้ำ ถนน สนามบิน Airspace และเส้นทาง จุดตำแหน่งเครื่องอยู่ประมาณหนึ่งในสามจากขอบล่าง กด UP ค้างเพื่อเลือก **North Up** หรือ **Track Up** แอปจำค่าที่เลือกไว้
+- กด UP/DOWN เลือกระยะ 5–80 NM แตะสนามบินหรือ waypoint เพื่อดูรายละเอียด เส้นชั้นความสูงห่าง 500 ft ที่ระยะไม่เกิน 20 NM และ 1000 ft ที่ระยะ 40 NM ข้อมูลอยู่ใน `resources/basemap/` สร้างด้วย `tools/garmin_basemap.py`
+- **GARMIN MAP** ใช้แผนที่ในนาฬิกา ซ้อนสนามบิน ขอบเขต Airspace แบบจุด และเส้น ROUTE ที่นำเข้า AirNavFlow ตั้ง Orientation ในเมนู Map ของนาฬิกา ลากเพื่อเลื่อนแผนที่ แล้วกด BACK หรือ CENTER GPS เพื่อกลับตำแหน่งเครื่อง
+
+### TRACK
+
+| หน้าย่อย | ซ้ายบน / ขวาบน | ซ้ายล่าง / ขวาล่าง | ด้านล่าง |
+|---|---|---|---|
+| Parameters | GS / BARO ALT | TIMER / VSI | UTC |
+| Next Waypoint | BRG / TTG | NM / ETA | UTC |
+| Nearest Airport | BRG / TTG | NM / ETA | UTC |
+
+BRG เป็นทิศจริงจากเป้าหมายกลับมายังเครื่อง เข็มเขียวชี้จากเครื่องไปหาเป้าหมาย ETA ใช้ UTC หน้า Nearest Airport เริ่มจากสนามบินใกล้สุดและจำสนามบินที่เลือกจาก NEAREST แยกจาก HSI ปุ่ม UP เริ่มหรือหยุดการบันทึก ส่วน DOWN สลับการแสดงเส้นทางที่บินมา
+
+### HSI
+
+- **วงเข็ม** แสดงหัวเครื่อง เข็ม Course สีชมพู และ CDI จุดละ 1 NM เต็มสเกล ±2 NM พร้อม GS เป้าหมาย ระยะ และ TTG
+- **NAV DATA** ใช้เป้าหมายเดียวกับวงเข็ม แถวบนแสดง DTK / DIST แถวล่างแสดง TRK / ETE ตามด้วย CDI และ TIMER ที่ใช้ร่วมกับ TRACK
+- **DTK** คือทิศทางของขาเส้นทางไปยังจุดที่เลือก ส่วน **TRK** คือทิศที่เครื่องเคลื่อนที่จริงเหนือพื้นเมื่อ GS มากกว่า 5 kt ทั้งสองช่องแสดงองศาแม่เหล็ก
+- เลือก NEXT WAYPOINT เพื่อติดตาม ROUTE และใช้ UP/DOWN เลือก waypoint ก่อนหน้าหรือถัดไป เลือก NEAREST เพื่อติดตามสนามบินจากตำแหน่งที่เริ่มเลือก
+
+### NEAREST และ INFO
+
+กด **UP ค้าง → NEAREST** เพื่อดูสนามบินใกล้สุด 6 แห่ง เรียงตามระยะ แต่ละแถวแสดงรหัส ระยะ NM ทิศ °T และชื่อสนามบิน ลากขึ้นลงเพื่อเลื่อน แตะแถวหรือกด UP/DOWN แล้วกด START เพื่อเลือก
+
+- เปิดจาก HSI หรือ TRACK หน้า Nearest Airport แล้วเลือกสนามบิน จะกลับหน้าที่เปิดมาและใช้สนามบินนั้นเป็นเป้าหมาย กด BACK เพื่อยกเลิก
+- เปิดจาก MAP หรือ TRACK อีกสองหน้าแล้วเลือกสนามบิน จะเห็น INFO พร้อมชื่อ ทิศ ระยะ ELEV, RWY, TWR และเครื่องช่วยเดินอากาศตามข้อมูลที่มี กด BACK เพื่อกลับรายการ และกดอีกครั้งเพื่อกลับหน้าเดิม
 
 **Night mode:** ทุกหน้าเป็นโทนแดง 3 ระดับบนพื้นดำ (แผนที่เป็นพื้นดำเสมอ, จำค่าไว้) | Wpt ถัดไปเปลี่ยนเองเมื่อเข้าใกล้ 0.5 NM
 **ทิศ:** NEAREST/INFO = °T, HDG/Radial = °M (MAG_VAR 0.6°W คงที่ [Unverified]) | BARO ALT ไม่ได้ตั้ง QNH

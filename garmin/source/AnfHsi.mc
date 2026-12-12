@@ -17,13 +17,20 @@ function hsiNorm(a) {
 
 // [dtk deg true, xte NM (+ = right of course)] for the active leg
 function hsiLeg(trk) {
-    var n = trk.mNext;
-    if (trk.mLat == null || n >= trk.mWpts.size()) { return null; }
-    var b = trk.mWpts[n];
-    if (n == 0) {
-        return [trk.mNextBrg, 0.0];   // no previous point: direct to the first Wpt
+    if (trk.mLat == null) { return null; }
+    var a;
+    var b;
+    if (trk.mHsiAirport != null) {
+        var ap = trk.mHsiAirport;
+        a = ["", trk.mHsiOrigin[0], trk.mHsiOrigin[1]];
+        b = [ap[0], ap[2], ap[3]];
+    } else {
+        var n = trk.mNext;
+        if (n >= trk.mWpts.size()) { return null; }
+        b = trk.mWpts[n];
+        if (n == 0) { return [trk.mNextBrg, 0.0]; }
+        a = trk.mWpts[n - 1];
     }
-    var a = trk.mWpts[n - 1];
     var r = Math.PI / 180.0;
     var dtk = trk.brg(a[1], a[2], b[1], b[2]);
     var d13 = trk.nm(a[1], a[2], trk.mLat, trk.mLon) / 3440.065;
@@ -35,13 +42,19 @@ function hsiLeg(trk) {
 // Black Hawk top view (white silhouette from SPD's picture, resources/drawables/heli.png 26x39), nose up
 var gHeliBmp = null;
 var gHeliRed = null;
+var gCardinalFont = null;
 var gCardFont = null;   // vector font for card labels turned toward the centre (null = plain text)
 
-function hsiCardFont() {
-    if (gCardFont == null && (Graphics has :getVectorFont)) {
-        gCardFont = Graphics.getVectorFont({ :face => ["RobotoCondensedBold", "RobotoRegular", "BionicBold"], :size => 20 });
+function hsiCardFont(cardinal) {
+    if (Graphics has :getVectorFont) {
+        var faces = ["RobotoCondensedBold", "RobotoRegular", "BionicBold"];
+        if (cardinal && gCardinalFont == null) {
+            gCardinalFont = Graphics.getVectorFont({ :face => faces, :size => 28 });
+        } else if (!cardinal && gCardFont == null) {
+            gCardFont = Graphics.getVectorFont({ :face => faces, :size => 20 });
+        }
     }
-    return gCardFont;
+    return cardinal ? gCardinalFont : gCardFont;
 }
 
 function hsiHeli(dc, x, y) {
@@ -51,6 +64,75 @@ function hsiHeli(dc, x, y) {
     }
     var bm = gNight ? gHeliRed : gHeliBmp;
     dc.drawBitmap(x - bm.getWidth() / 2, y - bm.getHeight() / 2, bm);
+}
+
+function hsiTarget(trk) {
+    var airport = trk.mHsiAirport;
+    if (airport != null) {
+        var distance = trk.mLat == null ? null : trk.nm(trk.mLat, trk.mLon, airport[2], airport[3]);
+        return [airport[0], distance];
+    }
+    return trk.mNext < trk.mWpts.size() ? [trk.mWpts[trk.mNext][0], trk.mNextNm] : ["NO ROUTE", null];
+}
+
+function hsiDuration(seconds) {
+    return (seconds / 60).toString() + ":" + (seconds % 60).format("%02d");
+}
+
+function hsiField(dc, x, y, width, label, value) {
+    var vc = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+    dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
+    dc.drawText(x, y, Graphics.FONT_XTINY, label, vc);
+    var font = Graphics.FONT_LARGE;
+    if (dc.getTextWidthInPixels(value, font) > width) { font = Graphics.FONT_MEDIUM; }
+    if (dc.getTextWidthInPixels(value, font) > width) { font = Graphics.FONT_SMALL; }
+    dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+    dc.drawText(x, y + dc.getHeight() * 0.101, font, value, vc);
+}
+
+function drawHsiData(dc, trk, groundTrackTrue) {
+    var w = dc.getWidth();
+    var h = dc.getHeight();
+    var cx = w / 2;
+    var target = hsiTarget(trk);
+    var distance = target[1];
+    var leg = hsiLeg(trk);
+    var valid = leg != null && leg[0] != null;
+    var dtk = valid ? hsiNorm(leg[0] - MAG_VAR).toNumber().format("%03d") : "---";
+    var track = groundTrackTrue == null ? "---" : hsiNorm(groundTrackTrue - MAG_VAR).toNumber().format("%03d");
+    var ete = "--:--";
+    if (distance != null && trk.mGs != null && trk.mGs > 5) {
+        ete = hsiDuration((distance / trk.mGs * 3600).toNumber());
+    }
+    var vc = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+    dc.setColor(nc(HSI_MAG), Graphics.COLOR_TRANSPARENT);
+    dc.drawText(cx, h * 0.135, Graphics.FONT_SMALL, target[0], vc);
+    dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
+    dc.drawLine(w * 0.20, h * 0.21, w * 0.80, h * 0.21);
+    dc.drawLine(w * 0.04, h * 0.43, w * 0.96, h * 0.43);
+    dc.drawLine(w * 0.07, h * 0.65, w * 0.93, h * 0.65);
+    dc.drawLine(cx, h * 0.21, cx, h * 0.65);
+    hsiField(dc, w * 0.29, h * 0.25, w * 0.39, "DTK", dtk);
+    hsiField(dc, w * 0.71, h * 0.25, w * 0.39, "DIST", distance == null ? "---" : distance.format("%.1f"));
+    hsiField(dc, w * 0.29, h * 0.47, w * 0.39, "TRK", track);
+    hsiField(dc, w * 0.71, h * 0.47, w * 0.39, "ETE", ete);
+    var y = h * 0.709;
+    var spacing = w * 0.118;
+    dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
+    for (var k = -2; k <= 2; k++) {
+        dc.drawCircle(cx + spacing * k, y, w * 0.018);
+    }
+    if (valid) {
+        var dots = -leg[1] / CDI_NM_PER_DOT;
+        if (dots > 2) { dots = 2; }
+        if (dots < -2) { dots = -2; }
+        var x = cx + dots * spacing;
+        dc.setColor(nc(HSI_MAG), Graphics.COLOR_TRANSPARENT);
+        dc.fillPolygon([[x, y - h * 0.034], [x - w * 0.031, y + h * 0.024], [x + w * 0.031, y + h * 0.024]]);
+    }
+    dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
+    dc.drawLine(w * 0.17, h * 0.768, w * 0.83, h * 0.768);
+    hsiField(dc, cx, h * 0.808, w * 0.53, "TIMER", hsiDuration(trk.seconds()));
 }
 
 function drawHsi(dc, trk) {
@@ -77,18 +159,16 @@ function drawHsi(dc, trk) {
             var lbl = b == 0 ? "N" : (b == 90 ? "E" : (b == 180 ? "S" : (b == 270 ? "W" : (b / 10).toString())));
             var lxp = cx + (r - 30) * sx;
             var lyp = cy - (r - 30) * cs;
-            var vf = hsiCardFont();
+            var cardinal = b % 90 == 0;
+            var vf = hsiCardFont(cardinal);
             if (vf != null && (dc has :drawAngledText)) {
                 dc.drawAngledText(lxp, lyp, vf, lbl, VC, -(b - hd));
             } else {
-                dc.drawText(lxp, lyp, Graphics.FONT_XTINY, lbl, VC);
+                dc.drawText(lxp, lyp, cardinal ? Graphics.FONT_SMALL : Graphics.FONT_XTINY, lbl, VC);
             }
         }
     }
-    // inner ring
-    var ri = (r * 0.55).toNumber();
-    dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
-    dc.drawCircle(cx, cy, ri);
+    var ri = (r * 0.55).toNumber(); // course arrow gap and CDI scale geometry
 
     // heading box + lubber line
     var hb = hsiNorm(hd).toNumber().format("%03d") + "°";
@@ -121,10 +201,12 @@ function drawHsi(dc, trk) {
         var px = -uy;   // right of course on screen
         var py = ux;
         var dot = ri / 3.0;
-        // CDI dots
+        // Two ticks each side of center: 1 NM per tick, ±2 NM full scale.
         dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
         for (var k = -2; k <= 2; k++) {
-            if (k != 0) { dc.drawCircle(cx + k * dot * px, cy + k * dot * py, 3); }
+            if (k != 0) {
+                dc.drawCircle(cx + k * dot * px, cy + k * dot * py, 3);
+            }
         }
         dc.setColor(nc(HSI_MAG), Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(4);
@@ -148,6 +230,11 @@ function drawHsi(dc, trk) {
     // centre: Black Hawk, nose up (heading-up display)
     hsiHeli(dc, cx, cy);
 
+    if (leg != null && leg[0] != null) {
+        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_BLACK);
+        dc.drawText(cx, h * 0.79, Graphics.FONT_XTINY, "CDI ±2 NM", VC);
+    }
+
     // corner data
     var lx = w * 0.28;
     var rx = w * 0.72;
@@ -156,15 +243,18 @@ function drawHsi(dc, trk) {
     dc.drawText(lx, h * 0.33, Graphics.FONT_XTINY, "GS", VC);
     dc.setColor(nc(HSI_MAG), Graphics.COLOR_TRANSPARENT);
     dc.drawText(lx, h * 0.39, Graphics.FONT_XTINY, trk.mGs == null ? "---" : trk.mGs.toNumber().toString() + "KT", VC);
-    if (trk.mNextNm != null) {
+    var target = hsiTarget(trk);
+    var name = target[0];
+    var nm = target[1];
+    if (nm != null) {
         dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
         dc.drawText(rx, h * 0.62, Graphics.FONT_XTINY, "TTG", VC);
-        dc.drawText(lx, h * 0.62, Graphics.FONT_XTINY, trk.mWpts[trk.mNext][0], VC);
-        dc.drawText(lx, h * 0.68, Graphics.FONT_XTINY, trk.mNextNm.format("%.1f") + "NM", VC);
+        dc.drawText(lx, h * 0.62, Graphics.FONT_XTINY, name, VC);
+        dc.drawText(lx, h * 0.68, Graphics.FONT_XTINY, nm.format("%.1f") + "NM", VC);
         // TTG = time to go to the next Wpt, minutes:seconds (minutes may pass 60)
         var ttg = "--:--";
         if (trk.mGs != null && trk.mGs > 5) {
-            var sec = (trk.mNextNm / trk.mGs * 3600).toNumber();
+            var sec = (nm / trk.mGs * 3600).toNumber();
             ttg = (sec / 60).toString() + ":" + (sec % 60).format("%02d");
         }
         dc.drawText(rx, h * 0.68, Graphics.FONT_XTINY, ttg, VC);
