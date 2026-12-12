@@ -2132,6 +2132,7 @@ body.panel-hidden #panelResizer{display:none}
 <section class="offline-panel">
   <div class="offline-head"><b>OFFLINE DATA</b><small id="netStatus">…</small></div>
   <div class="off-row"><span class="off-name">OSM MAP</span><span class="offline-info" id="offlineInfo">…</span><button type="button" id="offlineDl">Download</button><button type="button" id="offlineDel">ลบ</button></div>
+  <div class="off-row"><label for="osmTheme">สีแผนที่ OSM</label><select id="osmTheme"><option value="light">Topo · พื้นขาว</option><option value="dark">Dark Mode</option></select></div>
   <div class="offline-bar" id="offlineBar"><div></div></div>
   <div class="off-row"><span class="off-name">TERRAIN</span><span class="offline-info" id="elevInfo">…</span><button type="button" id="elevDl">Download</button><button type="button" id="elevDel">ลบ</button></div>
   <div class="offline-bar" id="elevBar"><div></div></div>
@@ -4144,14 +4145,33 @@ function mapSrc(name){
 var offlineBase=L.layerGroup(), offlineInner=null, offlinePM=null, offlineMaxZ=12;
 var offlineState={stored:false,bytes:0,savedAt:0,onServer:null,busy:false};
 
+var osmTheme=document.getElementById('osmTheme');
+try{if(localStorage.getItem('fp-osm-theme')==='dark')osmTheme.value='dark';}catch(e){}
+
+function refreshOfflineStyle(){
+  if(!offlinePM)return;
+  var layer=protomapsL.leafletLayer({url:offlinePM,flavor:osmTheme.value,lang:'th',maxDataZoom:offlineMaxZ});
+  if(osmTheme.value==='light'){
+    layer.backgroundColor='#ffffff';
+    layer.paintRules.forEach(function(rule){
+      if(rule.dataLayer==='earth')rule.symbolizer=new protomapsL.PolygonSymbolizer({fill:'#ffffff'});
+    });
+  }
+  if(offlineInner)offlineBase.removeLayer(offlineInner);
+  offlineInner=layer;
+  offlineBase.addLayer(layer);
+}
+osmTheme.addEventListener('change',function(){
+  try{localStorage.setItem('fp-osm-theme',osmTheme.value);}catch(e){}
+  refreshOfflineStyle();
+});
+
 function setOfflineSource(source){
   if(typeof pmtiles==='undefined'||typeof protomapsL==='undefined')return Promise.reject(new Error('lib'));
   var pm=new pmtiles.PMTiles(source);
   return pm.getHeader().then(function(h){
-    if(offlineInner)offlineBase.removeLayer(offlineInner);
     offlinePM=pm;offlineMaxZ=h.maxZoom||12;
-    offlineInner=protomapsL.leafletLayer({url:pm,flavor:'dark',lang:'th',maxDataZoom:h.maxZoom||12});
-    offlineBase.addLayer(offlineInner);
+    refreshOfflineStyle();
     return h;
   });
 }
