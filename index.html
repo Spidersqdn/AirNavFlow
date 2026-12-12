@@ -776,7 +776,11 @@ td button{padding:0 7px;line-height:22px;color:var(--red);background:none;border
 .wp-rmk{font-weight:400;font-style:italic;opacity:.85}
 .wp-coord{font-size:11px;color:var(--mute);font-family:ui-monospace,Menlo,Consolas,monospace;line-height:1.35;white-space:nowrap}
 .wp-editor .wp-coord,.offroute-tooltip .wp-coord,.mapinfo-popup .wp-coord{color:inherit;opacity:.85;margin:2px 0 4px}
-.ap h4{margin:0 0 4px;font-size:14px}.ap div{font-size:12px;line-height:1.5}.ap .ap-info{margin-top:6px;max-height:240px;max-height:min(240px,34vh);overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px}.ap .ap-sec{margin:6px 0 2px;font-size:11px;font-weight:700;color:#1f6fb2;border-bottom:1px solid #d5dde5;line-height:1.4}.ap .ap-row{font-size:11.5px;line-height:1.4;font-family:var(--mono);color:#222}.ap .ap-row b{font-family:var(--sans);font-weight:700;color:#111;margin-right:4px}.ap button{margin-top:8px;background:#f5b335;color:#1a1200;border:none;font-weight:600;padding:5px 10px}
+.ap h4{margin:0 0 4px;font-size:14px}.ap div{font-size:12px;line-height:1.5}.ap .ap-info{margin-top:6px;max-height:240px;max-height:min(240px,34vh);overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px}.ap .ap-sec{margin:6px 0 2px;font-size:11px;font-weight:700;color:#1f6fb2;border-bottom:1px solid #d5dde5;line-height:1.4}.ap .ap-row{font-size:11.5px;line-height:1.4;font-family:var(--mono);color:#222}.ap .ap-row b{font-family:var(--sans);font-weight:700;color:#111;margin-right:4px}.ap .ap-add-btn{margin-top:8px;background:#f5b335;color:#1a1200;border:none;font-weight:600;padding:5px 10px}
+.ap-wx .wx-head{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.ap-wx .wx-cat{display:inline-block;padding:0 5px;border-radius:3px;font:700 10px/15px var(--mono);color:#fff;letter-spacing:.3px}.wx-VFR{background:#1e8e3e}.wx-MVFR{background:#1a73e8}.wx-IFR{background:#d93025}.wx-LIFR{background:#9c27b0}
+.ap-wx .wx-time{font:600 10.5px var(--mono);color:#556}.ap-wx .ap-wx-ref{margin:0 0 0 auto;padding:0 5px;height:18px;font-size:12px;line-height:16px;background:transparent;color:#1f6fb2;border:1px solid #c5d2de;border-radius:3px;cursor:pointer}
+.ap-wx .wx-xw-hi{color:#c62828;font-weight:700}.ap-wx .wx-raw{margin-top:3px;padding:3px 5px;background:#f1f4f8;border-radius:4px;font:10.5px/1.35 var(--mono);color:#222;word-break:break-word;white-space:pre-wrap}
+.ap-wx .wx-taf{margin-top:3px}.ap-wx .wx-taf summary{cursor:pointer;font:700 11px var(--sans);color:#1f6fb2}.ap-wx .wx-mute{font-size:11px;color:#667;font-style:italic}
 .airspace-popup h4{margin:0 0 5px;font-size:13px;font-family:var(--mono)}
 .airspace-popup pre{background:#30343a;color:#f1f3f5;padding:6px;border-radius:4px;font-size:11px;white-space:pre-wrap;max-height:160px;overflow:auto;font-family:var(--mono);border:1px solid #666d76}
 .notam-pin{width:22px;height:22px;border-radius:50%;background:#ff4d4d;color:#fff;border:2px solid #fff;text-align:center;font:bold 14px/18px sans-serif;box-shadow:0 1px 5px rgba(0,0,0,.5)}
@@ -1924,7 +1928,7 @@ html.night-mode .chart-loginbtn,
 html.night-mode .wp-editor-save,
 html.night-mode .offroute-addroute,
 html.night-mode .rpt-popup .rpt-add-btn,
-html.night-mode .ap button,
+html.night-mode .ap .ap-add-btn,
 html.night-mode .mapinfo-popup .mi-btns button{
   background:#8f1d14!important;border-color:#ff5a45!important;color:#ffd4cc!important;
 }
@@ -1995,6 +1999,11 @@ html.night-mode .leaflet-container a.leaflet-popup-close-button{color:#c94a3d}
 html.night-mode .leaflet-container a.leaflet-popup-close-button:hover{color:#ff6b54}
 html.night-mode .ap .ap-sec,html.night-mode .rtaf-sec{color:#ff6647;border-bottom-color:#4d1919}
 html.night-mode .ap .ap-row,html.night-mode .ap .ap-row b{color:var(--text)}
+html.night-mode .ap-wx .wx-raw{background:#190505;color:var(--text);border:1px solid #4d1919}
+html.night-mode .ap-wx .wx-time,html.night-mode .ap-wx .wx-mute{color:var(--mute)}
+html.night-mode .ap-wx .ap-wx-ref{color:#ff6647;border-color:#5a1f1f;background:#190505}
+html.night-mode .ap-wx .wx-taf summary{color:#ff6647}
+html.night-mode .ap-wx .wx-xw-hi{color:#ff8a65}
 html.night-mode .airspace-popup pre{background:#0a0202;color:var(--text);border-color:#4d1919}
 html.night-mode .wp-editor label{color:var(--mute)}
 html.night-mode .wp-editor input{background:#0b0303;color:var(--text);border-color:var(--line)}
@@ -4806,6 +4815,202 @@ AP.forEach(function(a){ APX[a[0]]=a; });
 var aptMarkers=[];
 var AD_NAV_RE=/^(NDB|VOR|DVOR|ILS|LOC|DME|TAC|TACAN|VORTAC|VOR\/DME|DVOR\/DME|NDB\/DME|GP)$/;
 var AD_COMM_RE=/^(TWR|GND|APP|DEP|DEL|ATIS|CTAF|RADIO|AFIS|INFO|UNICOM|FSS|ACC|CTR|OPS|RAMP|GROUND|TOWER|APPROACH)$/;
+
+/* ---- Aviation Weather: METAR / TAF parser, Runway Wind Component & Density Altitude ----
+   Sources (both CORS-enabled): MET Norway api.met.no (METAR + TAF) with VATSIM fallback for METAR.
+   Cached 5 min in memory + last-known in localStorage 'fp-wx-v1' for offline viewing. */
+var WX_LS='fp-wx-v1', WX_TTL=5*60*1000, wxMem={};
+try{wxMem=JSON.parse(localStorage.getItem(WX_LS)||'{}')||{};}catch(e){wxMem={};}
+function wxSave(){
+  try{
+    var keys=Object.keys(wxMem);
+    if(keys.length>40){
+      keys.sort(function(a,b){return (wxMem[b].ts||0)-(wxMem[a].ts||0);});
+      keys.slice(40).forEach(function(k){delete wxMem[k];});
+    }
+    localStorage.setItem(WX_LS,JSON.stringify(wxMem));
+  }catch(e){}
+}
+function parseMetar(raw){
+  var s=String(raw||'').replace(/=\s*$/,'').replace(/\s+/g,' ').trim();
+  if(!s)return null;
+  var toks=s.split(' '), i=0;
+  while(i<toks.length&&/^(METAR|SPECI|COR|AUTO)$/i.test(toks[i]))i++;
+  var icao=(toks[i]&&/^[A-Z]{4}$/.test(toks[i]))?toks[i++]:'';
+  if(!icao)return null;
+  var time='';
+  if(toks[i]&&/^\d{6}Z$/.test(toks[i]))time=toks[i++];
+  if(toks[i]&&/^(AUTO|COR|NIL)$/i.test(toks[i])){
+    if(/^NIL$/i.test(toks[i]))return {icao:icao,time:time,nil:true,raw:s};
+    i++;
+  }
+  var wdir=null,wspd=null,wgust=null,wvar='',visM=null,cavok=false,ceilFt=null,clouds=[],wx=[],temp=null,dewp=null,qnh=null;
+  for(;i<toks.length;i++){
+    var t=toks[i];
+    if(/^(RMK|NOSIG|TEMPO|BECMG|FM\d{6}|PROB\d{2})$/.test(t))break;
+    var wm;
+    if(wspd===null&&(wm=/^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)$/.exec(t))){
+      wdir=wm[1]==='VRB'?'VRB':Number(wm[1]);
+      var k=wm[4]==='MPS'?1.94384:1;
+      wspd=Math.round(Number(wm[2])*k);
+      wgust=wm[3]?Math.round(Number(wm[3])*k):null;
+      continue;
+    }
+    if(/^\d{3}V\d{3}$/.test(t)){wvar=t;continue;}
+    if(t==='CAVOK'){cavok=true;visM=9999;continue;}
+    if(visM===null&&/^(\d{4})(?:NDV|[NSEW]{1,2})?$/.test(t)){visM=Number(t.slice(0,4));continue;}
+    if(visM===null&&/^P?(\d+)SM$/.test(t)){
+      var sm=Number(t.replace(/[^\d]/g,''));visM=Math.round(sm*1609.34);continue;
+    }
+    if(visM===null&&/^M?(\d+)\/(\d+)SM$/.test(t)){
+      var fm=/^M?(\d+)\/(\d+)SM$/.exec(t);visM=Math.round((Number(fm[1])/Number(fm[2]))*1609.34);continue;
+    }
+    if(visM===null&&/^\d+$/.test(t)&&toks[i+1]&&/^(\d+)\/(\d+)SM$/.test(toks[i+1])){
+      var fm2=/^(\d+)\/(\d+)SM$/.exec(toks[++i]);visM=Math.round((Number(t)+Number(fm2[1])/Number(fm2[2]))*1609.34);continue;
+    }
+    if(/^R\d{2}[LRC]?\//.test(t))continue;
+    var cm=/^(FEW|SCT|BKN|OVC|VV)(\d{3}|\/\/\/)(CB|TCU)?$/.exec(t);
+    if(cm){
+      clouds.push(t);
+      if((cm[1]==='BKN'||cm[1]==='OVC'||cm[1]==='VV')&&/^\d{3}$/.test(cm[2])){
+        var ft=Number(cm[2])*100;
+        if(ceilFt===null||ft<ceilFt)ceilFt=ft;
+      }
+      continue;
+    }
+    if(/^(NSC|NCD|SKC|CLR)$/.test(t)){if(!clouds.length)clouds.push(t);continue;}
+    var tm=/^(M?\d{2})\/(M?\d{2}|\/\/)?$/.exec(t);
+    if(tm&&temp===null){
+      var pT=function(v){if(!v||v==='//')return null;return v[0]==='M'?-Number(v.slice(1)):Number(v);};
+      temp=pT(tm[1]);dewp=pT(tm[2]);continue;
+    }
+    var qm=/^([QA])(\d{4})$/.exec(t);
+    if(qm&&qnh===null){
+      qnh=qm[1]==='Q'?Number(qm[2]):Math.round((Number(qm[2])/100)*33.8639);continue;
+    }
+    if(/^([+-]|VC)?(MI|PR|BC|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|IC|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)+$/.test(t)){
+      wx.push(t);
+    }
+  }
+  var fltCat='';
+  if(cavok||visM!==null||ceilFt!==null){
+    if((ceilFt!==null&&ceilFt<500)||(visM!==null&&visM<1600))fltCat='LIFR';
+    else if((ceilFt!==null&&ceilFt<1000)||(visM!==null&&visM<4800))fltCat='IFR';
+    else if((ceilFt!==null&&ceilFt<=3000)||(visM!==null&&visM<=8000))fltCat='MVFR';
+    else fltCat='VFR';
+  }
+  return {icao:icao,time:time,wdir:wdir,wspd:wspd,wgust:wgust,wvar:wvar,visM:visM,cavok:cavok,
+    ceilFt:ceilFt,clouds:clouds,wx:wx,temp:temp,dewp:dewp,qnh:qnh,fltCat:fltCat,raw:s};
+}
+function rwyWindComponents(wdir,wspd,wgust,rwyBrg){
+  if(wspd===null||wspd===undefined||!isFinite(rwyBrg))return null;
+  if(wspd===0)return {hw:0,xw:0,xwSide:'',gHw:null,gXw:null};
+  if(wdir==='VRB'||wdir===null)return {vrb:true,spd:wspd,gust:wgust||null};
+  var diff=((wdir-rwyBrg+540)%360)-180, a=diff*rad;
+  var hw=Math.round(wspd*Math.cos(a)), xs=wspd*Math.sin(a), xw=Math.round(Math.abs(xs));
+  var side=xw===0?'':(xs>0?'R':'L');
+  var gHw=null,gXw=null;
+  if(wgust){gHw=Math.round(wgust*Math.cos(a));gXw=Math.round(Math.abs(wgust*Math.sin(a)));}
+  return {hw:hw,xw:xw,xwSide:side,gHw:gHw,gXw:gXw};
+}
+function densityAltitudeFt(elevFt,tempC,qnhHpa){
+  if(elevFt===null||elevFt===''||!isFinite(Number(elevFt))||tempC===null||qnhHpa===null)return null;
+  var pa=Number(elevFt)+(1013.25-qnhHpa)*30;
+  var isa=15-1.98*(pa/1000);
+  return Math.round(pa+120*(tempC-isa));
+}
+function lastNonEmptyLine(txt){
+  var lines=String(txt||'').split(/\r?\n/).map(function(l){return l.trim();}).filter(Boolean);
+  return lines.length?lines[lines.length-1]:'';
+}
+var wxInFlight={};
+function fetchAirportWx(icao,force){
+  icao=String(icao||'').toUpperCase();
+  var cached=wxMem[icao];
+  if(!force&&cached&&(Date.now()-(cached.ts||0)<WX_TTL||!navigator.onLine))return Promise.resolve(cached);
+  if(!navigator.onLine)return Promise.resolve(cached||null);
+  if(wxInFlight[icao])return wxInFlight[icao];
+  var getTxt=function(url){
+    return fetch(url,{cache:'no-cache'}).then(function(r){return r.ok?r.text():'';}).catch(function(){return '';});
+  };
+  var pMetar=getTxt('https://api.met.no/weatherapi/tafmetar/1.0/metar.txt?icao='+encodeURIComponent(icao))
+    .then(function(t){
+      var line=lastNonEmptyLine(t);
+      if(line)return line;
+      return getTxt('https://metar.vatsim.net/metar.php?id='+encodeURIComponent(icao)).then(lastNonEmptyLine);
+    });
+  var pTaf=getTxt('https://api.met.no/weatherapi/tafmetar/1.0/taf.txt?icao='+encodeURIComponent(icao)).then(lastNonEmptyLine);
+  wxInFlight[icao]=Promise.all([pMetar,pTaf]).then(function(res){
+    delete wxInFlight[icao];
+    var mRaw=(res[0]||'').replace(/=\s*$/,'').trim(), tRaw=(res[1]||'').replace(/=\s*$/,'').trim();
+    if(!mRaw&&!tRaw&&cached)return cached;
+    var rec={metar:mRaw,taf:tRaw,ts:Date.now()};
+    wxMem[icao]=rec;wxSave();
+    return rec;
+  }).catch(function(){delete wxInFlight[icao];return cached||null;});
+  return wxInFlight[icao];
+}
+function buildWxHtml(a,rec,loading){
+  var icao=a[0];
+  var head='<div class="ap-sec wx-head"><span>METAR / TAF</span>';
+  var m=rec&&rec.metar?parseMetar(rec.metar):null;
+  if(m&&m.fltCat)head+='<span class="wx-cat wx-'+m.fltCat+'">'+m.fltCat+'</span>';
+  if(m&&m.time)head+='<span class="wx-time">'+esc(m.time)+'</span>';
+  head+='<button type="button" class="ap-wx-ref" title="โหลดอากาศล่าสุด">↻</button></div>';
+  if(loading&&!rec)return head+'<div class="wx-mute">กำลังโหลด METAR/TAF…</div>';
+  if(!rec||(!rec.metar&&!rec.taf)){
+    return head+'<div class="wx-mute">'+(navigator.onLine?'ไม่มีรายงาน METAR/TAF สำหรับสถานีนี้':'ออฟไลน์ (ยังไม่มีข้อมูลอากาศในเครื่อง)')+'</div>';
+  }
+  var out=head;
+  if(m&&!m.nil){
+    var parts=[];
+    if(m.wspd!==null){
+      var wt=m.wspd===0?'CALM':(m.wdir==='VRB'?'VRB':String(m.wdir).padStart(3,'0')+'°')+' '+m.wspd+(m.wgust?'G'+m.wgust:'')+' kt';
+      if(m.wvar)wt+=' ('+m.wvar+')';
+      parts.push('<b>ลม</b> '+esc(wt));
+    }
+    if(m.cavok)parts.push('<b>Vis</b> CAVOK');
+    else if(m.visM!==null)parts.push('<b>Vis</b> '+(m.visM>=9999?'10+ km':(m.visM>=1000?(m.visM/1000).toFixed(1).replace(/\.0$/,'')+' km':m.visM+' m')));
+    if(parts.length)out+='<div class="ap-row">'+parts.join(' · ')+'</div>';
+
+    var p2=[];
+    if(m.temp!==null)p2.push('<b>T/Td</b> '+m.temp+(m.dewp!==null?'/'+m.dewp:'')+'°C');
+    if(m.qnh!==null)p2.push('<b>QNH</b> '+m.qnh);
+    var da=densityAltitudeFt(a[6],m.temp,m.qnh);
+    if(da!==null)p2.push('<b>DA</b> '+da.toLocaleString('en-US')+' ft');
+    if(p2.length)out+='<div class="ap-row">'+p2.join(' · ')+'</div>';
+
+    var p3=[];
+    if(m.wx.length)p3.push(esc(m.wx.join(' ')));
+    if(m.clouds.length)p3.push(esc(m.clouds.join(' ')));
+    if(p3.length)out+='<div class="ap-row"><b>เมฆ/อากาศ</b> '+p3.join(' · ')+'</div>';
+
+    var rwys=(typeof RWY_INFO!=='undefined'&&RWY_INFO[icao])||[];
+    if(rwys.length&&m.wspd!==null){
+      rwys.forEach(function(pair){
+        var ends=[pair[0],pair[1]].filter(function(e){return e&&isFinite(e.brg);});
+        if(!ends.length)return;
+        if(m.wspd===0){
+          out+='<div class="ap-row"><b>RWY '+esc(ends.map(function(e){return e.id;}).join('/'))+'</b> CALM</div>';
+          return;
+        }
+        if(m.wdir==='VRB'){
+          out+='<div class="ap-row"><b>RWY '+esc(ends.map(function(e){return e.id;}).join('/'))+'</b> VRB '+m.wspd+(m.wgust?'G'+m.wgust:'')+' kt</div>';
+          return;
+        }
+        var best=ends.map(function(e){return {e:e,w:rwyWindComponents(m.wdir,m.wspd,m.wgust,e.brg)};})
+          .sort(function(x,y){return y.w.hw-x.w.hw;})[0];
+        var w=best.w, hwTxt=(w.hw>=0?'HW '+w.hw:'TW '+Math.abs(w.hw))+(w.gHw!==null?' (G'+(w.gHw>=0?w.gHw:Math.abs(w.gHw))+')':'');
+        var xwMax=w.gXw!==null?w.gXw:w.xw;
+        var xwTxt='XW '+w.xw+w.xwSide+(w.gXw!==null?'G'+w.gXw:'')+' kt';
+        out+='<div class="ap-row"><b>RWY '+esc(best.e.id)+'</b> '+hwTxt+' · <span'+(xwMax>=15?' class="wx-xw-hi"':'')+'>'+xwTxt+'</span></div>';
+      });
+    }
+  }
+  if(rec.metar)out+='<div class="wx-raw">'+esc(rec.metar)+'</div>';
+  if(rec.taf)out+='<details class="wx-taf"><summary>TAF</summary><div class="wx-raw">'+esc(rec.taf)+'</div></details>';
+  return out;
+}
 function buildAirportPopup(a){
   var extra=a[7]?'<br><span style="color:#8fa8bd">'+esc(a[7])+'</span>':'';
   var info=(typeof AD_INFO!=='undefined'&&AD_INFO[a[0]])||[];
@@ -4820,22 +5025,37 @@ function buildAirportPopup(a){
       return '<div class="ap-row">'+(r[0]?'<b>'+esc(r[0])+'</b>':'')+esc(r[1])+'</div>';
     }).join('');
   }
-  var detail='';
+  var detail='<div class="ap-wx">'+buildWxHtml(a,wxMem[a[0]]||null,true)+'</div>';
   if(comms.length)detail+='<div class="ap-sec">ความถี่ติดต่อ</div>'+rowsHtml(comms);
   if(navs.length)detail+='<div class="ap-sec">เครื่องช่วยเดินอากาศ</div>'+rowsHtml(navs);
   return '<div class="ap"><h4>'+esc(a[0])+(a[1]?' / '+esc(a[1]):'')+'</h4>'+
     '<div>'+esc(a[2])+' จ.'+esc(a[3])+
     (a[6]?'<br>AD Elev '+a[6]+' ft':'')+extra+'</div>'+
-    (detail?'<div class="ap-info">'+detail+'</div>':'')+
-    '<button type="button">Add ROUTE</button></div>';
+    '<div class="ap-info">'+detail+'</div>'+
+    '<button type="button" class="ap-add-btn">Add ROUTE</button></div>';
+}
+function wireAirportWx(el,a,force){
+  var wxEl=el&&el.querySelector('.ap-wx');
+  if(!wxEl)return;
+  var wireRef=function(){
+    var rb=wxEl.querySelector('.ap-wx-ref');
+    if(rb)rb.onclick=function(ev){ev.stopPropagation();wxEl.innerHTML=buildWxHtml(a,null,true);wireAirportWx(el,a,true);};
+  };
+  wireRef();
+  fetchAirportWx(a[0],!!force).then(function(rec){
+    if(!wxEl.isConnected)return;
+    wxEl.innerHTML=buildWxHtml(a,rec,false);
+    wireRef();
+  });
 }
 function wireAirportPopup(popup,a){
   var el=popup&&popup.getElement();
   if(!el)return;
   var infoEl=el.querySelector('.ap-info');
   if(infoEl)L.DomEvent.disableScrollPropagation(infoEl);
-  var btn=el.querySelector('button');
+  var btn=el.querySelector('.ap-add-btn');
   if(btn) btn.onclick=function(){addPt(a[4],a[5],a[0]);map.closePopup();};
+  wireAirportWx(el,a,false);
 }
 function refreshOpenAirportPopups(){
   aptMarkers.forEach(function(it){
@@ -8392,6 +8612,7 @@ function loadRwyFile(){
       if(prev[id]){(got[id]=got[id]||[]).push([prev[id],e]);prev[id]=null;}else prev[id]=e;
     });
     RWY_INFO=got;
+    refreshOpenAirportPopups();
   }).catch(function(){});
 }
 var MORSE={A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',Z:'--..',

@@ -129,6 +129,7 @@ tests/                test_app.mjs (Node) + test_python.py (unittest), run by ci
 - **Desktop menu width:** drag #panelResizer (menu/map edge), saved fp-panel-w-v1; double-click = 390px.
 - **Layers:** มทบ., VFR BKK A/C & Helicopter Wpt, RTAF POC (CSAR + ผบ.ฝูง), สนามบิน ทบ., airspace,
   reporting points, Imported ROUTE, Imported NOTAM, rain radar. NOTAM list in side panel hidden by default.
+- **Airport popup weather (v219):** live METAR/TAF (`api.met.no` + VATSIM fallback, 5 min cache + offline `fp-wx-v1`), decoded VFR/MVFR/IFR/LIFR badge, runway Headwind/Crosswind from `RWY_INFO`, Density Altitude.
 - **Startup defaults:** DEP/ARR charts empty + HIDE ENROUTE ticked, OFF-ROUTE Wpt & Imported ROUTE layers off.
 - **Hide-menu bar:** ◀/▶ left edge (landscape) or ▼/▲ bottom (portrait), remembered.
 
