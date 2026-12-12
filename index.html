@@ -4149,11 +4149,10 @@ var osmTheme=document.createElement('select');
 osmTheme.id='osmTheme';
 osmTheme.setAttribute('aria-label','สีแผนที่ Offline Map');
 osmTheme.add(new Option('Topo','topo'));
-osmTheme.add(new Option('Light','light'));
 osmTheme.add(new Option('Dark','dark'));
 try{
   var savedOsmTheme=localStorage.getItem('fp-osm-theme');
-  if(savedOsmTheme==='light'||savedOsmTheme==='dark')osmTheme.value=savedOsmTheme;
+  if(savedOsmTheme==='dark')osmTheme.value='dark';
 }catch(e){}
 
 // Protomaps basemap colors for Thailand's offline vector tiles.
@@ -4234,6 +4233,53 @@ var osmTopoColors={
   landcover: {"grassland":"#e5ecd2","barren":"#f3ead4","urban_area":"#ebe7df","farmland":"#edf0d9","glacier":"#f7fcff","scrub":"#dce5c6","forest":"#c4dbaf"}
 };
 
+function styleOfflineLines(layer,dark){
+  var rules=layer.paintRules;
+  var waterIndex=rules.findIndex(function(rule){return rule.dataLayer==='water';});
+  rules.splice(waterIndex+1,0,{
+    dataLayer:'water',minzoom:8,
+    filter:function(z,f){return f.geomType===2;},
+    symbolizer:new protomapsL.LineSymbolizer({
+      color:dark?'#60a3cd':'#599bca',
+      width:function(z,f){
+        var river=f.props.kind==='river';
+        return Math.min(river?6:3.5,(river?1.4:0.9)+Math.max(0,z-10)*(river?0.6:0.32));
+      }
+    })
+  });
+  // Draw each road class with a casing under its fill, local roads first.
+  var roadIndex=rules.findIndex(function(rule){return rule.dataLayer==='boundaries';});
+  var roadRules=[];
+  function roadClass(kind,minzoom,width,edge,fill){
+    function matches(z,f){return f.geomType===2&&f.props.kind===kind;}
+    function line(color,extra){
+      return {dataLayer:'roads',minzoom:minzoom,filter:matches,
+        symbolizer:new protomapsL.LineSymbolizer({color:color,width:function(z){
+          return width(z)+extra;
+        }})};
+    }
+    roadRules.push(line(edge,kind==='minor_road'?1:1.4),line(fill,0));
+  }
+  roadClass('minor_road',12,function(z){return Math.min(7,1+(z-12)*0.8);},
+    dark?'#56616b':'#738084',dark?'#9da7ad':'#bcc5c6');
+  roadClass('major_road',8,function(z){return Math.min(12,1+(z-8)*0.63);},
+    dark?'#a78550':'#987641',dark?'#d4ac68':'#f1cd78');
+  roadClass('highway',6,function(z){return Math.min(16,1+(z-6)*0.7);},
+    dark?'#ac7048':'#a45c29',dark?'#e89e64':'#eda464');
+  rules.splice(roadIndex,0,...roadRules);
+  layer.labelRules.unshift({
+    dataLayer:'roads',minzoom:10,
+    filter:function(z,f){
+      return f.geomType===2&&(typeof f.props.ref==='string'&&f.props.ref.trim()||
+        typeof f.props.shield_text==='string'&&f.props.shield_text.trim());
+    },
+    symbolizer:new protomapsL.LineLabelSymbolizer({
+      labelProps:['ref','shield_text'],font:'bold 12px sans-serif',position:protomapsL.LineLabelPlacement.Center,
+      fill:dark?'#fff1cd':'#382b1d',stroke:dark?'#27221e':'#fffaf0',width:3,repeatDistance:230
+    })
+  });
+}
+
 function refreshOfflineStyle(){
   if(!offlinePM)return;
   var options={url:offlinePM,lang:'th',maxDataZoom:offlineMaxZ};
@@ -4245,12 +4291,7 @@ function refreshOfflineStyle(){
     options.flavor=osmTheme.value;
   }
   var layer=protomapsL.leafletLayer(options);
-  if(osmTheme.value==='light'){
-    layer.backgroundColor='#ffffff';
-    layer.paintRules.forEach(function(rule){
-      if(rule.dataLayer==='earth')rule.symbolizer=new protomapsL.PolygonSymbolizer({fill:'#ffffff'});
-    });
-  }
+  styleOfflineLines(layer,osmTheme.value==='dark');
   if(offlineInner)offlineBase.removeLayer(offlineInner);
   offlineInner=layer;
   offlineBase.addLayer(layer);
