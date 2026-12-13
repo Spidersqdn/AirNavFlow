@@ -212,17 +212,20 @@ class AnfMap extends WatchUi.MapTrackView {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var nmPerPx = 2.0 * GMAP_RANGES[mFlight.mGRange] / h;
-        var steps = [0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
+        // short bars in metres, longer in NM
+        var steps = [10 / 1852.0, 20 / 1852.0, 50 / 1852.0, 100 / 1852.0, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
+        var labels = ["10 m", "20 m", "50 m", "100 m", "0.1 NM", "0.2 NM", "0.5 NM", "1 NM", "2 NM", "5 NM",
+                      "10 NM", "20 NM", "50 NM"];
         var nm = steps[0];
+        var lbl = labels[0];
         for (var i = 0; i < steps.size(); i++) {
-            if (steps[i] / nmPerPx <= w * 0.3) { nm = steps[i]; }
+            if (steps[i] / nmPerPx <= w * 0.3) { nm = steps[i]; lbl = labels[i]; }
         }
         var len = (nm / nmPerPx).toNumber();
         var cx = w / 2;
         var y = h - 22;
         var x0 = cx - len / 2;
         var x1 = cx + len / 2;
-        var lbl = (nm < 0.1 ? nm.format("%.2f") : (nm < 1 ? nm.format("%.1f") : nm.toNumber().toString())) + " NM";
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(3);
         dc.drawLine(x0, y, x1, y);
