@@ -70,9 +70,9 @@
 
 | ไฟล์ | ใช้ที่ |
 |---|---|
-| `data/มทบ.txt` | layer "มทบ." (ผู้ติดต่อ มทบ.) |
-| `data/CSAR.txt` | layer "RTAF POC" (หน่วยบินค้นหาและช่วยชีวิต) |
-| `data/ผบ.ฝูง.txt` | layer "RTAF POC" (ทำเนียบ ผบ.ฝูง) |
+| **DataBase** `AirNavFlow/poc/มทบ.txt.enc` | layer "มทบ." (ผู้ติดต่อ มทบ., เข้ารหัสด้วย `CHART_KEY` ต้อง LOGIN) |
+| **DataBase** `AirNavFlow/poc/CSAR.txt.enc` | layer "RTAF POC" (หน่วยบินค้นหาและช่วยชีวิต, เข้ารหัสด้วย `CHART_KEY` ต้อง LOGIN) |
+| **DataBase** `AirNavFlow/poc/ผบ.ฝูง.txt.enc` | layer "RTAF POC" (ทำเนียบ ผบ.ฝูง, เข้ารหัสด้วย `CHART_KEY` ต้อง LOGIN) |
 | **DataBase** `CoWork/AD.txt` | กล่องข้อมูลสนามบินใน MINI MAP |
 | **DataBase** `CoWork/RWY.txt` | รูปทางวิ่ง + บรรทัด RWY ใน MINI MAP |
 | **DataBase** `CoWork/สนามบิน ทบ.txt` | layer "สนามบิน ทบ." |

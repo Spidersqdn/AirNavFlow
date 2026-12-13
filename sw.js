@@ -2,11 +2,12 @@
    - App shell: cache-first (works offline after first visit)
    - Pages: network-first, falls back to cached shell when offline
    - Province borders / fonts: stale-while-revalidate
-   - lib/ (pdf.js, 1.4 MB): fetched once into its own cache, kept across app versions
+   - lib/ (vendor CSS/JS + pdf.js): fetched once into its own cache, kept across app versions
    - map/*.pmtiles is NOT handled here: the app stores it in its own cache ('fp-offline-map-v1') */
-var APP_CACHE='fp-app-v210';
+var APP_CACHE='fp-app-v223';
 var RUNTIME_CACHE='fp-runtime-v1';
-var LIB_CACHE='fp-lib-v1';   /* rename when a file in lib/ is replaced */
+var LIB_CACHE='fp-lib-v1';   /* rename when an existing file in lib/ is replaced */
+var CORE_LIB=['lib/leaflet.css','lib/leaflet.min.js','lib/jszip.min.js','lib/pmtiles.js','lib/protomaps-leaflet.min.js'];
 var LIB=['lib/pdf.min.js','lib/pdf.worker.min.js'];
 var SHELL=['./'];
 var OPTIONAL=['index.html','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/sqn201.png','icons/slide-bg.jpg'];
@@ -19,8 +20,11 @@ self.addEventListener('install',function(e){
     });
   }).then(function(){
     return caches.open(LIB_CACHE).then(function(c){
-      return Promise.all(LIB.map(function(u){return c.match(u).then(function(hit){return hit||c.add(u);}).catch(function(){});}));
-    }).catch(function(){});
+      return Promise.all(CORE_LIB.map(function(u){return c.match(u).then(function(hit){return hit||c.add(u);});}))
+        .then(function(){
+          return Promise.all(LIB.map(function(u){return c.match(u).then(function(hit){return hit||c.add(u);}).catch(function(){});}));
+        });
+    });
   }).then(function(){return self.skipWaiting();}));
 });
 
@@ -40,9 +44,10 @@ self.addEventListener('fetch',function(e){
   if(url.origin===self.location.origin){
     if(/\.pmtiles$/i.test(url.pathname))return;
     if(/\/notam\//.test(url.pathname))return;   // daily NOTAM file: always from network (app keeps its own offline copy)
-    if(/\/data\//.test(url.pathname))return;    // data/*.txt (มทบ., CSAR, ผบ.ฝูง): same, app keeps its own offline copy
+    if(/\/data\//.test(url.pathname))return;    // data/*.txt backup: same, app keeps its own offline copy
     if(/\/DataBase\/CoWork\//.test(url.pathname))return;   // shared AD/RWY/สนามบิน ทบ. + places.json (DataBase repo): app keeps its own offline copy
     if(/\/DataBase\/AirNavFlow\/charts\//.test(url.pathname))return;   // built-in charts: app checks size vs index.json, keeps its own offline copy (fp-charts-db-v1)
+    if(/\/DataBase\/AirNavFlow\/poc\//.test(url.pathname))return;      // encrypted POC contacts: app keeps its own encrypted offline copy (fp-poc-enc-v1)
     if(req.mode==='navigate'){
       e.respondWith(fetch(req).then(function(res){
         if(res.ok&&/(\/|index\.html)$/.test(url.pathname)){   /* never store an error page (404 / 5xx) as the offline app shell */

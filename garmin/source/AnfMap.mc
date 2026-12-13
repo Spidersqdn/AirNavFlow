@@ -9,7 +9,7 @@ import Toybox.WatchUi;
 class AnfMap extends WatchUi.MapTrackView {
     private var mFlight as AnfView;
     private var mShown = false;
-    private var mAreaSet = false;
+    var mWantBrowse = false;
     private var mAsLat = null;      // where the airspace dots were last built
     private var mAsLon = null;
     private const AS_MAX_DOTS = 600;   // memory budget for airspace boundary dots
@@ -27,8 +27,9 @@ class AnfMap extends WatchUi.MapTrackView {
 
     function onShow() as Void {
         mShown = true;
-        // TOUCH on = map opens ready for touch (BROWSE), so Map Only touch setting works here too
-        setMapMode(gTouch ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
+        // Start in PREVIEW so START / swipe / hold UP / BACK all work; tap or menu PAN/ZOOM enters BROWSE.
+        setMapMode(mWantBrowse ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
+        mWantBrowse = false;
         mFlight.mMapMoved = false;
         refreshOverlays();
         setRange();
@@ -39,7 +40,7 @@ class AnfMap extends WatchUi.MapTrackView {
     }
 
     function onPosition() as Void {
-        if (!mAreaSet) { setRange(); }
+        if (!mFlight.mMapMoved) { setRange(); }
         // rebuild airspace dots after flying 8 NM from where they were built
         if (mShown && mFlight.mLat != null && (mAsLat == null
             || nmBetween(mAsLat, mAsLon, mFlight.mLat, mFlight.mLon) > 8.0)) { refreshOverlays(); }
@@ -49,15 +50,15 @@ class AnfMap extends WatchUi.MapTrackView {
         if (!mShown || mFlight.mLat == null) { return; }
 
         updateArea(mFlight.mLat, mFlight.mLon);
-        mAreaSet = true;
     }
 
     private function updateArea(lat as Numeric, lon as Numeric) as Void {
         var span = RANGES[mFlight.mRange] / 60.0;
         var cosLat = Math.cos(Math.toRadians(lat));
         var lonSpan = span / (cosLat < 0.1 ? 0.1 : cosLat);
-        var north = lat + span;
-        var south = lat - span;
+        var centerLat = lat + span * (2 * MAP_SHIP_Y - 1);
+        var north = centerLat + span;
+        var south = centerLat - span;
         setMapVisibleArea(location(north > 90.0 ? 90.0 : north, wrapLongitude(lon - lonSpan)),
                           location(south < -90.0 ? -90.0 : south, wrapLongitude(lon + lonSpan)));
     }
@@ -210,7 +211,7 @@ class AnfMap extends WatchUi.MapTrackView {
         var cx = dc.getWidth() / 2;
         var h = dc.getHeight();
         var status = !mFlight.mStatus.equals("") ? mFlight.mStatus
-            : (mFlight.mMapMoved ? "BACK = GPS" : (gTouch ? "GARMIN MAP  TOUCH" : "GARMIN MAP"));
+            : (getMapMode() == WatchUi.MAP_MODE_BROWSE ? "BACK = EXIT PAN" : "GARMIN MAP");
         var readout = mFlight.mLat == null ? "WAITING GPS"
             : "GS " + mFlight.mGsKt.toNumber() + " KT  R" + RANGES[mFlight.mRange];
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);

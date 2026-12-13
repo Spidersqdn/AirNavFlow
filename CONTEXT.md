@@ -18,9 +18,9 @@ Read this file first, every session. It replaces the memory of earlier AI sessio
 
 ### AirNavFlow layout
 ```
-index.html            whole app in ONE file (~1.1 MB: JS, CSS, libs, embedded AIP data)
+index.html            app HTML, CSS, JS & embedded AIP data (~833 KB; vendor libs live in lib/)
 sw.js                 service worker; bump APP_CACHE (fp-app-vNNN) on EVERY index.html change
-lib/                  pdf.js 3.11.174 (PDF chart import; kept here, no CDN). Replace a file -> rename LIB_CACHE in sw.js
+lib/                  vendored libs (leaflet, jszip, pmtiles, protomaps-leaflet, pdf.js; no CDN). Replace a file -> rename LIB_CACHE in sw.js
 manifest.webmanifest, icons/
 data/*.txt            editable data, pipe-separated "a | b | c", "#" = comment
 notam/                NOTAMyyMMMdd.txt + latest.txt (written by automation)
@@ -31,8 +31,9 @@ KM/                   knowledge notes; start at KM/README.md
 garmin/               Connect IQ watch app for fenix 7 / 7 Pro (Monkey C, USB .prg); see garmin/README.md
 garmin-iq/            Store/Beta build: own app ID + 35 map watches; jungle reuses ../garmin/source + resources
 tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not committed)
-.github/workflows/    build-map-and-deploy.yml, cowork-sync.yml, notam-import.yml, apps-script-deploy.yml
+.github/workflows/    build-map-and-deploy.yml, ci.yml, cowork-sync.yml, notam-import.yml, apps-script-deploy.yml
 .github/scripts/      notam_import.py
+tests/                test_app.mjs (Node) + test_python.py (unittest), run by ci.yml
 ```
 
 ### DataBase layout (served at https://spidersqdn.github.io/DataBase/<folder>/)
@@ -48,7 +49,7 @@ tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not commit
 - **Master copies of AD.txt, RWY.txt, สนามบิน ทบ.txt are in DataBase/CoWork. Edit there only.**
   AirNavFlow `cowork-sync.yml` copies them to `data/` every 6 h (backup). App load order:
   CoWork -> offline cache -> `data/`.
-- AirNavFlow-only data in `data/`: `มทบ.txt`, `CSAR.txt`, `ผบ.ฝูง.txt`.
+- Encrypted POC contacts in `DataBase/AirNavFlow/poc/*.txt.enc`: `มทบ.txt`, `CSAR.txt`, `ผบ.ฝูง.txt` (encrypted with the same `CHART_KEY` + `charts/enc.json`; unlocked in memory by 🔓 LOGIN; cached encrypted in `fp-poc-enc-v1`).
 - AIP data embedded as JS constants in index.html: `AIRSPACES_DB`, `VTBD_*_REPORTING_POINTS`,
   `NOTAM_DB`. Enroute AMDT 09/26, airspace 01 OCT 2026. Source https://aip.caat.or.th/ (public).
 - Charts: SPD rule: imported user chart files are NOT stored in the app; read from the picked
@@ -59,11 +60,13 @@ tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not commit
 - Copyright caution: repos are public (charts, AIP).
 - CHART login: the DataBase catalogue can list public and protected charts together. Entries with
   an encrypted URL (`u`) need 🔓 LOGIN (password / Face ID). Public and imported charts open without login.
+- POC contact files remain encrypted and use the same login.
 
 ## 4. Deploy and automation (all GitHub Actions, no AI needed)
 | Workflow | Repo | When | Does |
 |---|---|---|---|
 | build-map-and-deploy | AirNavFlow | push to main / manual | deploy Pages |
+| ci | AirNavFlow | PR / push to main / manual | JS + Python tests, security + APP_CACHE bump checks |
 | build-map-and-deploy | DataBase | push, 2nd of month, manual | build pmtiles, indexes, deploy |
 | cowork-sync | AirNavFlow | every 6 h | copy CoWork files to data/, redeploy |
 | notam-import | AirNavFlow | push to notam/inbox/**, daily 01:00 UTC | convert NOTAM, keep 3 days |
@@ -92,13 +95,15 @@ tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not commit
 ## 6. App features (where things are)
 - **Map:** Leaflet + Protomaps vector (MAP_MAXZOOM 13) from DataBase pmtiles, satellite online.
   Contour (ft) drawn client-side from elevation.pmtiles: 500 ft z10-11, 200 ft z12, 100 ft z13+.
+  Top-left controls: Zoom | Night Mode (`fp-night-mode-v1`) | North Up / Track Up compass (`OrientCtl`, `fp-map-orient-v1`, v222).
 - **Map tap** (On MAP): point + popup Add ROUTE / Add Off-ROUTE W.Pt / CANCEL. Long-press: Lat/Long,
   Radial/DME, elevation, Add buttons, 📋 COPY. Off-route add buttons always named "Add Off-ROUTE W.Pt".
 - **Left panel tabs** AIRPORT / LAT/LONG / RADIAL/DME: Add ROUTE | BACK TRACK | Add Off-ROUTE W.Pt.
   BACK TRACK reverses the route in place (press again restores).
 - **Lat/Long input:** digits only, LAT 6 = DDMMmm, LONG 7 = DDDMMmm, no N/E; old format accepted.
 - **Main/alternate route:** row เส้นทางหลัก | ⇄ | เส้นทางสำรอง | ✕. Globals `pts` (active), `otherPts`,
-  `routeActive`; storage `fp-route-v1` {alt, active}. Waypoint `remark` field (Landmark column).
+  `routeActive`; storage `fp-route-v1` {alt, active, windDir, windSpd, windAlt}. Waypoint `remark` field (Landmark column).
+- **Wind Calculation (v221):** Wind Dir/Spd + AUTO Winds Aloft (`Open-Meteo` SFC/2.5k/5k/10k/18k ft) computes per-leg `HDG(T) (WCA)`, `GS`, wind-corrected `ETE`, total Flight Time & Fuel (`windTriangle`).
 - **Button grid 3x3:** BACK | CLEAR ROUTE | RULER / MINI MAP | MSN CARD | NOTAM / SLIDE | EXPORT | IMPORT (yellow).
 - **MINI MAP:** A4 map (contour, 201 Sqn emblem, waypoint boxes incl. Imported ROUTE, nearby ADs, profile, DIST/FT),
   editable title, table view + editor (undo, align), PDF / PPT (pptx, TH SarabunPSK) / แชร์.
@@ -126,6 +131,7 @@ tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not commit
 - **Desktop menu width:** drag #panelResizer (menu/map edge), saved fp-panel-w-v1; double-click = 390px.
 - **Layers:** มทบ., VFR BKK A/C & Helicopter Wpt, RTAF POC (CSAR + ผบ.ฝูง), สนามบิน ทบ., airspace,
   reporting points, Imported ROUTE, Imported NOTAM, rain radar. NOTAM list in side panel hidden by default.
+- **Airport popup weather (v219):** live METAR/TAF (`api.met.no` + VATSIM fallback, 5 min cache + offline `fp-wx-v1`), decoded VFR/MVFR/IFR/LIFR badge, runway Headwind/Crosswind from `RWY_INFO`, Density Altitude.
 - **Startup defaults:** DEP/ARR charts empty + HIDE ENROUTE ticked, OFF-ROUTE Wpt & Imported ROUTE layers off.
 - **Hide-menu bar:** ◀/▶ left edge (landscape) or ▼/▲ bottom (portrait), remembered.
 
@@ -156,9 +162,9 @@ tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not commit
 
 ### Garmin watch app (`garmin/`, 2026-12)
 - `garmin/` = USB .prg for fenix 7 Sapphire Solar (fenix7) + 7 Pro family; `garmin-iq/` = Store Beta (own app ID, 35 map watches, same source via monkey.jungle). SPD builds on Windows 11.
-- Pages (START order): MAP > TRACK (D2 style) > HSI (D2 style, Black Hawk) > NEAREST > INFO. Hold UP = menu (TOPO MAP, GARMIN MAP, CENTER GPS, IMPORT GPX, TOUCH, NIGHT MODE, SYNC DATA, EXPORT/RESET on TRACK).
+- Watch pages cycle MAP → TRACK → HSI. Swipe vertically within TRACK (Parameters / Next Waypoint / Nearest Airport) or HSI (compass / NAV DATA). Hold UP → NEAREST opens the scrollable airport list. Selection sets the target from HSI or TRACK page 3 and opens INFO elsewhere. BACK returns to the caller. See `garmin/README.md`.
 - Data: SYNC pulls `data/garmin-airports.json` (airports + AIRSPACES_DB). For sideloads, web EXPORT > WATCH .SET (or `garmin/gpx-import.html` from GPX) makes `GARMIN.SET` for USB transfer to `GARMIN/Apps/Settings`; hold UP > IMPORT GPX. The existing `route` property accepts EXPORT GARMIN text.
-- MAP = app's own map (AnfBase.mc: Natural Earth base + AWS terrain contours every 500 ft, `tools/garmin_basemap.py`), **TOPO MAP** white TopoActive-like style is default (toggle saved). Airspace, airports, route, off-route, blinking own-ship dot. Optional GARMIN MAP (device map, airspace as dots, Touch Map Only works). Night mode = red on black on all pages. HSI: TL GS, TR nearest off-route Wpt, BL next Wpt, BR TTG.
+- TOPO MAP supports North Up and Track Up with own ship one third above the lower edge. GARMIN MAP overlays airports, dotted airspace and the imported ROUTE on device cartography. Native orientation is set on the watch. HSI DTK is active-leg course, TRK is ground track, both magnetic. CDI full scale ±2 NM.
 
 #### Handoff — 2026-12-11 (Thailand)
 - PR #191–#205 merged: GARMIN export, pages, HSI/Night, own map + contours + TOPO MAP, WATCH .SET export (v207), build fix, garmin-iq Store build, page order.
