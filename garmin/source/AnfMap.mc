@@ -206,16 +206,29 @@ class AnfMap extends WatchUi.MapTrackView {
         return pin;
     }
 
+    // SPD 14 DEC: no status text; scale bar at the bottom like the Garmin map's own (map height = 2 x range NM)
     function onUpdate(dc as Graphics.Dc) as Void {
         MapView.onUpdate(dc);
-        var cx = dc.getWidth() / 2;
+        var w = dc.getWidth();
         var h = dc.getHeight();
-        var status = !mFlight.mStatus.equals("") ? mFlight.mStatus
-            : (getMapMode() == WatchUi.MAP_MODE_BROWSE ? "BACK = EXIT PAN" : "GARMIN MAP");
-        var readout = mFlight.mLat == null ? "WAITING GPS"
-            : "GS " + mFlight.mGsKt.toNumber() + " KT  R" + RANGES[mFlight.mRange];
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-        dc.drawText(cx, h - 48, Graphics.FONT_XTINY, status, Graphics.TEXT_JUSTIFY_CENTER);
-        dc.drawText(cx, h - 29, Graphics.FONT_XTINY, readout, Graphics.TEXT_JUSTIFY_CENTER);
+        var nmPerPx = 2.0 * RANGES[mFlight.mRange] / h;
+        var steps = [0.5, 1, 2, 5, 10, 20, 50];
+        var nm = steps[0];
+        for (var i = 0; i < steps.size(); i++) {
+            if (steps[i] / nmPerPx <= w * 0.3) { nm = steps[i]; }
+        }
+        var len = (nm / nmPerPx).toNumber();
+        var cx = w / 2;
+        var y = h - 22;
+        var x0 = cx - len / 2;
+        var x1 = cx + len / 2;
+        var lbl = (nm < 1 ? nm.format("%.1f") : nm.toNumber().toString()) + " NM";
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(3);
+        dc.drawLine(x0, y, x1, y);
+        dc.drawLine(x0, y - 6, x0, y + 1);
+        dc.drawLine(x1, y - 6, x1, y + 1);
+        dc.setPenWidth(1);
+        dc.drawText(cx, y - 26, Graphics.FONT_XTINY, lbl, Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
