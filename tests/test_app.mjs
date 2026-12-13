@@ -119,6 +119,8 @@ function buildSandbox() {
     parseFloat,
     parseInt,
     pts: [],
+    RWY_INFO: { VTBD: [[{ lat: 13.90, lng: 100.60 }, { lat: 13.92, lng: 100.61 }]] },
+    APX: { VTCC: ['VTCC', 'CNX', 'เชียงใหม่', 'เชียงใหม่', 18.7714, 98.9628, 1036] },
   };
   vm.createContext(ctx);
 
@@ -135,6 +137,7 @@ function buildSandbox() {
     'csvCell', 'buildRouteCsv', 'garminSetFile',
     'thinTrack', 'resolveImport', 'parseCsvRoute',
     'chartB64', 'chartOpen', 'chartSha',
+    'chartIcao', 'chartDbPreset', 'chartNtsSet',
     'parseDataTxt', 'latLngToMgrs', 'ddmShort', 'mgrsToLatLng',
   ];
 
@@ -571,4 +574,45 @@ test('North Up / Track Up bearing helpers and screen-to-map delta rotation', () 
   // Heading South (180°): dragging UP (0, -100) maps to +South (0, +100)
   const [sx, sy] = app.rotateMapDelta(0, -100, 180);
   assert.ok(Math.abs(sx) < 1e-6 && Math.abs(sy - 100) < 1e-6);
+});
+
+test('eAIP chart ICAO extraction, grid georef preset, and NTS fallback', () => {
+  assert.equal(app.chartIcao({ db: 'eAIP/2026-11-26/VTBD.pdf', name: 'VTBD' }), 'VTBD');
+  assert.equal(app.chartIcao({ db: 'VTCC JEPP.pdf', name: 'VTCC JEPP' }), 'VTCC');
+
+  // 1. eAIP page with grid geo -> exact preset georeference
+  const withGeo = {
+    db: 'eAIP/2026-11-26/VTBD.pdf', name: 'VTBD', aip: true, page: 1,
+    geo: [[[100, 100, 14.2, 100.4], [900, 100, 14.2, 100.8], [100, 900, 13.8, 100.4], [900, 900, 13.8, 100.8]]],
+    gcp: [],
+  };
+  app.chartDbPreset(withGeo, true);
+  assert.equal(withGeo.nts, false);
+  assert.equal(withGeo.gcpAuto, true);
+  assert.equal(withGeo.gcp.length, 4);
+  assert.equal(withGeo.onMap, true);
+
+  // 2. eAIP page without grid geo -> NTS fallback anchored to real airport runway midpoint
+  const aerodrome = {
+    db: 'eAIP/2026-11-26/VTBD.pdf', name: 'VTBD', aip: true, page: 1,
+    labels: ['Aerodrome Chart - ICAO (AD 2-VTBD-2-1)'],
+    geo: [null], gcp: [], w: 1800, h: 2600,
+  };
+  app.chartDbPreset(aerodrome, true);
+  assert.equal(aerodrome.nts, true);
+  assert.equal(aerodrome.ntsAnchor, 'rwy');
+  assert.equal(aerodrome.gcp.length, 2);
+  assert.ok(Math.abs(aerodrome.gcp[0].lat - 13.91) < 1e-6);
+  assert.ok(Math.abs(aerodrome.gcp[0].lng - 100.605) < 1e-6);
+  assert.ok(aerodrome.ntsK < 2.0, 'Aerodrome chart should use airport scale (~4000m)');
+
+  // 3. Manual user georeference wins over preset / NTS
+  const manual = {
+    db: 'eAIP/2026-11-26/VTCC.pdf', name: 'VTCC', aip: true, page: 1,
+    geo: [null], gcpAuto: false,
+    gcp: [{ x: 10, y: 10, lat: 18.8, lng: 98.9 }, { x: 500, y: 500, lat: 18.7, lng: 99.0 }],
+  };
+  app.chartDbPreset(manual, true);
+  assert.equal(manual.gcpAuto, false);
+  assert.equal(manual.gcp[0].x, 10);
 });
