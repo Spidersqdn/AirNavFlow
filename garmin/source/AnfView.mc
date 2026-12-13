@@ -54,6 +54,7 @@ class AnfView extends WatchUi.View {
     var mProj = null;   // last MAP projection [cx, cy, kx, ky] for tap hit-test
     var mPanLat = 0.0;  // TOPO MAP pan offset (deg)
     var mPanLon = 0.0;
+    var mTopoPanMode = false;  // explicit PAN mode entered from Hold UP menu
     var mAirspaceMap = true;   // MAP opens with the app's own map (base map + airspace); menu GARMIN MAP = device map
     private var mBase = null;  // AnfBase vector base map
     private var mGarminMap as AnfMap or Null;
@@ -250,8 +251,24 @@ class AnfView extends WatchUi.View {
         return mPanLat != 0.0 || mPanLon != 0.0;
     }
 
+    function isTopoPanning() as Boolean {
+        return mMode == 0 && !usesGarminMap() && mTopoPanMode;
+    }
+
+    function enterTopoPan() as Void {
+        if (mMode == 0 && !usesGarminMap()) {
+            if (mLat == null) {
+                if (WatchUi has :showToast) { WatchUi.showToast("WAIT FOR GPS", {}); }
+                return;
+            }
+            mTopoPanMode = true;
+            mPick = null;
+            WatchUi.requestUpdate();
+        }
+    }
+
     function panTopo(dx, dy) as Void {
-        if (mProj == null || mLat == null) { return; }
+        if (!isTopoPanning() || mProj == null || mLat == null) { return; }
         var kx = mProj[2];
         var ky = mProj[3];
         if (kx == 0 || ky == 0) { return; }
@@ -261,10 +278,12 @@ class AnfView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    function resetTopoPan() as Boolean {
-        if (!isTopoPanned()) { return false; }
+    function exitTopoPan() as Boolean {
+        if (!mTopoPanMode && !isTopoPanned()) { return false; }
+        mTopoPanMode = false;
         mPanLat = 0.0;
         mPanLon = 0.0;
+        mPick = null;
         WatchUi.requestUpdate();
         return true;
     }
@@ -289,6 +308,7 @@ class AnfView extends WatchUi.View {
     function movePage(dir) {
         var previous = activePage();
         mPick = null;
+        mTopoPanMode = false;
         mPanLat = 0.0;
         mPanLon = 0.0;
         if (mMode == 0) { mMode = dir > 0 ? 3 : 4; }
@@ -305,6 +325,7 @@ class AnfView extends WatchUi.View {
 
     function showNearest() {
         var previous = activePage();
+        mTopoPanMode = false;
         mPanLat = 0.0;
         mPanLon = 0.0;
         mNearFrom = mMode;
@@ -534,12 +555,12 @@ class AnfView extends WatchUi.View {
             dc.drawCircle(shipX, shipY, 6);
         }
 
-        if (isTopoPanned()) {
+        if (mTopoPanMode) {
             dc.setColor(nc(Graphics.COLOR_RED), Graphics.COLOR_TRANSPARENT);
             dc.drawLine(cx - 6, screenCy, cx + 6, screenCy);
             dc.drawLine(cx, screenCy - 6, cx, screenCy + 6);
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-            dc.drawText(cx, h - 24, Graphics.FONT_XTINY, "BACK = GPS", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(cx, h - 24, Graphics.FONT_XTINY, "PAN  BACK=EXIT", Graphics.TEXT_JUSTIFY_CENTER);
         }
 
         drawNorth(dc, cx, screenCy);
