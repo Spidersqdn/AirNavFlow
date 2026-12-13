@@ -122,7 +122,7 @@ function fetchNoaaWx(icao) {
  * GARMIN code: the web app (EXPORT > GARMIN) posts the route text for the AirNavFlow watch app and gets a
  * 4-digit code; the watch (Hold UP > IMPORT ROUTE) asks ?route=<code> through the paired phone.
  * Stored in Script properties as r_<code> = {"t": route text, "ts": ms}; kept 7 days, oldest dropped first when
- * routes pass ROUTE_MAX_BYTES (~400 KB, about 200-400 routes). No login on either side.
+ * there are 50 routes or they pass ROUTE_MAX_BYTES (~400 KB). No login on either side.
  */
 const ROUTE_DAYS = 7;
 const ROUTE_RE = /^[\x21-\x7E]{1,15} -?\d{1,2}(\.\d+)? -?\d{1,3}(\.\d+)?(;[\x21-\x7E]{1,15} -?\d{1,2}(\.\d+)? -?\d{1,3}(\.\d+)?)*$/;
@@ -141,7 +141,7 @@ function routeValid(t) {
 // Script properties hold ~500 KB in total [Unverified: Apps Script quota]; keep routes under ROUTE_MAX_BYTES
 // (rest stays free for GITHUB_TOKEN etc.). Drops routes older than 7 days, then the oldest until the new one fits.
 const ROUTE_MAX_BYTES = 400000;
-const ROUTE_MAX_COUNT = 5000;   // 4-digit codes: 9000 possible
+const ROUTE_MAX_COUNT = 50;     // SPD 13 DEC 2026: keep at most 50 routes
 
 function routeClean(props, need) {
   const all = props.getProperties();
