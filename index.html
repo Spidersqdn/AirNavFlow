@@ -2584,7 +2584,7 @@ var AD_COMM_RE=/^(TWR|GND|APP|DEP|DEL|ATIS|CTAF|RADIO|AFIS|INFO|UNICOM|FSS|ACC|C
              2) MET Norway api.met.no (METAR + TAF, direct CORS)
              3) VATSIM metar.vatsim.net (METAR fallback if still missing)
    Always merges into ONE single dataset (NOAA primary); cached 5 min + offline localStorage 'fp-wx-v1'. */
-var WX_LS='fp-wx-v1', WX_TTL=5*60*1000, WX_NOAA_PROXY='', wxMem={};
+var WX_LS='fp-wx-v1', WX_TTL=5*60*1000, WX_NOAA_PROXY='https://script.google.com/macros/s/AKfycbw_pF9ejPCsPZA2bT-GKdG46ypsH6g_p4ApuDqRX4zA2KlzVfbzZFYIzI5WRYECjbq19Q/exec', wxMem={};
 try{wxMem=JSON.parse(localStorage.getItem(WX_LS)||'{}')||{};}catch(e){wxMem={};}
 function wxSave(){
   try{
