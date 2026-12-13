@@ -5857,7 +5857,7 @@ function askKmzOffRoute(offs){
       var fr=document.createElement('div');
       fr.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px';
       EXPORT_FMTS.forEach(function(f){
-        var b=btn(f==='set'?'WATCH .SET':f.toUpperCase(),exportFmt===f,function(){exportFmt=f;try{localStorage.setItem('fp-export-fmt',f);}catch(e){}menu();});
+        var b=btn(f==='set'?'WATCH .SET':f==='code'?'WATCH CODE':f.toUpperCase(),exportFmt===f,function(){exportFmt=f;try{localStorage.setItem('fp-export-fmt',f);}catch(e){}menu();});
         b.style.margin='0';
         if(exportFmt===f){b.style.background='#2f7fd1';b.style.borderColor='#2f7fd1';}
         fr.appendChild(b);
@@ -5894,7 +5894,7 @@ function askKmzOffRoute(offs){
         all.style.margin=none.style.margin='0 0 6px';
         row.appendChild(all);row.appendChild(none);box.appendChild(row);
       }
-      box.appendChild(btn('EXPORT '+exportFmt.toUpperCase(),true,function(){
+      box.appendChild(btn(exportFmt==='code'?'ส่งเข้านาฬิกา (ขอรหัส)':'EXPORT '+exportFmt.toUpperCase(),true,function(){
         var selOff=near.filter(function(x,i){return cbs[i].checked;}).map(function(x){return x.p;});
         if(exportFmt==='garmin')copyGarminRoute(selOff); /* in the click: iOS clipboard needs the user gesture */
         close(selOff);
@@ -5917,7 +5917,7 @@ function kmzFileName(ext){
   var end=(pts[pts.length-1].name||'END').replace(/[^A-Za-z0-9_-]+/g,'_');
   return 'Flight_Route_'+start+'_'+end+'.'+(ext||'kmz');
 }
-var EXPORT_FMTS=['kmz','kml','gpx','csv','garmin','set'];
+var EXPORT_FMTS=['kmz','kml','gpx','csv','garmin','set','code'];
 var exportFmt=(function(){try{var f=localStorage.getItem('fp-export-fmt');return EXPORT_FMTS.indexOf(f)>=0?f:'kmz';}catch(e){return 'kmz';}})();
 function buildRouteGpx(offSel){
   function pt(tag,p,nm){
@@ -5996,8 +5996,24 @@ function routeFileBlob(offSel,fmt){
   if(typeof JSZip==='undefined')return Promise.reject(new Error('KMZ library unavailable'));
   return kmzBlob(offSel);
 }
+/* WATCH CODE: post the watch route text to the Apps Script web app, get a 4-digit code (kept 7 days).
+   Watch: Hold UP > IMPORT ROUTE > enter code; the watch fetches ?route=<code> through the paired phone. */
+function sendWatchCode(offSel){
+  var txt=garminRouteText(offSel);
+  if(!navigator.onLine){alert('ต้องต่ออินเทอร์เน็ตเพื่อขอรหัส');return;}
+  fetch(WX_NOAA_PROXY,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({t:txt})})
+    .then(function(r){return r.json();})
+    .then(function(j){
+      if(!j||!j.code)throw new Error(j&&j.error||'no code');
+      var nOff=(offSel||[]).length;
+      alert('รหัสนาฬิกา: '+j.code+'\n\n('+pts.length+' จุด'+(nOff?' + Off-Route '+nOff+' จุด':'')+', ใช้ได้ '+(j.days||7)+' วัน)\n'+
+        'นาฬิกา: กด UP ค้าง > IMPORT ROUTE > ใส่ '+j.code+'\n(iPhone ต้องเปิด Garmin Connect และจับคู่กับนาฬิกา)');
+    })
+    .catch(function(e){alert('ขอรหัสไม่สำเร็จ'+(e&&e.message?'\n'+e.message:''));});
+}
 function writeRouteFile(offSel,fmt){
   fmt=fmt||'kmz';
+  if(fmt==='code'){sendWatchCode(offSel);return;}
   routeFileBlob(offSel,fmt).then(function(blob){
     var a=document.createElement('a');
     var url=URL.createObjectURL(blob);

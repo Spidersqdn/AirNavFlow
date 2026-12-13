@@ -7,6 +7,7 @@
 | ข้อมูล | ที่มา | วิธีส่ง |
 |---|---|---|
 | สนามบิน (50) + Airspace P/R/D (90) | `data/garmin-airports.json` สร้างตอน deploy โดย `tools/garmin_airports.py` จาก AP + AIRSPACES_DB ใน index.html, `data/AD.txt`, `data/RWY.txt` | กดค้าง UP > SYNC DATA (ผ่านมือถือที่มีเน็ต) เก็บใน Storage |
+| เส้นทาง + Off-Route ไม่ใช้คอม | เว็บ AirNavFlow > EXPORT > **WATCH CODE** ได้รหัส 4 หลัก (เก็บ 7 วัน) | นาฬิกา UP ค้าง → **IMPORT ROUTE** ใส่รหัส ดึงผ่าน iPhone ที่จับคู่ Garmin Connect |
 | เส้นทาง + Off-Route (.prg) | เว็บ AirNavFlow > EXPORT > **WATCH .SET** หรือ `.gpx` ผ่าน `gpx-import.html` | USB ตามขั้นตอนด้านล่าง |
 | เส้นทาง + Off-Route (Store Beta) | เว็บ AirNavFlow > EXPORT > GARMIN (copy ข้อความ) | มือถือ Connect IQ app > AirNavFlow > Settings > ROUTE |
 | Course บนแผนที่ในตัวนาฬิกา | ไฟล์ `Garmin_Course_*.gpx` จาก EXPORT GARMIN | Garmin Connect > Courses > Import > ส่งไปนาฬิกา > Navigate > Courses |
@@ -31,7 +32,7 @@
 | TRACK | วน Parameters → Next Waypoint → Nearest Airport | `START/PAUSE REC`, `FLOWN TRACK`, `NEAREST`, `EXPORT`, `RESET` |
 | HSI | ปัดขึ้น/ลงสลับวงเข็มกับ NAV DATA; UP/DOWN เลื่อน Wpt | `HSI VIEW`, `NEXT WAYPOINT`, `NEAREST` |
 
-เมนูร่วมมี `IMPORT GPX`, `NIGHT MODE` และ `SYNC DATA` ใช้ BACK จาก TRACK หรือ HSI เพื่อกลับ MAP
+เมนูร่วมมี `IMPORT ROUTE` (รหัสจาก WATCH CODE), `IMPORT GPX`, `NIGHT MODE` และ `SYNC DATA` ใช้ BACK จาก TRACK หรือ HSI เพื่อกลับ MAP
 
 ### MAP
 
@@ -78,6 +79,7 @@ source/AnfBase.mc     แผนที่ของแอปเอง (วาด�
 source/AnfView.mc     AIRSPACE MAP / NEAREST / INFO, SYNC, แตะจุด
 source/AnfTrack.mc    TRACK, เส้นทางจาก Settings, เมนู
 source/AnfHsi.mc      HSI
+source/AnfCode.mc     IMPORT ROUTE ด้วยรหัส (Apps Script gas/Code.js doPost/doGet ?route=)
 resources/            ไอคอน, heli.png / heli_red.png, settings ROUTE
 ```
 

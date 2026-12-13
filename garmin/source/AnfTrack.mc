@@ -545,6 +545,9 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :nearest) {
             mV.showNearest();
             return;
+        } else if (id == :importCode) {
+            anfCodePicker(mV);
+            return;
         } else if (id == :importGpx) {
             mV.importGpx();
         } else if (id == :browseMap) {
@@ -599,6 +602,7 @@ function anfMenu(v) {
     if (v.mMode == 0 || v.mMode == 3 || v.mMode == 4) {
         m.addItem(new WatchUi.MenuItem("NEAREST", null, :nearest, {}));
     }
+    m.addItem(new WatchUi.MenuItem("IMPORT ROUTE", "code from phone", :importCode, {}));
     m.addItem(new WatchUi.MenuItem("IMPORT GPX", "Load USB settings", :importGpx, {}));
     m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
     if (v.mMode == 3) {
