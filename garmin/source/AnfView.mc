@@ -11,7 +11,7 @@ import Toybox.WatchUi;
 const ANF_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin-airports.json";
 const NM_R = 3440.065;
 const RANGES = [5, 10, 20, 40, 80];
-const GMAP_RANGES = [0.5, 1, 2, 5, 10, 20, 40, 80];   // GARMIN MAP also zooms in close (SPD 14 DEC)
+const GMAP_RANGES = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 40, 80];   // GARMIN MAP also zooms in close (SPD 14 DEC)
 const N_NEAR = 6;
 
 const NEAR_VISIBLE = 3;
@@ -44,7 +44,7 @@ class AnfView extends WatchUi.View {
     var mTimer = null;
     var mBlink = true;  // own-ship dot on MAP
     var mRange = 2;     // index in RANGES
-    var mGRange = 5;    // index in GMAP_RANGES (20 NM)
+    var mGRange = 7;    // index in GMAP_RANGES (20 NM)
     var mSel = 0;       // selected row in NEAREST
     var mInfoIcao = null; // pin the selected airport even as GPS changes the nearest list
     var mScroll = 0.0;  // first row in INFO (float for drag scrolling)

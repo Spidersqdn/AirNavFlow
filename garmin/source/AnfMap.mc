@@ -212,7 +212,7 @@ class AnfMap extends WatchUi.MapTrackView {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var nmPerPx = 2.0 * GMAP_RANGES[mFlight.mGRange] / h;
-        var steps = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
+        var steps = [0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
         var nm = steps[0];
         for (var i = 0; i < steps.size(); i++) {
             if (steps[i] / nmPerPx <= w * 0.3) { nm = steps[i]; }
