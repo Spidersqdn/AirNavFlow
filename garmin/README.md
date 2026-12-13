@@ -28,7 +28,7 @@
 
 | หน้า | ปุ่ม UP/DOWN หรือปัดขึ้น/ลง | กด UP ค้าง |
 |---|---|---|
-| MAP | ซูม 5–80 NM | สลับ `MAP` (TOPO/GARMIN), `PAN MAP` / `PAN / ZOOM`, `ORIENTATION`, `NEAREST` |
+| MAP | ซูม 5–80 NM | สลับ `MAP` (TOPO/GARMIN), `PAN MAP` (TOPO), `ORIENTATION`, `NEAREST` |
 | TRACK | วน Parameters → Next Waypoint → Nearest Airport | `START/PAUSE REC`, `FLOWN TRACK`, `NEAREST`, `EXPORT`, `RESET` |
 | HSI | ปัดขึ้น/ลงสลับวงเข็มกับ NAV DATA; UP/DOWN เลื่อน Wpt | `HSI VIEW`, `NEXT WAYPOINT`, `NEAREST` |
 
@@ -38,9 +38,9 @@
 
 - **TOPO MAP** ใช้แผนที่ของแอป พื้นครีมในโหมดกลางวัน แสดงภูมิประเทศ แม่น้ำ ถนน สนามบิน Airspace (ลงสีอ่อน 64-color MIP: VTD เหลืองอ่อน, VTR ส้ม, VTP ชมพู พร้อมเส้นขอบและชื่อ) เส้น ROUTE สีม่วงพร้อมชื่อ Wpt ทุกจุดในจอ และลูกศรทิศเหนือสีแดง จุดตำแหน่งเครื่องอยู่ประมาณหนึ่งในสามจากขอบล่าง กด UP ค้างเพื่อเลือก `ORIENTATION` (**North Up** / **Track Up**) แอปจำค่าที่เลือกไว้
 - กด UP/DOWN เลือกระยะ 5–80 NM แตะสนามบินหรือ waypoint เพื่อดูรายละเอียด เส้นชั้นความสูงห่าง 500 ft ที่ระยะไม่เกิน 20 NM และ 1000 ft ที่ระยะ 40 NM ข้อมูลอยู่ใน `resources/basemap/` สร้างด้วย `tools/garmin_basemap.py`
-- **ป่า/พื้นที่สีเขียว + แหล่งน้ำ** (ระยะ 5–40 NM): ลงสีเขียวอ่อน = ป่า/ต้นไม้ ≥50%, สีฟ้า = แหล่งน้ำในแผ่นดิน (อ่าง เขื่อน ทะเลสาบ) กริด 30″ ที่ 5 NM, 1′ ที่ 10–20 NM, 3′ ที่ 40 NM ปิด/เปิดที่ Hold UP > `FOREST / WATER` (ไม่แสดงใน NIGHT MODE) ข้อมูล ESA WorldCover 2021 (CC BY 4.0) ใน `resources/landcover/` สร้างด้วย `tools/garmin_landcover.py`
+- **ป่า/พื้นที่สีเขียว + แหล่งน้ำ + ทะเล**: ลงสีเขียวอ่อน = ป่า/ต้นไม้ ≥50% (5–40 NM), สีฟ้า = อ่าง เขื่อน ทะเลสาบ และทะเล (อ่าวไทย อันดามัน) ที่ระยะ 5–40 NM กริด 30″ ที่ 5 NM, 1′ ที่ 10–20 NM, 3′ ที่ 40 NM ปิด/เปิดที่ Hold UP > `FOREST / WATER` (ไม่แสดงใน NIGHT MODE) ข้อมูล ESA WorldCover 2021 (CC BY 4.0) ใน `resources/landcover/` สร้างด้วย `tools/garmin_landcover.py`
 - **โหมด PAN (`PAN MAP`):** กด UP ค้าง > `PAN MAP` เพื่อลากเลื่อนแผนที่ (ขึ้นกากบาทแดง + `PAN  BACK=EXIT`) ระหว่างอยู่ในโหมด PAN การแตะ/ปัด/START จะไม่เปลี่ยนหน้า ซูมได้ด้วยปุ่ม UP/DOWN เท่านั้น กด **BACK** (หรือ Hold UP > `EXIT PAN`) เพื่อออกจากโหมด PAN กลับตำแหน่ง GPS และเปลี่ยนหน้าได้ตามปกติ
-- **GARMIN MAP** เปิดในโหมด preview ให้เปลี่ยนหน้า/กดปุ่มได้ปกติ ซ้อนสนามบิน ขอบเขต Airspace แบบจุด และเส้น ROUTE สีม่วง กด UP ค้าง > `PAN / ZOOM` เพื่อเลื่อน/ซูมแผนที่ในเครื่อง แล้วกด BACK กลับตำแหน่งเครื่อง (ตั้ง Orientation ในเมนู Map ของนาฬิกา)
+- **GARMIN MAP** เปิดในโหมด preview ให้เปลี่ยนหน้า/กดปุ่มได้ปกติ ซ้อนสนามบิน ขอบเขต Airspace แบบจุด และเส้น ROUTE สีม่วง ซูมด้วย UP/DOWN 5–80 NM เหมือน TOPO (ตัดเมนู PAN / ZOOM 14 DEC 2026) (ตั้ง Orientation ในเมนู Map ของนาฬิกา)
 
 ### TRACK
 

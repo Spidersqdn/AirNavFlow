@@ -135,7 +135,7 @@ function drawHsiData(dc, trk, groundTrackTrue) {
     hsiField(dc, cx, h * 0.808, w * 0.53, "TIMER", hsiDuration(trk.seconds()));
 }
 
-function drawHsi(dc, trk) {
+function drawHsi(dc, trk, trkT) {
     var w = dc.getWidth();
     var h = dc.getHeight();
     var cx = w / 2;
@@ -227,6 +227,30 @@ function drawHsi(dc, trk) {
         dc.setPenWidth(1);
     }
 
+    // GPS ground track (SPD 14 DEC): cyan diamond on the card + TRK value top-right (only when moving)
+    var trkM = trkT == null ? null : hsiNorm(trkT - MAG_VAR);
+    if (trkM != null) {
+        var at = Math.toRadians(trkM - hd);
+        var tsx = Math.sin(at);
+        var tcs = Math.cos(at);
+        var tr = r - 4;
+        var tx = cx + tr * tsx;
+        var ty = cy - tr * tcs;
+        var ix = cx + (tr - 16) * tsx;
+        var iy = cy - (tr - 16) * tcs;
+        var mx = (tx + ix) / 2;
+        var my = (ty + iy) / 2;
+        dc.setColor(nc(Graphics.COLOR_BLACK), Graphics.COLOR_TRANSPARENT);
+        dc.fillPolygon([[tx, ty], [mx + 7 * tcs, my + 7 * tsx], [ix, iy], [mx - 7 * tcs, my - 7 * tsx]]);
+        dc.setColor(nc(0x00FFFF), Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        dc.drawLine(tx, ty, mx + 6 * tcs, my + 6 * tsx);
+        dc.drawLine(mx + 6 * tcs, my + 6 * tsx, ix, iy);
+        dc.drawLine(ix, iy, mx - 6 * tcs, my - 6 * tsx);
+        dc.drawLine(mx - 6 * tcs, my - 6 * tsx, tx, ty);
+        dc.setPenWidth(1);
+    }
+
     // centre: Black Hawk, nose up (heading-up display)
     hsiHeli(dc, cx, cy);
 
@@ -243,6 +267,10 @@ function drawHsi(dc, trk) {
     dc.drawText(lx, h * 0.33, Graphics.FONT_XTINY, "GS", VC);
     dc.setColor(nc(HSI_MAG), Graphics.COLOR_TRANSPARENT);
     dc.drawText(lx, h * 0.39, Graphics.FONT_XTINY, trk.mGs == null ? "---" : trk.mGs.toNumber().toString() + "KT", VC);
+    dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+    dc.drawText(rx, h * 0.33, Graphics.FONT_XTINY, "TRK", VC);
+    dc.setColor(nc(0x00FFFF), Graphics.COLOR_TRANSPARENT);
+    dc.drawText(rx, h * 0.39, Graphics.FONT_XTINY, trkM == null ? "---" : trkM.toNumber().format("%03d") + "°", VC);
     var target = hsiTarget(trk);
     var name = target[0];
     var nm = target[1];

@@ -228,16 +228,7 @@ class AnfView extends WatchUi.View {
 
     var mMapMoved = false;
 
-    // enter / exit native Garmin map pan-zoom mode
-    function enterMapBrowse() as Void {
-        var gm = mGarminMap;
-        if (usesGarminMap() && gm != null) {
-            gm.mWantBrowse = true;
-            gm.setMapMode(WatchUi.MAP_MODE_BROWSE);
-            WatchUi.requestUpdate();
-        }
-    }
-
+    // leave native Garmin map pan-zoom mode (touch may still enter it on some devices)
     function exitMapBrowse() as Boolean {
         var gm = mGarminMap;
         if (gm == null || !isBrowsingMap()) { return false; }
@@ -436,7 +427,7 @@ class AnfView extends WatchUi.View {
             mTrk.draw(dc, airport);
         } else {
             if (mHsiDataPage) { drawHsiData(dc, mTrk, mHdg); }
-            else { drawHsi(dc, mTrk); }
+            else { drawHsi(dc, mTrk, mHdg); }
         }
     }
 

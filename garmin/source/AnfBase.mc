@@ -51,7 +51,7 @@ class AnfBase {
     function drawCover(dc as Graphics.Dc, cx as Number, cy as Number, kx as Numeric, ky as Numeric,
                        lat as Numeric, lon as Numeric, rng as Number) as Void {
         mLoads = MAX_LOADS - 1;     // at most 1 new cover cell per frame (draw() resets the counter)
-        if (!gCover || gNight || rng > 40) {
+        if (!gCover || gNight || rng > 40) {   // 80 NM view is wider than the 2x2 cells kept in memory
             mLCells = {};
             mLLevel = -1;
             return;
@@ -96,7 +96,7 @@ class AnfBase {
         var step = 1000.0 * LC_CELL / n;
         var paperDay = gPaper && !gNight;
         mOps = 0;
-        for (var pass = 0; pass < 2; pass++) {          // forest first, water on top
+        for (var pass = 0; pass < 2; pass++) {          // forest first, water/sea on top
             var key = pass == 0 ? "g" : "w";
             if (paperDay) {
                 dc.setColor(pass == 0 ? 0xAAFFAA : 0x55AAFF, Graphics.COLOR_TRANSPARENT);

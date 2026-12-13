@@ -265,9 +265,6 @@ class AnfTrack {
                 dc.drawRectangle(qx - 4, qy - 4, 9, 9);
                 dc.drawText(qx + 7, qy - 10, Graphics.FONT_XTINY, w[0], Graphics.TEXT_JUSTIFY_LEFT);
             }
-            if (i == mNext) {
-                dc.drawLine(shipX, shipY, qx, qy);
-            }
             px = qx;
             py = qy;
         }
@@ -277,7 +274,7 @@ class AnfTrack {
     // flown track on MAP (same flat projection as airspace)
     function drawPath(dc, cx, cy, kx, ky, lat0, lon0) {
         if (!mRoute || mPath.size() < 2) { return; }
-        dc.setColor(nc(Graphics.COLOR_PINK), Graphics.COLOR_TRANSPARENT);
+        dc.setColor(nc(Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);   // flown path (SPD 14 DEC: green)
         dc.setPenWidth(3);
         var p = mPath[0];
         var east = (p[1] - lon0) * kx;
@@ -548,9 +545,6 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :importCode) {
             anfCodePicker(mV);
             return;
-        } else if (id == :browseMap) {
-            mV.enterMapBrowse();
-            return;
         } else if (id == :panTopo) {
             mV.enterTopoPan();
         } else if (id == :exitTopoPan) {
@@ -578,7 +572,6 @@ function anfMenu(v) {
         m.addItem(new WatchUi.MenuItem("MAP", v.mAirspaceMap ? "TOPO MAP" : "GARMIN MAP", :toggleMap, {}));
     }
     if (v.usesGarminMap()) {
-        m.addItem(new WatchUi.MenuItem("PAN / ZOOM", "BACK to exit", :browseMap, {}));
         m.addItem(new WatchUi.MenuItem("ORIENTATION", "Watch settings > Map", :nativeOrientation, {}));
     } else if (v.mMode == 0) {
         if (v.isTopoPanning()) {

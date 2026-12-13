@@ -3,7 +3,7 @@
 Source: ESA WorldCover 10 m 2021 v200 (CC BY 4.0, (c) ESA WorldCover project 2021), read from the public
 AWS bucket through its COG overviews (no full download). Sea is removed with Natural Earth 10m land.
 Grid: 30 arc-seconds (~0.5 NM) per pixel. A pixel is forest when >= 50 % tree cover/mangrove, water when
->= 50 % permanent water (inland only). Forest gets a 3x3 majority filter so it is smooth and small.
+>= 50 % permanent water or sea (outside Natural Earth land: Gulf of Thailand, Andaman Sea, SPD 14 DEC 2026). Forest gets a 3x3 majority filter so it is smooth and small.
 Output per 1x1 degree cell and level L (0 = 30" for 5 NM, 1 = 1' for 10-20 NM, 2 = 3' for 40 NM):
   lc<L>_<row>_<col>.json = {"g": forest runs, "w": water runs}
   runs = flat [row, col0, len, row, col0, len, ...]; row 0 = south edge of the cell, col 0 = west edge.
@@ -96,11 +96,12 @@ def main():
     os.makedirs(cache, exist_ok=True); os.makedirs(OUT, exist_ok=True)
     forest, water = fractions()
     land = land_mask(cache)
-    wat = (water >= 0.5) & land
+    water = np.where(land, water, 1.0)          # sea counts as water
+    wat = water >= 0.5
     fst = majority3(forest >= 0.5) & ~wat
     def coarse(f):
         fc = forest.reshape(forest.shape[0] // f, f, -1, f).mean(axis=(1, 3)) >= 0.5
-        wc = (water * land).reshape(water.shape[0] // f, f, -1, f).mean(axis=(1, 3)) >= 0.5
+        wc = water.reshape(water.shape[0] // f, f, -1, f).mean(axis=(1, 3)) >= 0.5
         return fc & ~wc, wc
     fstM, watM = coarse(M)
     fstC, watC = coarse(C)
