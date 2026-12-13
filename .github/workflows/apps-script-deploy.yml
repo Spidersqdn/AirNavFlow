@@ -27,3 +27,25 @@ jobs:
           printf '{"scriptId":"%s","rootDir":""}' "$APPS_SCRIPT_ID" > gas/.clasp.json
       - run: clasp push --force
         working-directory: gas
+      - name: Deploy or update Web App
+        working-directory: gas
+        run: |
+          LIST="$(clasp deployments || true)"
+          echo "$LIST"
+          DEP_ID="$(printf '%s\n' "$LIST" | awk '/AirNavFlow WX Proxy/ && !/@HEAD/ {for(i=1;i<=NF;i++) if($i ~ /^AKfycb/) {print $i; exit}}')"
+          if [ -n "$DEP_ID" ]; then
+            echo "Updating existing Web App deployment: $DEP_ID"
+            OUT="$(clasp deploy -i "$DEP_ID" -d "AirNavFlow WX Proxy")"
+          else
+            echo "Creating new Web App deployment..."
+            OUT="$(clasp deploy -d "AirNavFlow WX Proxy")"
+          fi
+          echo "$OUT"
+          FINAL_ID="$(printf '%s\n' "$OUT" | grep -oE 'AKfycb[A-Za-z0-9_-]+' | tail -n 1 || true)"
+          if [ -z "$FINAL_ID" ]; then FINAL_ID="$DEP_ID"; fi
+          if [ -n "$FINAL_ID" ]; then
+            URL="https://script.google.com/macros/s/${FINAL_ID}/exec"
+            echo "WX_NOAA_PROXY=${URL}"
+            echo "### AirNavFlow Web App URL" >> "$GITHUB_STEP_SUMMARY"
+            echo "\`${URL}\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
