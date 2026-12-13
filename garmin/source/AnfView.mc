@@ -511,6 +511,7 @@ class AnfView extends WatchUi.View {
         var shipX = cx + shipEast * gMapCos - shipNorth * gMapSin;
         var shipY = cy - (shipEast * gMapSin + shipNorth * gMapCos);
 
+        mBase.drawCover(dc, cx, screenCy, kx, ky, centerLat, centerLon, rng);
         if (gPaper) {
             drawAirspaceFills(dc, cx, cy, s, kx, ky, rng, viewLat, viewLon);
         }

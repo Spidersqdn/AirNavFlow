@@ -10,6 +10,7 @@ import Toybox.WatchUi;
 // ---------- night mode (whole app): every colour becomes a dim red, black stays black ----------
 var gNight = false;
 var gPaperOn = true;    // TOPO MAP (default on, saved)
+var gCover = true;     // forest + water fills on own MAP (default on, saved)
 var gPaper = false;     // true only while the own MAP page is drawn cream (not in night mode)
 
 function nc(c) {
@@ -49,6 +50,7 @@ class AnfApp extends Application.AppBase {
         var n = Application.Storage.getValue("night");
         gNight = n != null && n;
         var pv = Application.Storage.getValue("paper"); gPaperOn = (pv == null) ? true : (pv == true);
+        var cv = Application.Storage.getValue("cover"); gCover = (cv == null) ? true : (cv == true);
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPos));
     }
 
