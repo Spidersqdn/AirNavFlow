@@ -53,7 +53,7 @@ class AnfMap extends WatchUi.MapTrackView {
     }
 
     private function updateArea(lat as Numeric, lon as Numeric) as Void {
-        var span = RANGES[mFlight.mRange] / 60.0;
+        var span = GMAP_RANGES[mFlight.mGRange] / 60.0;
         var cosLat = Math.cos(Math.toRadians(lat));
         var lonSpan = span / (cosLat < 0.1 ? 0.1 : cosLat);
         var centerLat = lat + span * (2 * MAP_SHIP_Y - 1);
@@ -206,16 +206,32 @@ class AnfMap extends WatchUi.MapTrackView {
         return pin;
     }
 
+    // SPD 14 DEC: no status text; scale bar at the bottom like the Garmin map's own (map height = 2 x range NM)
     function onUpdate(dc as Graphics.Dc) as Void {
         MapView.onUpdate(dc);
-        var cx = dc.getWidth() / 2;
+        var w = dc.getWidth();
         var h = dc.getHeight();
-        var status = !mFlight.mStatus.equals("") ? mFlight.mStatus
-            : (getMapMode() == WatchUi.MAP_MODE_BROWSE ? "BACK = EXIT PAN" : "GARMIN MAP");
-        var readout = mFlight.mLat == null ? "WAITING GPS"
-            : "GS " + mFlight.mGsKt.toNumber() + " KT  R" + RANGES[mFlight.mRange];
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-        dc.drawText(cx, h - 48, Graphics.FONT_XTINY, status, Graphics.TEXT_JUSTIFY_CENTER);
-        dc.drawText(cx, h - 29, Graphics.FONT_XTINY, readout, Graphics.TEXT_JUSTIFY_CENTER);
+        var nmPerPx = 2.0 * GMAP_RANGES[mFlight.mGRange] / h;
+        // short bars in metres, longer in NM
+        var steps = [10 / 1852.0, 20 / 1852.0, 50 / 1852.0, 100 / 1852.0, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
+        var labels = ["10 m", "20 m", "50 m", "100 m", "0.1 NM", "0.2 NM", "0.5 NM", "1 NM", "2 NM", "5 NM",
+                      "10 NM", "20 NM", "50 NM"];
+        var nm = steps[0];
+        var lbl = labels[0];
+        for (var i = 0; i < steps.size(); i++) {
+            if (steps[i] / nmPerPx <= w * 0.3) { nm = steps[i]; lbl = labels[i]; }
+        }
+        var len = (nm / nmPerPx).toNumber();
+        var cx = w / 2;
+        var y = h - 22;
+        var x0 = cx - len / 2;
+        var x1 = cx + len / 2;
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(3);
+        dc.drawLine(x0, y, x1, y);
+        dc.drawLine(x0, y - 6, x0, y + 1);
+        dc.drawLine(x1, y - 6, x1, y + 1);
+        dc.setPenWidth(1);
+        dc.drawText(cx, y - 26, Graphics.FONT_XTINY, lbl, Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
