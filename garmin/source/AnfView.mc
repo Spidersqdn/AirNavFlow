@@ -431,13 +431,12 @@ class AnfView extends WatchUi.View {
         var rad = cx - 8;
         var s = rad.toFloat() / rng;
 
-        dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawCircle(cx, cy, rad);
-        dc.drawCircle(cx, cy, rad / 2);
-        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx + rad / 2 + 2, cy, Graphics.FONT_XTINY, (rng / 2.0).format("%.1f"), Graphics.TEXT_JUSTIFY_LEFT);
-
         if (mLat == null) {
+            dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
+            dc.drawCircle(cx, cy, rad);
+            dc.drawCircle(cx, cy, rad / 2);
+            dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx + rad / 2 + 2, cy, Graphics.FONT_XTINY, (rng / 2.0).format("%.1f"), Graphics.TEXT_JUSTIFY_LEFT);
             drawNorth(dc, cx, h / 2);
             dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, cy - 20, Graphics.FONT_SMALL, "WAITING GPS", Graphics.TEXT_JUSTIFY_CENTER);
@@ -453,8 +452,18 @@ class AnfView extends WatchUi.View {
         var screenCy = h / 2;
         var centerLat = mLat + (cy - screenCy) * gMapCos / ky;
         var centerLon = mLon + (cy - screenCy) * gMapSin / kx;
+
+        if (gPaper) {
+            drawAirspaceFills(dc, cx, cy, s, kx, ky, rng);
+        }
+        dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
+        dc.drawCircle(cx, cy, rad);
+        dc.drawCircle(cx, cy, rad / 2);
+        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx + rad / 2 + 2, cy, Graphics.FONT_XTINY, (rng / 2.0).format("%.1f"), Graphics.TEXT_JUSTIFY_LEFT);
+
         mBase.draw(dc, cx, screenCy, kx, ky, centerLat, centerLon, rng);
-        drawAirspace(dc, cx, cy, s, rng);
+        drawAirspace(dc, cx, cy, s, kx, ky, rng);
         mTrk.drawWpts(dc, cx, cy, kx, ky, mLat, mLon);
         mTrk.drawPath(dc, cx, cy, kx, ky, mLat, mLon);
 
@@ -597,16 +606,68 @@ class AnfView extends WatchUi.View {
         return t.substring(0, n) + "..";
     }
 
-    // Airspace outlines, north-up, local flat projection around own position (fine for <= 80 NM)
+    // Airspace outlines (matching web app: P = red, R = orange, D = yellow/amber)
     function asColor(t) {
         if (t.equals("P")) { return Graphics.COLOR_RED; }
         if (t.equals("R")) { return Graphics.COLOR_ORANGE; }
-        return Graphics.COLOR_PINK;
+        return 0xFFAA00;
     }
 
-    function drawAirspace(dc, cx, cy, s, rng) {
-        var kx = Math.cos(Math.toRadians(mLat)) * 60.0 * s;
-        var ky = 60.0 * s;
+    // 64-color MIP pastel fills drawn beneath basemap (roads/rivers/contours stay visible on top)
+    // Priority order: D (yellow) -> R (orange) -> P (red-pink)
+    function drawAirspaceFills(dc, cx, cy, s, kx, ky, rng) {
+        var lim = (rng * 1.4) / 60.0 + 0.45;
+        var vis = [];
+        for (var i = 0; i < mAs.size(); i++) {
+            var z = mAs[i];
+            var d = z[4];
+            if ((d[0] - mLat).abs() > lim || (d[1] - mLon).abs() > lim) { continue; }
+            var east = (d[1] - mLon) * kx;
+            var north = (d[0] - mLat) * ky;
+            vis.add([z, cx + east * gMapCos - north * gMapSin, cy - (east * gMapSin + north * gMapCos)]);
+        }
+        var order = ["D", "R", "P"];
+        var colors = [0xFFFFAA, 0xFFAA55, 0xFFAAAA];
+        for (var p = 0; p < 3; p++) {
+            var kind = order[p];
+            dc.setColor(colors[p], Graphics.COLOR_TRANSPARENT);
+            for (var k = 0; k < vis.size(); k++) {
+                var item = vis[k];
+                var z = item[0];
+                if (!z[0].equals(kind)) { continue; }
+                drawAirspaceFillShape(dc, z, item[1], item[2], s, kx, ky);
+            }
+        }
+    }
+
+    function drawAirspaceFillShape(dc, z, x, y, s, kx, ky) {
+        var d = z[4];
+        var shape = z[3];
+        if (shape.equals("C")) {
+            dc.fillCircle(x, y, d[2] * s);
+            return;
+        }
+        var points = [] as Array<Graphics.Point2D>;
+        if (shape.equals("S")) {
+            var sweep = d[4] - d[3];
+            if (sweep <= 0) { sweep += 360; }
+            var radius = d[2] * s;
+            points.add([x, y]);
+            for (var i = 0; i <= 18; i++) {
+                var b = Math.toRadians(d[3] - mMapAngle + sweep * i / 18.0);
+                points.add([x + radius * Math.sin(b), y - radius * Math.cos(b)]);
+            }
+        } else {
+            for (var j = 0; j + 1 < d.size(); j += 2) {
+                var east = (d[j + 1] - d[1]) * kx;
+                var north = (d[j] - d[0]) * ky;
+                points.add([x + east * gMapCos - north * gMapSin, y - (east * gMapSin + north * gMapCos)]);
+            }
+        }
+        if (points.size() >= 3 && points.size() <= 64) { dc.fillPolygon(points); }
+    }
+
+    function drawAirspace(dc, cx, cy, s, kx, ky, rng) {
         var lim = (rng * 1.4) / 60.0 + 0.45;   // degrees: skip shapes far outside the view
         for (var i = 0; i < mAs.size(); i++) {
             var z = mAs[i];
@@ -616,13 +677,8 @@ class AnfView extends WatchUi.View {
             var north = (d[0] - mLat) * ky;
             var lx = cx + east * gMapCos - north * gMapSin;
             var ly = cy - (east * gMapSin + north * gMapCos);
-            if (gPaper && (dc has :setFill)) {
-                try {
-                    drawAirspaceFill(dc, z, lx, ly, s, kx, ky);
-                } catch (e) {}
-            }
             dc.setColor(nc(asColor(z[0])), Graphics.COLOR_TRANSPARENT);
-            dc.setPenWidth(z[0].equals("D") ? 1 : 2);
+            dc.setPenWidth(2);
             if (z[3].equals("C")) {
                 dc.drawCircle(lx, ly, d[2] * s);
             } else if (z[3].equals("S")) {
@@ -651,44 +707,6 @@ class AnfView extends WatchUi.View {
             dc.drawText(lx + 3, ly + 2, Graphics.FONT_XTINY, z[1], Graphics.TEXT_JUSTIFY_LEFT);
         }
         dc.setPenWidth(1);
-    }
-
-    // Draw translucent fills over terrain. Keep full-resolution boundaries above each fill.
-    function drawAirspaceFill(dc, z, x, y, s, kx, ky) {
-        var d = z[4];
-        var shape = z[3];
-        var kind = z[0];
-        if (kind.equals("P")) {
-            dc.setFill(0x30E15367);
-        } else if (kind.equals("R")) {
-            dc.setFill(0x30A86CCC);
-        } else if (kind.equals("D")) {
-            dc.setFill(0x32EA9A39);
-        } else {
-            return;
-        }
-        if (shape.equals("C")) {
-            dc.fillCircle(x, y, d[2] * s);
-            return;
-        }
-        var points = [] as Array<Graphics.Point2D>;
-        if (shape.equals("S")) {
-            var sweep = d[4] - d[3];
-            if (sweep <= 0) { sweep += 360; }
-            var radius = d[2] * s;
-            points.add([x, y]);
-            for (var i = 0; i <= 18; i++) {
-                var b = Math.toRadians(d[3] - mMapAngle + sweep * i / 18.0);
-                points.add([x + radius * Math.sin(b), y - radius * Math.cos(b)]);
-            }
-        } else {
-            for (var j = 0; j + 1 < d.size(); j += 2) {
-                var east = (d[j + 1] - d[1]) * kx;
-                var north = (d[j] - d[0]) * ky;
-                points.add([x + east * gMapCos - north * gMapSin, y - (east * gMapSin + north * gMapCos)]);
-            }
-        }
-        if (points.size() >= 3 && points.size() <= 64) { dc.fillPolygon(points); }
     }
 
     // airport symbol like the VFR chart: white disc, purple ring, purple airplane (north up)
