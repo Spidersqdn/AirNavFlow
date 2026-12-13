@@ -654,19 +654,27 @@ test('eAIP chart ICAO extraction, grid georef preset, and NTS fallback', () => {
   assert.equal(withGeo.gcp.length, 4);
   assert.equal(withGeo.onMap, true);
 
-  // 2. eAIP page without grid geo -> NTS fallback anchored to real airport runway midpoint
+  // 2. eAIP page without grid geo (table / text / aerodrome plan) -> preview only, never on the map (SPD 2026-12-13)
   const aerodrome = {
     db: 'eAIP/2026-11-26/VTBD.pdf', name: 'VTBD', aip: true, page: 1,
     labels: ['Aerodrome Chart - ICAO (AD 2-VTBD-2-1)'],
     geo: [null], gcp: [], w: 1800, h: 2600,
   };
   app.chartDbPreset(aerodrome, true);
-  assert.equal(aerodrome.nts, true);
-  assert.equal(aerodrome.ntsAnchor, 'rwy');
-  assert.equal(aerodrome.gcp.length, 2);
-  assert.ok(Math.abs(aerodrome.gcp[0].lat - 13.91) < 1e-6);
-  assert.ok(Math.abs(aerodrome.gcp[0].lng - 100.605) < 1e-6);
-  assert.ok(aerodrome.ntsK < 2.0, 'Aerodrome chart should use airport scale (~4000m)');
+  assert.equal(aerodrome.noMap, true);
+  assert.equal(aerodrome.nts, false);
+  assert.equal(aerodrome.onMap, false);
+  assert.equal(aerodrome.gcp.length, 0);
+
+  // 2b. no grid fit but one known grid crossing (index.json 'nts') -> still NOT TO SCALE on the map
+  const pinned = {
+    db: 'eAIP/2026-11-26/VTBD.pdf', name: 'VTBD', aip: true, page: 1,
+    labels: ['Aerodrome Chart - ICAO (AD 2-VTBD-2-1)'],
+    geo: [null], ntsIdx: [[500, 600, 13.9, 100.6]], gcp: [], w: 1800, h: 2600,
+  };
+  app.chartDbPreset(pinned, true);
+  assert.equal(pinned.noMap, false);
+  assert.equal(pinned.nts, true);
 
   // 3. Manual user georeference wins over preset / NTS
   const manual = {

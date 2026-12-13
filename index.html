@@ -10079,7 +10079,7 @@ function chartPut(c){
 }
 function chartPageMeta(c,n){
   var m=chartMeta.items[chartPageKey(c,n)],on=c.onMap;m=m||{};
-  c.page=n;c.gcp=m.gcp||[];c.opacity=m.opacity||c.opacity||0.8;c.onMap=!!m.onMap;c.w=m.w||0;c.h=m.h||0;c.gcpAuto=false;c.nts=false;c.ntsK=m.ntsK||0;
+  c.noMap=false;c.page=n;c.gcp=m.gcp||[];c.opacity=m.opacity||c.opacity||0.8;c.onMap=!!m.onMap;c.w=m.w||0;c.h=m.h||0;c.gcpAuto=false;c.nts=false;c.ntsK=m.ntsK||0;
   if(c.db)chartDbPreset(c,m.gcp?!!m.onMap:on);
 }
 /* viewer ◀ ▶: show another page of the PDF (keeps the viewer mode) */
@@ -10326,7 +10326,7 @@ function chartRender(status){
   var nf=charts.filter(function(x){return !x.db;}).length;
   var src=c&&c.db?'ชาร์ตในแอพ'+(c.labels&&c.labels[(c.page||1)-1]?' · '+c.labels[(c.page||1)-1]:''):nf?'import '+nf+' ไฟล์'+(CHART_FSA?'':' (เปิดแอพใหม่ต้อง import อีกครั้ง)'):'';
   st.textContent=!c?(src||(Object.keys(chartMeta.items).length?'IMPORT CHART อีกครั้ง (พิกัดที่ตั้งไว้ยังอยู่)':'อ่าน PNG / JPG / PDF จากไฟล์โดยตรง ไม่ก็อปเข้าแอพ'))
-    :src+' · '+(c.w?c.w+'×'+c.h+' px · ':'')+(geo?(c.nts?'NOT TO SCALE · ยึด'+(c.ntsAnchor==='grid'?'จุดตัดเส้นกริด':'กึ่งกลางทางวิ่ง')+' · ปรับขนาดด้วย − +':c.gcpAuto?'พิกัดอัตโนมัติจากเส้นกริด':'ตั้งพิกัดแล้ว ('+c.gcp.length+' จุด)'):'ยังไม่ตั้งพิกัด');
+    :src+' · '+(c.w?c.w+'×'+c.h+' px · ':'')+(c.noMap&&!geo?'ดูอย่างเดียว · ไม่มีพิกัด ไม่แสดงบนแผนที่':geo?(c.nts?'NOT TO SCALE · ยึด'+(c.ntsAnchor==='grid'?'จุดตัดเส้นกริด':'กึ่งกลางทางวิ่ง')+' · ปรับขนาดด้วย − +':c.gcpAuto?'พิกัดอัตโนมัติจากเส้นกริด':'ตั้งพิกัดแล้ว ('+c.gcp.length+' จุด)'):'ยังไม่ตั้งพิกัด');
 }
 function chartImgSize(blob){
   return new Promise(function(res,rej){
@@ -10624,7 +10624,9 @@ var chartDbShow=false; /* built-in charts start hidden (HIDE CHARTs) */
 function chartDbPreset(c,on){
   var g=c.geo&&c.geo[(c.page||1)-1];
   if(c.gcp&&c.gcp.length>=2&&!c.gcpAuto)return;
-  c.nts=false;c.onMap=on;
+  c.nts=false;c.noMap=false;c.onMap=on;
+  /* eAIP pages with no grid (coordinate tables, text, aerodrome / parking / ground plans): preview only, never on the map */
+  if(!g&&c.aip&&!(c.ntsIdx&&c.ntsIdx[(c.page||1)-1])){c.noMap=true;c.onMap=false;c.gcp=[];c.gcpAuto=false;return;}
   if(!g){c.nts=true;chartNtsSet(c);return;}
   c.gcp=g.map(function(p){return {x:p[0],y:p[1],lat:p[2],lng:p[3]};});c.gcpAuto=true;
 }
@@ -10920,6 +10922,7 @@ function cbApply(k,zoom){
   cbClear(k);var sl=cbSlots[k],x=cbChart(sl.key);cbSave();
   if(!x||!sl.show){cbRender();return Promise.resolve();}
   var c=cbItem(x,sl.page),job=sl.job;
+  if(c.noMap){cbRender();chartRender(x.name+' หน้า '+sl.page+' ไม่มีพิกัด (ตาราง/ข้อความ/ผังสนามบิน) ดูได้ด้วย VIEW ไม่แสดงบนแผนที่');return Promise.resolve();}
   if(!(c.gcp&&c.gcp.length>=2)){sl.show=false;cbRender();chartRender(x.name+' หน้า '+sl.page+' ยังไม่ตั้งพิกัด กด 📍 SET CHART');return Promise.resolve();}
   cbRender();
   return cbLoad(c).then(function(){
