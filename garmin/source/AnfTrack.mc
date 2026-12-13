@@ -525,15 +525,6 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         if (id == :toggleOrient) {
             mV.mTrackUp = !mV.mTrackUp;
             Application.Storage.setValue("trackUp", mV.mTrackUp);
-        } else if (id == :nativeOrientation) {
-            if (WatchUi has :showToast) { WatchUi.showToast("Watch settings > Map > Orientation", {}); }
-        } else if (id == :toggleMap) {
-            mV.exitTopoPan();
-            mV.mAirspaceMap = !mV.mAirspaceMap;
-            if (mV.mAirspaceMap) {
-                gPaperOn = true;
-                Application.Storage.setValue("paper", gPaperOn);
-            }
         } else if (id == :night) {
             setNight(!gNight);
         } else if (id == :cover) {
@@ -547,11 +538,6 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
             return;
         } else if (id == :importCode) {
             anfCodePicker(mV);
-            return;
-        } else if (id == :importGpx) {
-            mV.importGpx();
-        } else if (id == :browseMap) {
-            mV.enterMapBrowse();
             return;
         } else if (id == :panTopo) {
             mV.enterTopoPan();
@@ -576,13 +562,7 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
 
 function anfMenu(v) {
     var m = new WatchUi.Menu2({ :title => "AirNavFlow" });
-    if (v.mMode == 0 && !gNight) {
-        m.addItem(new WatchUi.MenuItem("MAP", v.mAirspaceMap ? "TOPO MAP" : "GARMIN MAP", :toggleMap, {}));
-    }
-    if (v.usesGarminMap()) {
-        m.addItem(new WatchUi.MenuItem("PAN / ZOOM", "BACK to exit", :browseMap, {}));
-        m.addItem(new WatchUi.MenuItem("ORIENTATION", "Watch settings > Map", :nativeOrientation, {}));
-    } else if (v.mMode == 0) {
+    if (v.mMode == 0) {
         if (v.isTopoPanning()) {
             m.addItem(new WatchUi.MenuItem("EXIT PAN", "back to GPS", :exitTopoPan, {}));
         } else {
@@ -603,7 +583,6 @@ function anfMenu(v) {
         m.addItem(new WatchUi.MenuItem("NEAREST", null, :nearest, {}));
     }
     m.addItem(new WatchUi.MenuItem("IMPORT ROUTE", "code from phone", :importCode, {}));
-    m.addItem(new WatchUi.MenuItem("IMPORT GPX", "Load USB settings", :importGpx, {}));
     m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
     if (v.mMode == 3) {
         m.addItem(new WatchUi.MenuItem("EXPORT", "save to Garmin Connect", :export, {}));

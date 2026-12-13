@@ -18,13 +18,13 @@
 ง่ายสุด: เว็บ AirNavFlow > EXPORT > **.SET** ได้ `GARMIN.SET` ทันที (ข้ามข้อ 1)
 1. เปิด `garmin/gpx-import.html` ด้วย Edge หรือ Chrome บนคอม เลือกไฟล์ `.gpx` และดาวน์โหลด `GARMIN.SET` โปรแกรมแปลงไฟล์ในเครื่องแบบออฟไลน์
 2. ออกจาก AirNavFlow เสียบนาฬิกา แล้วคัดลอก `.SET` ไปที่ `GARMIN\Apps\Settings\` ชื่อหลักต้องตรงกับ `.prg` ที่ติดตั้ง เช่น `GARMIN.SET` สำหรับ `garmin.prg`
-3. ถอดสาย เปิด AirNavFlow แล้วกด **UP ค้าง → IMPORT GPX** ตรวจจำนวน ROUTE และ OFF ที่แอปรายงาน
+3. ถอดสาย เปิด AirNavFlow แอปโหลดเส้นทางจาก .SET เองตอนเปิด (เมนู IMPORT GPX ถูกตัดออก 13 DEC 2026; ใช้ IMPORT ROUTE แทน)
 
 ตัวแปลงรองรับ `<rtept>` และ `<trkpt>` ใน GPX รวมถึง GPX จาก EXPORT GARMIN ของ AirNavFlow โดยใช้พิกัด `<wpt>` จริงของ Off-Route ถ้า GPX มีหลาย Route หรือ Track Segment ให้เลือกช่วงที่จะนำเข้า
 
 ## หน้าและปุ่ม
 
-กด START หรือปัดซ้าย/ขวาเพื่อวน **MAP → TRACK → HSI → MAP** (ปกติทั้ง TOPO MAP และ GARMIN MAP เปลี่ยนหน้าได้ทันที; ต้องการเลื่อนแผนที่ให้เข้าโหมด PAN จากเมนู Hold UP)
+กด START หรือปัดซ้าย/ขวาเพื่อวน **MAP → TRACK → HSI → MAP** (TOPO MAP เปลี่ยนหน้าได้ทันที; ต้องการเลื่อนแผนที่ให้เข้าโหมด PAN จากเมนู Hold UP)
 
 | หน้า | ปุ่ม UP/DOWN หรือปัดขึ้น/ลง | กด UP ค้าง |
 |---|---|---|
@@ -32,7 +32,7 @@
 | TRACK | วน Parameters → Next Waypoint → Nearest Airport | `START/PAUSE REC`, `FLOWN TRACK`, `NEAREST`, `EXPORT`, `RESET` |
 | HSI | ปัดขึ้น/ลงสลับวงเข็มกับ NAV DATA; UP/DOWN เลื่อน Wpt | `HSI VIEW`, `NEXT WAYPOINT`, `NEAREST` |
 
-เมนูร่วมมี `IMPORT ROUTE` (รหัสจาก EXPORT > GARMIN), `IMPORT GPX`, `NIGHT MODE` และ `SYNC DATA` ใช้ BACK จาก TRACK หรือ HSI เพื่อกลับ MAP
+เมนูร่วมมี `IMPORT ROUTE` (รหัสจาก EXPORT > GARMIN), `NIGHT MODE` และ `SYNC DATA` ใช้ BACK จาก TRACK หรือ HSI เพื่อกลับ MAP
 
 ### MAP
 
@@ -40,7 +40,7 @@
 - กด UP/DOWN เลือกระยะ 5–80 NM แตะสนามบินหรือ waypoint เพื่อดูรายละเอียด เส้นชั้นความสูงห่าง 500 ft ที่ระยะไม่เกิน 20 NM และ 1000 ft ที่ระยะ 40 NM ข้อมูลอยู่ใน `resources/basemap/` สร้างด้วย `tools/garmin_basemap.py`
 - **ป่า/พื้นที่สีเขียว + แหล่งน้ำ** (ระยะ 5–40 NM): ลงสีเขียวอ่อน = ป่า/ต้นไม้ ≥50%, สีฟ้า = แหล่งน้ำในแผ่นดิน (อ่าง เขื่อน ทะเลสาบ) กริด 30″ ที่ 5 NM, 1′ ที่ 10–20 NM, 3′ ที่ 40 NM ปิด/เปิดที่ Hold UP > `FOREST / WATER` (ไม่แสดงใน NIGHT MODE) ข้อมูล ESA WorldCover 2021 (CC BY 4.0) ใน `resources/landcover/` สร้างด้วย `tools/garmin_landcover.py`
 - **โหมด PAN (`PAN MAP`):** กด UP ค้าง > `PAN MAP` เพื่อลากเลื่อนแผนที่ (ขึ้นกากบาทแดง + `PAN  BACK=EXIT`) ระหว่างอยู่ในโหมด PAN การแตะ/ปัด/START จะไม่เปลี่ยนหน้า ซูมได้ด้วยปุ่ม UP/DOWN เท่านั้น กด **BACK** (หรือ Hold UP > `EXIT PAN`) เพื่อออกจากโหมด PAN กลับตำแหน่ง GPS และเปลี่ยนหน้าได้ตามปกติ
-- **GARMIN MAP** เปิดในโหมด preview ให้เปลี่ยนหน้า/กดปุ่มได้ปกติ ซ้อนสนามบิน ขอบเขต Airspace แบบจุด และเส้น ROUTE สีม่วง กด UP ค้าง > `PAN / ZOOM` เพื่อเลื่อน/ซูมแผนที่ในเครื่อง แล้วกด BACK กลับตำแหน่งเครื่อง (ตั้ง Orientation ในเมนู Map ของนาฬิกา)
+- GARMIN MAP (แผนที่ในเครื่อง, AnfMap.mc) ถูกตัดออก 13 DEC 2026 (SPD ไม่ใช้) ดูได้ใน git history
 
 ### TRACK
 
@@ -57,7 +57,7 @@ BRG เป็นทิศจริงจากเป้าหมายกลั�
 - **วงเข็ม** แสดงหัวเครื่อง เข็ม Course สีชมพู และ CDI จุดละ 1 NM เต็มสเกล ±2 NM พร้อม GS เป้าหมาย ระยะ และ TTG
 - **NAV DATA** ใช้เป้าหมายเดียวกับวงเข็ม แถวบนแสดง DTK / DIST แถวล่างแสดง TRK / ETE ตามด้วย CDI และ TIMER ที่ใช้ร่วมกับ TRACK (สลับได้ทั้งปัดขึ้น/ลง และ Hold UP > `HSI VIEW`)
 - **DTK** คือทิศทางของขาเส้นทางไปยังจุดที่เลือก ส่วน **TRK** คือทิศที่เครื่องเคลื่อนที่จริงเหนือพื้นเมื่อ GS มากกว่า 5 kt ทั้งสองช่องแสดงองศาแม่เหล็ก
-- เมื่อ `IMPORT GPX` สำเร็จ HSI จะเคลียร์เป้าหมายสนามบินและจับ Wpt ของ ROUTE อัตโนมัติ เลือก `NEXT WAYPOINT` เพื่อติดตาม ROUTE และใช้ UP/DOWN เลือก waypoint ก่อนหน้าหรือถัดไป เลือก `NEAREST` เพื่อติดตามสนามบินจากตำแหน่งที่เริ่มเลือก
+- เมื่อ `IMPORT ROUTE` สำเร็จ HSI จะเคลียร์เป้าหมายสนามบินและจับ Wpt ของ ROUTE อัตโนมัติ เลือก `NEXT WAYPOINT` เพื่อติดตาม ROUTE และใช้ UP/DOWN เลือก waypoint ก่อนหน้าหรือถัดไป เลือก `NEAREST` เพื่อติดตามสนามบินจากตำแหน่งที่เริ่มเลือก
 
 ### NEAREST และ INFO
 
@@ -74,7 +74,6 @@ BRG เป็นทิศจริงจากเป้าหมายกลั�
 manifest.xml          fenix7 / fenix7pro / fenix7spro / fenix7xpro (USB .prg), Communications + Positioning + Fit
 gpx-import.html       ตัวแปลง GPX เป็น GARMIN.SET สำหรับการส่งทาง USB
 source/AnfApp.mc      app, ปุ่ม, night mode (nc())
-source/AnfMap.mc      GARMIN MAP (แผนที่ในเครื่อง), หมุด, เส้นทาง, Airspace จุดประ
 source/AnfBase.mc     แผนที่ของแอปเอง (วาดจาก resources/basemap/ + resources/landcover/)
 source/AnfView.mc     AIRSPACE MAP / NEAREST / INFO, SYNC, แตะจุด
 source/AnfTrack.mc    TRACK, เส้นทางจาก Settings, เมนู
