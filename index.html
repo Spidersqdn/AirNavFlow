@@ -6003,6 +6003,7 @@ function sendWatchCode(offSel){
 }
 function writeRouteFile(offSel,fmt){
   fmt=fmt||'kmz';
+  if(fmt==='garmin'){sendWatchCode(offSel);return;}  /* GARMIN = code only (SPD 13 DEC 2026) */
   routeFileBlob(offSel,fmt).then(function(blob){
     var a=document.createElement('a');
     var url=URL.createObjectURL(blob);
@@ -6012,7 +6013,6 @@ function writeRouteFile(offSel,fmt){
     a.click();
     document.body.removeChild(a);
     setTimeout(function(){URL.revokeObjectURL(url);},1500);
-    if(fmt==='garmin')sendWatchCode(offSel);
     if(fmt==='set')setTimeout(function(){alert('บันทึก AirNavFlow.SET แล้ว\nเสียบนาฬิกา (ปิดแอปก่อน) > คัดลอกไปที่ GARMIN\\Apps\\Settings\\\nชื่อหลักต้องตรงกับไฟล์ .prg (AirNavFlow.prg = AirNavFlow.SET)\nเปิดแอป > กดค้าง UP > IMPORT GPX');},400);
   }).catch(function(e){
     alert('Unable to export '+fmt.toUpperCase()+'.'+(e&&e.message?'\n'+e.message:''));
