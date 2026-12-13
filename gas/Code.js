@@ -63,3 +63,56 @@ function pickAttachment(m) {
   return m.getAttachments().find(a =>
     /\.(docx|pdf)$/i.test(a.getName()) || /wordprocessingml|pdf/i.test(a.getContentType())) || null;
 }
+
+/**
+ * Optional Web App proxy for NOAA METAR/TAF (?icao=VTBD).
+ * Deploy once as Web App (Execute as: Me, Who has access: Anyone) and set WX_NOAA_PROXY in index.html.
+ */
+function doGet(e) {
+  const icao = String((e && e.parameter && e.parameter.icao) || '').toUpperCase().trim();
+  const jsonOut = obj => ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+  if (!/^[A-Z0-9]{4}$/.test(icao)) return jsonOut({ error: 'invalid_icao' });
+
+  const cache = CacheService.getScriptCache();
+  const key = 'wx_' + icao;
+  const hit = cache.get(key);
+  if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
+
+  const data = fetchNoaaWx(icao);
+  const payload = JSON.stringify(data);
+  if (data.metar || data.taf) cache.put(key, payload, 180);
+  return ContentService.createTextOutput(payload).setMimeType(ContentService.MimeType.JSON);
+}
+
+function fetchNoaaWx(icao) {
+  const opts = { muteHttpExceptions: true, headers: { 'User-Agent': 'AirNavFlow/1.0' } };
+  let metar = '', taf = '';
+  try {
+    const res = UrlFetchApp.fetch('https://aviationweather.gov/api/data/metar?ids=' + encodeURIComponent(icao) + '&format=json&taf=true', opts);
+    if (res.getResponseCode() === 200) {
+      const arr = JSON.parse(res.getContentText() || '[]');
+      const item = Array.isArray(arr) ? (arr.find(x => x && String(x.icaoId || '').toUpperCase() === icao) || arr[0]) : null;
+      if (item) {
+        metar = String(item.rawOb || '').trim();
+        taf = String(item.rawTaf || item.rawTAF || '').trim();
+      }
+    }
+  } catch (err) {}
+  if (!taf) {
+    try {
+      const res = UrlFetchApp.fetch('https://aviationweather.gov/api/data/taf?ids=' + encodeURIComponent(icao) + '&format=raw', opts);
+      if (res.getResponseCode() === 200) taf = String(res.getContentText() || '').trim();
+    } catch (err) {}
+  }
+  const tgftp = url => {
+    try {
+      const res = UrlFetchApp.fetch(url, opts);
+      if (res.getResponseCode() !== 200) return '';
+      const lines = String(res.getContentText() || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      return lines.length > 1 ? lines.slice(1).join(' ') : (lines[0] || '');
+    } catch (err) { return ''; }
+  };
+  if (!metar) metar = tgftp('https://tgftp.nws.noaa.gov/data/observations/metar/stations/' + encodeURIComponent(icao) + '.TXT');
+  if (!taf) taf = tgftp('https://tgftp.nws.noaa.gov/data/forecasts/taf/stations/' + encodeURIComponent(icao) + '.TXT');
+  return { icao, metar, taf, src: 'NOAA' };
+}

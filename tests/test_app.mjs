@@ -126,6 +126,7 @@ function buildSandbox() {
     'esc', 'dms', 'dm',
     'parseCoordInput', 'formatDDM', 'formatDigitsInput', 'formatDDMInput',
     'parseMetar', 'rwyWindComponents', 'densityAltitudeFt', 'windTriangle',
+    'formatRawMetar', 'formatRawTaf', 'isValidMetar', 'isValidTaf', 'parseNoaaJson', 'pickBestWx',
     'normalizeBearing', 'smoothBearing', 'rotateMapDelta',
     'destinationPoint', 'sectorPoints',
     'notamCorridor', 'notamCoordToLL', 'notamField', 'notamEndMs', 'notamExpired',
@@ -517,6 +518,67 @@ test('rwyWindComponents and densityAltitudeFt accuracy', () => {
   // Hot Bangkok day: VTBD 9 ft, 35°C, QNH 1010 (~2,500 ft DA)
   const da = app.densityAltitudeFt(9, 35, 1010);
   assert.ok(da > 2400 && da < 2600, `unexpected VTBD DA: ${da}`);
+});
+
+test('Raw METAR/TAF formatting, validation, NOAA JSON parsing, and multi-source merge', () => {
+  // Raw METAR prefix normalization & trailing '=' removal
+  assert.equal(
+    app.formatRawMetar('VTBD 130430Z VRB03KT 9999 FEW030 32/24 Q1012 NOSIG='),
+    'METAR VTBD 130430Z VRB03KT 9999 FEW030 32/24 Q1012 NOSIG'
+  );
+  assert.equal(
+    app.formatRawMetar('SPECI VTBD 130445Z 21015G25KT 3000 TSRA='),
+    'SPECI VTBD 130445Z 21015G25KT 3000 TSRA'
+  );
+
+  // Raw TAF formatting keeps PROB30 TEMPO together and indents change groups
+  const fmtTaf = app.formatRawTaf(
+    'VTBD 122300Z 1300/1406 08005KT 9999 FEW020 PROB30 TEMPO 1306/1312 4000 TSRA BECMG 1312/1314 21005KT='
+  );
+  assert.equal(
+    fmtTaf,
+    'TAF VTBD 122300Z 1300/1406 08005KT 9999 FEW020\n  PROB30 TEMPO 1306/1312 4000 TSRA\n  BECMG 1312/1314 21005KT'
+  );
+
+  // Validators accept valid reports and reject HTML/error pages or mismatched ICAO
+  assert.equal(app.isValidMetar('METAR VTBD 130430Z VRB03KT CAVOK', 'VTBD'), true);
+  assert.equal(app.isValidMetar('VTBD 130430Z VRB03KT CAVOK=', 'VTBD'), true);
+  assert.equal(app.isValidMetar('<html>502 Bad Gateway</html>', 'VTBD'), false);
+  assert.equal(app.isValidMetar('METAR VTCC 130430Z VRB03KT CAVOK', 'VTBD'), false);
+  assert.equal(app.isValidTaf('TAF AMD VTBD 122300Z 1300/1406 08005KT', 'VTBD'), true);
+  assert.equal(app.isValidTaf('<!DOCTYPE html>', 'VTBD'), false);
+
+  // NOAA JSON parsing (AWC array + GAS proxy object + empty)
+  const awc = app.parseNoaaJson(JSON.stringify([
+    { icaoId: 'VTBD', rawOb: 'METAR VTBD 130430Z VRB03KT 9999 FEW030 32/24 Q1012 NOSIG', rawTaf: 'TAF VTBD 122300Z 1300/1406 08005KT 9999 FEW020' }
+  ]), 'VTBD');
+  assert.ok(awc.metar.startsWith('METAR VTBD'));
+  assert.ok(awc.taf.startsWith('TAF VTBD'));
+  const gasObj = app.parseNoaaJson(JSON.stringify({ icao: 'VTCC', metar: 'METAR VTCC 130430Z CAVOK', taf: '' }), 'VTCC');
+  assert.equal(gasObj.metar, 'METAR VTCC 130430Z CAVOK');
+  assert.deepEqual({ ...app.parseNoaaJson('not json', 'VTBD') }, { metar: '', taf: '' });
+
+  // Multi-source merge: NOAA primary beats MET.NO & VATSIM; fills missing TAF from MET.NO into one dataset
+  const merged = app.pickBestWx([
+    { src: 'VATSIM', prio: 3, metar: 'VTBD 130400Z 06004KT 9999 FEW030', taf: '' },
+    { src: 'MET.NO', prio: 2, metar: 'VTBD 130430Z 08005KT 9999 FEW030=', taf: 'VTBD 122300Z 1300/1406 08005KT 9999 FEW020=' },
+    { src: 'NOAA', prio: 1, metar: 'METAR VTBD 130430Z VRB03KT 9999 FEW030 32/24 Q1012 NOSIG', taf: '' },
+  ], 'VTBD');
+  assert.equal(merged.src, 'NOAA');
+  assert.equal(merged.tafSrc, 'MET.NO');
+  assert.equal(merged.metar, 'METAR VTBD 130430Z VRB03KT 9999 FEW030 32/24 Q1012 NOSIG');
+  assert.equal(merged.taf, 'TAF VTBD 122300Z 1300/1406 08005KT 9999 FEW020');
+
+  // Skips NIL from primary when secondary has non-NIL report
+  const nonNil = app.pickBestWx([
+    { src: 'NOAA', prio: 1, metar: 'METAR VTBD 130430Z NIL', taf: '' },
+    { src: 'MET.NO', prio: 2, metar: 'VTBD 130430Z VRB03KT CAVOK=', taf: '' },
+  ], 'VTBD');
+  assert.equal(nonNil.src, 'MET.NO');
+  assert.equal(nonNil.metar, 'METAR VTBD 130430Z VRB03KT CAVOK');
+
+  // Returns null when all sources invalid/empty
+  assert.equal(app.pickBestWx([{ src: 'NOAA', prio: 1, metar: '<html>err</html>', taf: '' }], 'VTBL'), null);
 });
 
 test('windTriangle E6B accuracy (WCA, HDG, GS, wraparound, and WIND>TAS)', () => {
