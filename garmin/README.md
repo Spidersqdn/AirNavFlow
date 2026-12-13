@@ -24,7 +24,7 @@
 
 ## หน้าและปุ่ม
 
-กด START หรือปัดซ้าย/ขวาเพื่อวน **MAP → TRACK → HSI → MAP** (ปกติทั้ง TOPO MAP และ GARMIN MAP เปลี่ยนหน้าได้ทันที; ต้องการเลื่อนแผนที่ให้เข้าโหมด PAN จากเมนู Hold UP)
+กด START หรือปัดซ้าย/ขวาเพื่อวน **MAP → TRACK → HSI → MAP** (TOPO MAP เปลี่ยนหน้าได้ทันที; ต้องการเลื่อนแผนที่ให้เข้าโหมด PAN จากเมนู Hold UP)
 
 | หน้า | ปุ่ม UP/DOWN หรือปัดขึ้น/ลง | กด UP ค้าง |
 |---|---|---|
@@ -40,7 +40,7 @@
 - กด UP/DOWN เลือกระยะ 5–80 NM แตะสนามบินหรือ waypoint เพื่อดูรายละเอียด เส้นชั้นความสูงห่าง 500 ft ที่ระยะไม่เกิน 20 NM และ 1000 ft ที่ระยะ 40 NM ข้อมูลอยู่ใน `resources/basemap/` สร้างด้วย `tools/garmin_basemap.py`
 - **ป่า/พื้นที่สีเขียว + แหล่งน้ำ** (ระยะ 5–40 NM): ลงสีเขียวอ่อน = ป่า/ต้นไม้ ≥50%, สีฟ้า = แหล่งน้ำในแผ่นดิน (อ่าง เขื่อน ทะเลสาบ) กริด 30″ ที่ 5 NM, 1′ ที่ 10–20 NM, 3′ ที่ 40 NM ปิด/เปิดที่ Hold UP > `FOREST / WATER` (ไม่แสดงใน NIGHT MODE) ข้อมูล ESA WorldCover 2021 (CC BY 4.0) ใน `resources/landcover/` สร้างด้วย `tools/garmin_landcover.py`
 - **โหมด PAN (`PAN MAP`):** กด UP ค้าง > `PAN MAP` เพื่อลากเลื่อนแผนที่ (ขึ้นกากบาทแดง + `PAN  BACK=EXIT`) ระหว่างอยู่ในโหมด PAN การแตะ/ปัด/START จะไม่เปลี่ยนหน้า ซูมได้ด้วยปุ่ม UP/DOWN เท่านั้น กด **BACK** (หรือ Hold UP > `EXIT PAN`) เพื่อออกจากโหมด PAN กลับตำแหน่ง GPS และเปลี่ยนหน้าได้ตามปกติ
-- **GARMIN MAP** เปิดในโหมด preview ให้เปลี่ยนหน้า/กดปุ่มได้ปกติ ซ้อนสนามบิน ขอบเขต Airspace แบบจุด และเส้น ROUTE สีม่วง กด UP ค้าง > `PAN / ZOOM` เพื่อเลื่อน/ซูมแผนที่ในเครื่อง แล้วกด BACK กลับตำแหน่งเครื่อง (ตั้ง Orientation ในเมนู Map ของนาฬิกา)
+- GARMIN MAP (แผนที่ในเครื่อง, AnfMap.mc) ถูกตัดออก 13 DEC 2026 (SPD ไม่ใช้) ดูได้ใน git history
 
 ### TRACK
 
@@ -74,7 +74,6 @@ BRG เป็นทิศจริงจากเป้าหมายกลั�
 manifest.xml          fenix7 / fenix7pro / fenix7spro / fenix7xpro (USB .prg), Communications + Positioning + Fit
 gpx-import.html       ตัวแปลง GPX เป็น GARMIN.SET สำหรับการส่งทาง USB
 source/AnfApp.mc      app, ปุ่ม, night mode (nc())
-source/AnfMap.mc      GARMIN MAP (แผนที่ในเครื่อง), หมุด, เส้นทาง, Airspace จุดประ
 source/AnfBase.mc     แผนที่ของแอปเอง (วาดจาก resources/basemap/ + resources/landcover/)
 source/AnfView.mc     AIRSPACE MAP / NEAREST / INFO, SYNC, แตะจุด
 source/AnfTrack.mc    TRACK, เส้นทางจาก Settings, เมนู
