@@ -380,7 +380,9 @@ class AnfView extends WatchUi.View {
         gPaper = mMode == 0 && gPaperOn && !gNight;
         dc.setColor(nc(Graphics.COLOR_BLACK), gPaper ? TOPO_CREAM : Graphics.COLOR_BLACK);
         dc.clear();
-        calcNear();
+        if (mMode == 1 || (mMode == 3 && mTrk.mPage == TRACK_AIRPORT && mTrk.mTrackAirport == null)) {
+            calcNear();
+        }
         if (mMode == 0) {
             drawMap(dc);
         } else if (mMode == 1) {
@@ -443,28 +445,35 @@ class AnfView extends WatchUi.View {
             return;
         }
 
-        mProj = [cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s];
+        var cosLat = Math.cos(Math.toRadians(mLat));
+        var kx = cosLat * 60.0 * s;
+        var ky = 60.0 * s;
+        mProj = [cx, cy, kx, ky];
         if (mBase == null) { mBase = new AnfBase(); }
         var screenCy = h / 2;
-        var centerLat = mLat + (cy - screenCy) * gMapCos / mProj[3];
-        var centerLon = mLon + (cy - screenCy) * gMapSin / mProj[2];
-        mBase.draw(dc, cx, screenCy, mProj[2], mProj[3], centerLat, centerLon, rng);
+        var centerLat = mLat + (cy - screenCy) * gMapCos / ky;
+        var centerLon = mLon + (cy - screenCy) * gMapSin / kx;
+        mBase.draw(dc, cx, screenCy, kx, ky, centerLat, centerLon, rng);
         drawAirspace(dc, cx, cy, s, rng);
-        mTrk.drawWpts(dc, cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s, mLat, mLon);
-        mTrk.drawPath(dc, cx, cy, Math.cos(Math.toRadians(mLat)) * 60.0 * s, 60.0 * s, mLat, mLon);
+        mTrk.drawWpts(dc, cx, cy, kx, ky, mLat, mLon);
+        mTrk.drawPath(dc, cx, cy, kx, ky, mLat, mLon);
 
-        // airports inside the range
+        // airports inside the range (fast flat projection matching airspace/waypoints)
+        var maxDeg = (cy + 10.0) / ky;
+        var maxLonDeg = maxDeg / (cosLat > 0.1 ? cosLat : 0.1);
         for (var i = 0; i < mAps.size(); i++) {
             var a = mAps[i];
-            var db = distBrg(mLat, mLon, a[2], a[3]);
-            if (db[0] * s <= cy + 10) {
-                var br = Math.toRadians(db[1] - mMapAngle);
-                var x = cx + db[0] * s * Math.sin(br);
-                var y = cy - db[0] * s * Math.cos(br);
-                drawAirportSym(dc, x, y);
-                dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
-                dc.drawText(x + 11, y - 10, Graphics.FONT_XTINY, a[0], Graphics.TEXT_JUSTIFY_LEFT);
-            }
+            var dLat = a[2] - mLat;
+            var dLon = a[3] - mLon;
+            if (dLat.abs() > maxDeg || dLon.abs() > maxLonDeg) { continue; }
+            var east = dLon * kx;
+            var north = dLat * ky;
+            var x = cx + east * gMapCos - north * gMapSin;
+            var y = cy - (east * gMapSin + north * gMapCos);
+            if (x < -12 || x > w + 12 || y < -12 || y > h + 12) { continue; }
+            drawAirportSym(dc, x, y);
+            dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x + 11, y - 10, Graphics.FONT_XTINY, a[0], Graphics.TEXT_JUSTIFY_LEFT);
         }
 
         // own ship: blinking yellow dot (1 s on / 1 s off), track line when moving
@@ -598,17 +607,19 @@ class AnfView extends WatchUi.View {
     function drawAirspace(dc, cx, cy, s, rng) {
         var kx = Math.cos(Math.toRadians(mLat)) * 60.0 * s;
         var ky = 60.0 * s;
-        var lim = (rng * 2.5) / 60.0;   // degrees: skip shapes far outside the view
+        var lim = (rng * 1.4) / 60.0 + 0.45;   // degrees: skip shapes far outside the view
         for (var i = 0; i < mAs.size(); i++) {
             var z = mAs[i];
             var d = z[4];
-            if ((d[0] - mLat).abs() > lim + 1.0 || (d[1] - mLon).abs() > lim + 1.0) { continue; }
+            if ((d[0] - mLat).abs() > lim || (d[1] - mLon).abs() > lim) { continue; }
             var east = (d[1] - mLon) * kx;
             var north = (d[0] - mLat) * ky;
-            var lx = cx + mapRight(east, north);
-            var ly = cy - mapUp(east, north);
+            var lx = cx + east * gMapCos - north * gMapSin;
+            var ly = cy - (east * gMapSin + north * gMapCos);
             if (gPaper && (dc has :setFill)) {
-                drawAirspaceFill(dc, z, lx, ly, s, kx, ky);
+                try {
+                    drawAirspaceFill(dc, z, lx, ly, s, kx, ky);
+                } catch (e) {}
             }
             dc.setColor(nc(asColor(z[0])), Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(z[0].equals("D") ? 1 : 2);
@@ -630,8 +641,8 @@ class AnfView extends WatchUi.View {
                     var q = (j % n) * 2;
                     var nextEast = (d[q + 1] - mLon) * kx;
                     var nextNorth = (d[q] - mLat) * ky;
-                    var qx = cx + mapRight(nextEast, nextNorth);
-                    var qy = cy - mapUp(nextEast, nextNorth);
+                    var qx = cx + nextEast * gMapCos - nextNorth * gMapSin;
+                    var qy = cy - (nextEast * gMapSin + nextNorth * gMapCos);
                     dc.drawLine(px, py, qx, qy);
                     px = qx;
                     py = qy;
@@ -666,15 +677,15 @@ class AnfView extends WatchUi.View {
             if (sweep <= 0) { sweep += 360; }
             var radius = d[2] * s;
             points.add([x, y]);
-            for (var i = 0; i <= 36; i++) {
-                var b = Math.toRadians(d[3] - mMapAngle + sweep * i / 36.0);
+            for (var i = 0; i <= 18; i++) {
+                var b = Math.toRadians(d[3] - mMapAngle + sweep * i / 18.0);
                 points.add([x + radius * Math.sin(b), y - radius * Math.cos(b)]);
             }
         } else {
             for (var j = 0; j + 1 < d.size(); j += 2) {
                 var east = (d[j + 1] - d[1]) * kx;
                 var north = (d[j] - d[0]) * ky;
-                points.add([x + mapRight(east, north), y - mapUp(east, north)]);
+                points.add([x + east * gMapCos - north * gMapSin, y - (east * gMapSin + north * gMapCos)]);
             }
         }
         if (points.size() >= 3 && points.size() <= 64) { dc.fillPolygon(points); }

@@ -11,6 +11,12 @@ class AnfBase {
     private var mIds = null;
     private var mECells = {};   // contour cells (1x1 degree), same key scheme
     private var mEIds = null;
+    private var mLoads = 0;     // cap new WatchUi.loadResource calls per frame
+    private var mOps = 0;       // instruction-budget guard against VM watchdog
+
+    private const MAX_LOADS = 2;
+    private const MAX_CE_OPS = 1200;
+    private const MAX_BM_OPS = 2200;
 
     function initialize() {
         mIds = bmIds();
@@ -21,173 +27,236 @@ class AnfBase {
         var c = mECells.get(key);
         if (c != null) { return c; }
         var id = mEIds.get(key);
-        c = id == null ? false : WatchUi.loadResource(id);
+        if (id == null) {
+            mECells.put(key, false);
+            return false;
+        }
+        if (mLoads >= MAX_LOADS) { return false; }
+        mLoads += 1;
+        c = WatchUi.loadResource(id);
         mECells.put(key, c);
         return c;
-    }
-
-    // 500 ft contours (level in hundreds of ft; olive, every 5000 ft brighter). 500 ft lines only up to 20 NM range,
-    // 1000 ft lines up to 40 NM; 2x2 one-degree cells
-    private function contours(dc, cx, cy, sx, sy, lat as Float, lon as Float, lat1000, lon1000, rng as Number) as Void {
-        var r0 = ((lat - BM_LAT0) / CE_CELL - 0.5).toNumber();
-        var c0 = ((lon - BM_LON0) / CE_CELL - 0.5).toNumber();
-        var keys = [r0 * 100 + c0, r0 * 100 + c0 + 1, (r0 + 1) * 100 + c0, (r0 + 1) * 100 + c0 + 1];
-        var old = mECells.keys();
-        for (var i = 0; i < old.size(); i++) {
-            if (keys.indexOf(old[i]) < 0) { mECells.remove(old[i]); }
-        }
-        var w = dc.getWidth();
-        var h = dc.getHeight();
-        for (var k = 0; k < 4; k++) {
-            var lines = ecell(keys[k]);
-            if (lines == false) { continue; }
-            for (var i = 0; i < lines.size(); i++) {
-                var ln = lines[i] as Array<Number>;
-                if (rng > 20 && ln[0] % 10 != 0) { continue; }
-                if (gPaper && !gNight) {
-                    // TOPO: brown contours, 1000 ft darker, 5000 ft bold
-                    dc.setColor(ln[0] % 10 == 0 ? 0xAA5500 : 0xFFAA55, Graphics.COLOR_TRANSPARENT);
-                    dc.setPenWidth(ln[0] % 50 == 0 ? 2 : 1);
-                } else {
-                    dc.setColor(nc(ln[0] % 50 == 0 ? 0xAAAA55 : 0x555500), Graphics.COLOR_TRANSPARENT);
-                    dc.setPenWidth(1);
-                }
-                var east = (ln[2] - lon1000) * sx;
-                var north = (ln[1] - lat1000) * sy;
-                var px = cx + mapRight(east, north);
-                var py = cy - mapUp(east, north);
-                for (var j = 3; j + 1 < ln.size(); j += 2) {
-                    var nextEast = (ln[j + 1] - lon1000) * sx;
-                    var nextNorth = (ln[j] - lat1000) * sy;
-                    var qx = cx + mapRight(nextEast, nextNorth);
-                    var qy = cy - mapUp(nextEast, nextNorth);
-                    if (!((px < 0 && qx < 0) || (py < 0 && qy < 0) || (px > w && qx > w) || (py > h && qy > h))) {
-                        dc.drawLine(px, py, qx, qy);
-                    }
-                    px = qx;
-                    py = qy;
-                }
-            }
-        }
-        dc.setPenWidth(1);
     }
 
     private function cell(key as Number) {
         var c = mCells.get(key);
         if (c != null) { return c; }
         var id = mIds.get(key);
-        c = id == null ? false : WatchUi.loadResource(id);
+        if (id == null) {
+            mCells.put(key, false);
+            return false;
+        }
+        if (mLoads >= MAX_LOADS) { return false; }
+        mLoads += 1;
+        c = WatchUi.loadResource(id);
         mCells.put(key, c);
         return c;
     }
 
-    // keep only the cells of the current 2x2 block (memory)
-    private function keepOnly(keys as Array) as Void {
-        var old = mCells.keys();
+    private function keepOnly(cache as Dictionary, keys as Array) as Void {
+        var old = cache.keys();
         for (var i = 0; i < old.size(); i++) {
-            if (keys.indexOf(old[i]) < 0) { mCells.remove(old[i]); }
+            if (keys.indexOf(old[i]) < 0) { cache.remove(old[i]); }
         }
     }
 
+    // 500 ft contours (level in hundreds of ft). 500 ft lines only up to 20 NM range, 1000 ft up to 40 NM.
+    private function contours(dc, lat as Numeric, lon as Numeric, half as Float, halfLon as Float,
+                              minLat as Float, maxLat as Float, minLon as Float, maxLon as Float,
+                              ox as Float, oy as Float, ax as Float, bx as Float, ay as Float, by as Float,
+                              rng as Number) as Void {
+        var fr = (lat - BM_LAT0) / CE_CELL;
+        var fc = (lon - BM_LON0) / CE_CELL;
+        var cr = fr.toNumber();
+        var cc = fc.toNumber();
+        var dr = (fr - cr) < 0.5 ? -1 : 1;
+        var dc1 = (fc - cc) < 0.5 ? -1 : 1;
+        var rows = [cr, cr, cr + dr, cr + dr];
+        var cols = [cc, cc + dc1, cc, cc + dc1];
+        var keys = [rows[0] * 100 + cols[0], rows[1] * 100 + cols[1],
+                    rows[2] * 100 + cols[2], rows[3] * 100 + cols[3]];
+        keepOnly(mECells, keys);
+        mOps = 0;
+        var paperDay = gPaper && !gNight;
+        for (var k = 0; k < 4; k++) {
+            if (mOps >= MAX_CE_OPS) { break; }
+            var laCell = BM_LAT0 + rows[k] * CE_CELL;
+            var loCell = BM_LON0 + cols[k] * CE_CELL;
+            if (laCell > lat + half || laCell + CE_CELL < lat - half) { continue; }
+            if (loCell > lon + halfLon || loCell + CE_CELL < lon - halfLon) { continue; }
+            var lines = ecell(keys[k]);
+            if (lines == false || lines == null) { continue; }
+            var nLines = lines.size();
+            for (var i = 0; i < nLines; i++) {
+                if (mOps >= MAX_CE_OPS) { break; }
+                var ln = lines[i] as Array<Number>;
+                var lvl = ln[0];
+                if (rng > 20 && lvl % 10 != 0) { continue; }
+                var nPts = ln.size();
+                if (nPts < 5) { continue; }
+                var colored = false;
+                var la0 = ln[1];
+                var lo0 = ln[2];
+                for (var j = 3; j + 1 < nPts; j += 2) {
+                    var la1 = ln[j];
+                    var lo1 = ln[j + 1];
+                    if ((la0 < minLat && la1 < minLat) || (la0 > maxLat && la1 > maxLat) ||
+                        (lo0 < minLon && lo1 < minLon) || (lo0 > maxLon && lo1 > maxLon)) {
+                        mOps += 1;
+                    } else {
+                        if (!colored) {
+                            if (paperDay) {
+                                dc.setColor(lvl % 10 == 0 ? 0xAA5500 : 0xFFAA55, Graphics.COLOR_TRANSPARENT);
+                                dc.setPenWidth(lvl % 50 == 0 ? 2 : 1);
+                            } else {
+                                dc.setColor(nc(lvl % 50 == 0 ? 0xAAAA55 : 0x555500), Graphics.COLOR_TRANSPARENT);
+                                dc.setPenWidth(1);
+                            }
+                            colored = true;
+                        }
+                        dc.drawLine(ox + lo0 * ax + la0 * bx, oy + lo0 * ay + la0 * by,
+                                    ox + lo1 * ax + la1 * bx, oy + lo1 * ay + la1 * by);
+                        mOps += 4;
+                        if (mOps >= MAX_CE_OPS) { break; }
+                    }
+                    la0 = la1;
+                    lo0 = lo1;
+                }
+            }
+        }
+        dc.setPenWidth(1);
+    }
+
     // kx, ky = pixels per degree of longitude / latitude; rng = map range NM
-    function draw(dc as Graphics.Dc, cx as Number, cy as Number, kx as Float, ky as Float,
-                  lat as Float, lon as Float, rng as Number) as Void {
+    function draw(dc as Graphics.Dc, cx as Number, cy as Number, kx as Numeric, ky as Numeric,
+                  lat as Numeric, lon as Numeric, rng as Number) as Void {
+        mLoads = 0;
         var fr = (lat - BM_LAT0) / BM_CELL;
         var fc = (lon - BM_LON0) / BM_CELL;
-        var r0 = (fr - 0.5).toNumber();
-        var c0 = (fc - 0.5).toNumber();
-        var keys = [r0 * 100 + c0, r0 * 100 + c0 + 1, (r0 + 1) * 100 + c0, (r0 + 1) * 100 + c0 + 1];
-        keepOnly(keys);
-        var half = rng / 60.0 + 0.1;   // degrees of latitude visible from centre (+ margin)
-        var detail = rng <= 40;          // roads + province lines only up to 40 NM
+        var cr = fr.toNumber();
+        var cc = fc.toNumber();
+        var dr = (fr - cr) < 0.5 ? -1 : 1;
+        var dc1 = (fc - cc) < 0.5 ? -1 : 1;
+        var rows = [cr, cr, cr + dr, cr + dr];
+        var cols = [cc, cc + dc1, cc, cc + dc1];
+        var keys = [rows[0] * 100 + cols[0], rows[1] * 100 + cols[1],
+                    rows[2] * 100 + cols[2], rows[3] * 100 + cols[3]];
+        keepOnly(mCells, keys);
+
+        var half = rng / 54.0 + 0.04;
+        var cosLat = ky > 0 ? kx.toFloat() / ky.toFloat() : 1.0;
+        if (cosLat < 0.1) { cosLat = 0.1; }
+        var halfLon = half / cosLat;
         var lat1000 = lat * 1000.0;
         var lon1000 = lon * 1000.0;
+        var minLat = (lat1000 - half * 1000.0).toFloat();
+        var maxLat = (lat1000 + half * 1000.0).toFloat();
+        var minLon = (lon1000 - halfLon * 1000.0).toFloat();
+        var maxLon = (lon1000 + halfLon * 1000.0).toFloat();
+
         var sx = kx / 1000.0;
         var sy = ky / 1000.0;
+        var ax = (sx * gMapCos).toFloat();
+        var bx = (-sy * gMapSin).toFloat();
+        var ay = (-sx * gMapSin).toFloat();
+        var by = (-sy * gMapCos).toFloat();
+        var ox = (cx - lon1000 * ax - lat1000 * bx).toFloat();
+        var oy = (cy - lon1000 * ay - lat1000 * by).toFloat();
+
+        var detail = rng <= 40;          // roads + province lines + contours only up to 40 NM
         if (detail) {
-            contours(dc, cx, cy, sx, sy, lat, lon, lat1000, lon1000, rng);
+            contours(dc, lat, lon, half, halfLon, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by, rng);
         } else {
             mECells = {};
         }
+
+        mOps = 0;
         for (var i = 0; i < 4; i++) {
-            var row = keys[i] / 100;
-            var col = keys[i] % 100;
-            var la = BM_LAT0 + row * BM_CELL;
-            var lo = BM_LON0 + col * BM_CELL;
+            if (mOps >= MAX_BM_OPS) { break; }
+            var la = BM_LAT0 + rows[i] * BM_CELL;
+            var lo = BM_LON0 + cols[i] * BM_CELL;
             if (la > lat + half || la + BM_CELL < lat - half) { continue; }
-            if (lo > lon + half * 2 || lo + BM_CELL < lon - half * 2) { continue; }
+            if (lo > lon + halfLon || lo + BM_CELL < lon - halfLon) { continue; }
             var d = cell(keys[i]);
-            if (d == false) { continue; }
+            if (d == false || d == null) { continue; }
             if (gPaper) {
-                // TOPO style (white map, like Garmin TopoActive): coloured, weighted lines
                 if (detail) {
-                    layer(dc, d, "p", 0xAAAAAA, 1, cx, cy, sx, sy, lat1000, lon1000);
-                    layer(dc, d, "r", 0x555555, 4, cx, cy, sx, sy, lat1000, lon1000);   // road casing
-                    layer(dc, d, "r", 0xFF5500, 2, cx, cy, sx, sy, lat1000, lon1000);
+                    layer(dc, d, "p", 0xAAAAAA, 1, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
+                    layer(dc, d, "r", 0xDD4400, 2, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
                 }
-                layer(dc, d, "v", 0x00AAFF, 3, cx, cy, sx, sy, lat1000, lon1000);
-                layer(dc, d, "k", 0x00AAFF, 2, cx, cy, sx, sy, lat1000, lon1000);
-                layer(dc, d, "c", 0x0055AA, 2, cx, cy, sx, sy, lat1000, lon1000);
-                layer(dc, d, "b", 0xAA00AA, 3, cx, cy, sx, sy, lat1000, lon1000);
+                layer(dc, d, "v", 0x00AAFF, 3, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
+                layer(dc, d, "k", 0x00AAFF, 2, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
+                layer(dc, d, "c", 0x0055AA, 2, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
+                layer(dc, d, "b", 0xAA00AA, 3, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
             } else {
                 if (detail) {
-                    layer(dc, d, "p", Graphics.COLOR_DK_GRAY, 1, cx, cy, sx, sy, lat1000, lon1000);
-                    layer(dc, d, "r", 0xAA5500, 1, cx, cy, sx, sy, lat1000, lon1000);
+                    layer(dc, d, "p", Graphics.COLOR_DK_GRAY, 1, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
+                    layer(dc, d, "r", 0xAA5500, 1, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
                 }
-                layer(dc, d, "v", 0x0055AA, 1, cx, cy, sx, sy, lat1000, lon1000);
-                layer(dc, d, "k", 0x0055AA, 1, cx, cy, sx, sy, lat1000, lon1000);
-                layer(dc, d, "c", 0x55AAFF, 1, cx, cy, sx, sy, lat1000, lon1000);
-                layer(dc, d, "b", Graphics.COLOR_LT_GRAY, 1, cx, cy, sx, sy, lat1000, lon1000);
+                layer(dc, d, "v", 0x0055AA, 1, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
+                layer(dc, d, "k", 0x0055AA, 1, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
+                layer(dc, d, "c", 0x55AAFF, 1, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
+                layer(dc, d, "b", Graphics.COLOR_LT_GRAY, 1, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
             }
-            towns(dc, d, cx, cy, sx, sy, lat1000, lon1000, rng);
+            towns(dc, d, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by, rng);
         }
     }
 
     private function layer(dc, d as Dictionary, key as String, color as Number, pen as Number,
-                           cx, cy, sx, sy, lat1000, lon1000) as Void {
+                           minLat as Float, maxLat as Float, minLon as Float, maxLon as Float,
+                           ox as Float, oy as Float, ax as Float, bx as Float, ay as Float, by as Float) as Void {
+        if (mOps >= MAX_BM_OPS) { return; }
         var lines = d.get(key);
         if (lines == null) { return; }
-        var w = dc.getWidth();
-        var h = dc.getHeight();
-        // TOPO colours are final (not remapped by the white-map palette)
         dc.setColor(gPaper && !gNight ? color : nc(color), Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(pen);
-        for (var i = 0; i < lines.size(); i++) {
+        var nLines = lines.size();
+        for (var i = 0; i < nLines; i++) {
+            if (mOps >= MAX_BM_OPS) { break; }
             var ln = lines[i] as Array<Number>;
-            var east = (ln[1] - lon1000) * sx;
-            var north = (ln[0] - lat1000) * sy;
-            var px = cx + mapRight(east, north);
-            var py = cy - mapUp(east, north);
-            for (var j = 2; j + 1 < ln.size(); j += 2) {
-                var nextEast = (ln[j + 1] - lon1000) * sx;
-                var nextNorth = (ln[j] - lat1000) * sy;
-                var qx = cx + mapRight(nextEast, nextNorth);
-                var qy = cy - mapUp(nextEast, nextNorth);
-                // skip segments fully outside the screen
-                if (!((px < 0 && qx < 0) || (py < 0 && qy < 0) || (px > w && qx > w) || (py > h && qy > h))) {
-                    dc.drawLine(px, py, qx, qy);
+            var nPts = ln.size();
+            if (nPts < 4) { continue; }
+            var la0 = ln[0];
+            var lo0 = ln[1];
+            for (var j = 2; j + 1 < nPts; j += 2) {
+                var la1 = ln[j];
+                var lo1 = ln[j + 1];
+                if ((la0 < minLat && la1 < minLat) || (la0 > maxLat && la1 > maxLat) ||
+                    (lo0 < minLon && lo1 < minLon) || (lo0 > maxLon && lo1 > maxLon)) {
+                    mOps += 1;
+                } else {
+                    dc.drawLine(ox + lo0 * ax + la0 * bx, oy + lo0 * ay + la0 * by,
+                                ox + lo1 * ax + la1 * bx, oy + lo1 * ay + la1 * by);
+                    mOps += 4;
+                    if (mOps >= MAX_BM_OPS) { break; }
                 }
-                px = qx;
-                py = qy;
+                la0 = la1;
+                lo0 = lo1;
             }
         }
         dc.setPenWidth(1);
     }
 
     // towns: bigger range -> only bigger towns (Natural Earth scalerank)
-    private function towns(dc, d as Dictionary, cx, cy, sx, sy, lat1000, lon1000, rng as Number) as Void {
+    private function towns(dc, d as Dictionary,
+                           minLat as Float, maxLat as Float, minLon as Float, maxLon as Float,
+                           ox as Float, oy as Float, ax as Float, bx as Float, ay as Float, by as Float,
+                           rng as Number) as Void {
         var t = d.get("t");
         if (t == null) { return; }
         var maxRank = rng <= 10 ? 8 : (rng <= 20 ? 7 : (rng <= 40 ? 5 : 3));
+        var w = dc.getWidth();
+        var h = dc.getHeight();
         dc.setColor(gPaper && !gNight ? Graphics.COLOR_BLACK : nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < t.size(); i++) {
             var p = t[i] as Array;
             if (p[3] > maxRank) { continue; }
-            var east = (p[2] - lon1000) * sx;
-            var north = (p[1] - lat1000) * sy;
-            var x = cx + mapRight(east, north);
-            var y = cy - mapUp(east, north);
-            if (x < 0 || y < 0 || x > dc.getWidth() || y > dc.getHeight()) { continue; }
+            var la = p[1];
+            var lo = p[2];
+            if (la < minLat || la > maxLat || lo < minLon || lo > maxLon) { continue; }
+            var x = ox + lo * ax + la * bx;
+            var y = oy + lo * ay + la * by;
+            if (x < 0 || y < 0 || x > w || y > h) { continue; }
             dc.fillCircle(x, y, 2);
             dc.drawText(x + 4, y - 9, Graphics.FONT_XTINY, p[0], Graphics.TEXT_JUSTIFY_LEFT);
         }
