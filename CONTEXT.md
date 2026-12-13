@@ -58,9 +58,9 @@ tests/                test_app.mjs (Node) + test_python.py (unittest), run by ci
 - Offline place search: index used only when offline AND map downloaded. Online search =
   ICAO -> Nominatim; index only as backup.
 - Copyright caution: repos are public (charts, AIP).
-- CHART & POC login (v178/v218): built-in charts (`charts/*.enc`) + POC contacts (`poc/*.txt.enc`)
-  are stored + served only encrypted (AES-256-GCM, key = PBKDF2(password, index.json `enc`)).
-  Password = DataBase secret CHART_KEY. Need 🔓 LOGIN (password / Face ID); imported charts always work; no login at app open.
+- CHART login: the DataBase catalogue can list public and protected charts together. Entries with
+  an encrypted URL (`u`) need 🔓 LOGIN (password / Face ID). Public and imported charts open without login.
+- POC contact files remain encrypted and use the same login.
 
 ## 4. Deploy and automation (all GitHub Actions, no AI needed)
 | Workflow | Repo | When | Does |
