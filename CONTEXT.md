@@ -161,23 +161,18 @@ tests/                test_app.mjs (Node) + test_python.py (unittest), run by ci
 | OFFLINE DATA | `downloadOfflineMap`, `deleteOfflineMap`, `renderOfflineInfo`, `downloadElev`, `deleteElev`, `renderElevInfo`, `umapEnrBtn`, `chartDbOfflineState` |
 
 ### Garmin watch app (`garmin/`, 2026-12)
-- `garmin/` = USB .prg for fenix 7 Sapphire Solar (fenix7) + 7 Pro family; `garmin-iq/` = Store Beta (own app ID, 35 map watches, same source via monkey.jungle). SPD builds on Windows 11.
-- Watch pages cycle MAP → TRACK → HSI. Swipe vertically within TRACK (Parameters / Next Waypoint / Nearest Airport) or HSI (compass / NAV DATA). Hold UP → NEAREST opens the scrollable airport list. Selection sets the target from HSI or TRACK page 3 and opens INFO elsewhere. BACK returns to the caller. See `garmin/README.md`.
-- Data: SYNC pulls `data/garmin-airports.json` (airports + AIRSPACES_DB). For sideloads, web EXPORT > WATCH .SET (or `garmin/gpx-import.html` from GPX) makes `GARMIN.SET` for USB transfer to `GARMIN/Apps/Settings`; hold UP > IMPORT GPX. The existing `route` property accepts EXPORT GARMIN text.
-- TOPO MAP supports North Up and Track Up with own ship one third above the lower edge. GARMIN MAP overlays airports, dotted airspace and the imported ROUTE on device cartography. Native orientation is set on the watch. HSI DTK is active-leg course, TRK is ground track, both magnetic. CDI full scale ±2 NM.
+- `garmin/` = USB .prg for fenix 7 Sapphire Solar (`fenix7`, 260×260 64-color MIP, fw 28.08 / CIQ 6.0.4) + 7 Pro family; `garmin-iq/` = Store Beta (own app ID, 35 map watches, same source via `monkey.jungle`). SPD builds/tests on Windows 11 VS Code (Connect IQ SDK 9.x) with private local `developer_key` (never commit).
+- Pages cycle `MAP → TRACK → HSI` via swipe left/right or `START`. TRACK `UP`/`DOWN` or vertical swipe cycles 3 sub-pages (Parameters / Next Waypoint / Nearest Airport; `START/PAUSE REC` and `FLOWN TRACK` live in Hold UP); HSI toggles Compass / NAV DATA (vertical swipe or Hold UP `HSI VIEW`). Hold UP → `NEAREST` opens scrollable list; Airport `INFO` uses 3 large 2-line rows matching NEAREST. See `garmin/README.md`.
+- Data: `SYNC DATA` pulls `data/garmin-airports.json` (airports + `AIRSPACES_DB`). USB sideload uses `GARMIN.SET` (`EXPORT > WATCH .SET` or `garmin/gpx-import.html`) in `GARMIN/Apps/Settings` + Hold UP > `IMPORT GPX`; route draws in `COLOR_PURPLE` with all visible Wpt labels and immediately focuses HSI on route.
+- TOPO MAP supports North Up / Track Up (red dart arrow, ship 1/3 up), 64-color MIP pastel airspace fills (`VTD` yellow / `VTR` orange / `VTP` pink) below basemap + outlines/labels above. Explicit PAN mode via Hold UP (`PAN MAP` on TOPO, `PAN / ZOOM` on GARMIN MAP): dragging moves map, tap/swipe/START locked, `UP`/`DOWN` zooms 5–80 NM, `BACK` exits back to normal MAP + GPS.
 
-#### Handoff — 2026-12-11 (Thailand)
-- PR #191–#205 merged: GARMIN export, pages, HSI/Night, own map + contours + TOPO MAP, WATCH .SET export (v207), build fix, garmin-iq Store build, page order.
-- PR #196 merged into main (commit `edba0ab8f6ab2a9e66f85b1e3e72629d9b62c8bf`): added `fenix7` to manifest; retained `fenix7pro`, `fenix7spro`, `fenix7xpro`.
-- SPD's actual device is fēnix 7 Sapphire Solar (47 mm, 260×260), build target `fenix7` (fēnix 7 / quatix 7, API group 5.2).
-- Windows 11 setup: Java Temurin 25 x64 installed; WebView2 Runtime already installed. SDK Manager initially exited -1 with no application event. Resetting location config and moving the folder did not resolve it; installing Visual C++ redistributables x64/x86 and restarting was followed by successful launch (root cause unconfirmed).
-- SDK Manager Devices showed fēnix 7 / quatix 7 installed. Garmin Monkey C VS Code extension installed and developer key generated locally. [Unverified] Exact active SDK version and final verification output; recommended 9.3.1. Python installation prompt can be dismissed for this build.
-- Key is stored locally in the extracted garmin project as `developer_key`; keep it private, back it up outside the repo, never commit or upload it. Reuse the same key and ensure VS Code points at it when changing extracted project folders.
-- Build verified on Linux using Connect IQ SDK 9.3.1 and a temporary test signing key: `fenix7`, `fenix7pro`, `fenix7spro`, `fenix7xpro` all compiled. Set the launcher icon to 40×40 in the drawable resource; gradual type checking still reports existing warnings.
-- fēnix 7 simulator tests passed for reading ROUTE and Off-Route settings, advancing to the next waypoint, and saving/reloading the live JSON payload (50 airports, 90 airspaces). These tests ran with a blank view. The full UI run requires the Garmin fēnix 7 fonts from SDK Manager. The live endpoint returned HTTP 200. Device-side SYNC DATA over Garmin Connect remains to be tested.
-- Resume on Windows: download the current source, open `garmin/` in VS Code and use the existing developer key. Run `Monkey C: Build for Device` > fēnix 7 / quatix 7. Then run the simulator, sideload the `.prg` over USB to `GARMIN/Apps`, and test SYNC DATA and ROUTE transfer. Treat as a planning/test aid pending device validation.
-- SPD sideloaded and opened the original schematic on the fēnix 7 Sapphire Solar, with airport markers and airspace outlines visible. The Garmin basemap update still needs an on-watch test.
-- Agreed direction: keep one shared `garmin/` source tree for all models, add compatible targets to manifest and use device-specific resources only as needed. After fenix7 validation, expand other models and distribute per-device .prg via GitHub Releases. Automatic multi-device GitHub Actions builds are a future option, not implemented. SPD 2026-12-11: Store Beta via `garmin-iq/` (Export Project > .iq; ROUTE set from phone), `garmin/` stays the USB .prg.
+#### Handoff — 2026-12-13 (Thailand)
+- PR #191–#237 merged to `main` (`b8eb30f`):
+  - PR #216–#226: Airport INFO 3-row UI, red North arrow, GARMIN MAP `PREVIEW` default + 1-row Hold UP selectors, larger TRACK UTC font.
+  - PR #232: Fixed `Watchdog Tripped Error` (`IQ!` crash on GPS lock, fw 28.08) via bbox culling, max 2 `loadResource`/frame, affine precompute, op caps in `AnfBase.mc`, and lazy `calcNear()` in `AnfView.mc`. Verified in simulator (~51.9/763.6 kB).
+  - PR #234–#237: Purple route on TOPO + GARMIN MAP, MIP pastel airspace fills, TRACK `UP`/`DOWN` sub-page cycling + HSI route auto-follow + Wpt labels, and explicit Hold UP `PAN MAP` mode (`BACK` to exit).
+- Direction (SPD 2026-12-13): polish `.prg` prototype (`garmin/`) on fenix 7 first; later `garmin-iq/` plans to drop TOPO `basemap/` and use GARMIN MAP + Connect IQ / Garmin Connect Course workflow.
+- Note: Linux VM has no Connect IQ SDK (`monkeyc`); SPD compiles/tests `.prg` locally in VS Code.
 
 ## 7. Parked / future
 - Support bot knowledge: `KM/BOT_GUIDE.md`, `USER_GUIDE.md`, `FAQ.md`, `FEEDBACK.md`.
