@@ -121,7 +121,8 @@ function fetchNoaaWx(icao) {
 /**
  * GARMIN code: the web app (EXPORT > GARMIN) posts the route text for the AirNavFlow watch app and gets a
  * 4-digit code; the watch (Hold UP > IMPORT ROUTE) asks ?route=<code> through the paired phone.
- * Stored in Script properties as r_<code> = {"t": route text, "ts": ms}; kept 7 days. No login on either side.
+ * Stored in Script properties as r_<code> = {"t": route text, "ts": ms}; kept 7 days, oldest dropped first when
+ * routes pass ROUTE_MAX_BYTES (~400 KB, about 200-400 routes). No login on either side.
  */
 const ROUTE_DAYS = 7;
 const ROUTE_RE = /^[\x21-\x7E]{1,15} -?\d{1,2}(\.\d+)? -?\d{1,3}(\.\d+)?(;[\x21-\x7E]{1,15} -?\d{1,2}(\.\d+)? -?\d{1,3}(\.\d+)?)*$/;
@@ -137,15 +138,43 @@ function routeValid(t) {
   return parts.every(p => ROUTE_RE.test(p));
 }
 
-function routeClean(props) {
+// Script properties hold ~500 KB in total [Unverified: Apps Script quota]; keep routes under ROUTE_MAX_BYTES
+// (rest stays free for GITHUB_TOKEN etc.). Drops routes older than 7 days, then the oldest until the new one fits.
+const ROUTE_MAX_BYTES = 400000;
+const ROUTE_MAX_COUNT = 5000;   // 4-digit codes: 9000 possible
+
+function routeClean(props, need) {
   const all = props.getProperties();
   const old = Date.now() - ROUTE_DAYS * 864e5;
+  const list = [];
   Object.keys(all).forEach(k => {
     if (k.indexOf('r_') !== 0) return;
     let ts = 0;
     try { ts = JSON.parse(all[k]).ts || 0; } catch (err) {}
     if (ts < old) props.deleteProperty(k);
+    else list.push({ k: k, ts: ts, n: k.length + all[k].length });
   });
+  list.sort((a, b) => a.ts - b.ts);
+  let bytes = list.reduce((t, x) => t + x.n, 0);
+  while (list.length && (bytes + need > ROUTE_MAX_BYTES || list.length >= ROUTE_MAX_COUNT)) {
+    const x = list.shift();
+    props.deleteProperty(x.k);
+    bytes -= x.n;
+  }
+  return list;
+}
+
+function routeOldest(props) {
+  const all = props.getProperties();
+  let best = null, bts = Infinity;
+  Object.keys(all).forEach(k => {
+    if (k.indexOf('r_') !== 0) return;
+    let ts = 0;
+    try { ts = JSON.parse(all[k]).ts || 0; } catch (err) {}
+    if (ts < bts) { bts = ts; best = k; }
+  });
+  if (best) props.deleteProperty(best);
+  return !!best;
 }
 
 function doPost(e) {
@@ -157,14 +186,18 @@ function doPost(e) {
   lock.waitLock(10000);
   try {
     const props = PropertiesService.getScriptProperties();
-    routeClean(props);
+    const val = JSON.stringify({ t: t, ts: Date.now() });
+    routeClean(props, val.length + 6);
     let code = '';
     for (let i = 0; i < 50 && !code; i++) {
       const c = String(1000 + Math.floor(Math.random() * 9000));
       if (props.getProperty('r_' + c) == null) code = c;
     }
     if (!code) return routeJson({ error: 'full' });
-    props.setProperty('r_' + code, JSON.stringify({ t: t, ts: Date.now() }));
+    for (let i = 0; ; i++) {          // quota still hit (other properties grew): drop oldest and retry
+      try { props.setProperty('r_' + code, val); break; }
+      catch (err) { if (i >= 20 || !routeOldest(props)) throw err; }
+    }
     return routeJson({ code: code, days: ROUTE_DAYS });
   } finally {
     lock.releaseLock();
