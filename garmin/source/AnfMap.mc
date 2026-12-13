@@ -53,7 +53,7 @@ class AnfMap extends WatchUi.MapTrackView {
     }
 
     private function updateArea(lat as Numeric, lon as Numeric) as Void {
-        var span = RANGES[mFlight.mRange] / 60.0;
+        var span = GMAP_RANGES[mFlight.mGRange] / 60.0;
         var cosLat = Math.cos(Math.toRadians(lat));
         var lonSpan = span / (cosLat < 0.1 ? 0.1 : cosLat);
         var centerLat = lat + span * (2 * MAP_SHIP_Y - 1);
@@ -211,8 +211,8 @@ class AnfMap extends WatchUi.MapTrackView {
         MapView.onUpdate(dc);
         var w = dc.getWidth();
         var h = dc.getHeight();
-        var nmPerPx = 2.0 * RANGES[mFlight.mRange] / h;
-        var steps = [0.5, 1, 2, 5, 10, 20, 50];
+        var nmPerPx = 2.0 * GMAP_RANGES[mFlight.mGRange] / h;
+        var steps = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
         var nm = steps[0];
         for (var i = 0; i < steps.size(); i++) {
             if (steps[i] / nmPerPx <= w * 0.3) { nm = steps[i]; }
@@ -222,7 +222,7 @@ class AnfMap extends WatchUi.MapTrackView {
         var y = h - 22;
         var x0 = cx - len / 2;
         var x1 = cx + len / 2;
-        var lbl = (nm < 1 ? nm.format("%.1f") : nm.toNumber().toString()) + " NM";
+        var lbl = (nm < 0.1 ? nm.format("%.2f") : (nm < 1 ? nm.format("%.1f") : nm.toNumber().toString())) + " NM";
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(3);
         dc.drawLine(x0, y, x1, y);
