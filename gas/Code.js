@@ -119,7 +119,7 @@ function fetchNoaaWx(icao) {
 }
 
 /**
- * WATCH CODE: the web app (EXPORT > WATCH CODE) posts the route text for the AirNavFlow watch app and gets a
+ * GARMIN code: the web app (EXPORT > GARMIN) posts the route text for the AirNavFlow watch app and gets a
  * 4-digit code; the watch (Hold UP > IMPORT ROUTE) asks ?route=<code> through the paired phone.
  * Stored in Script properties as r_<code> = {"t": route text, "ts": ms}; kept 7 days. No login on either side.
  */

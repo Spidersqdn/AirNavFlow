@@ -7,15 +7,15 @@
 | ข้อมูล | ที่มา | วิธีส่ง |
 |---|---|---|
 | สนามบิน (50) + Airspace P/R/D (90) | `data/garmin-airports.json` สร้างตอน deploy โดย `tools/garmin_airports.py` จาก AP + AIRSPACES_DB ใน index.html, `data/AD.txt`, `data/RWY.txt` | กดค้าง UP > SYNC DATA (ผ่านมือถือที่มีเน็ต) เก็บใน Storage |
-| เส้นทาง + Off-Route ไม่ใช้คอม | เว็บ AirNavFlow > EXPORT > **WATCH CODE** ได้รหัส 4 หลัก (เก็บ 7 วัน) | นาฬิกา UP ค้าง → **IMPORT ROUTE** ใส่รหัส ดึงผ่าน iPhone ที่จับคู่ Garmin Connect |
-| เส้นทาง + Off-Route (.prg) | เว็บ AirNavFlow > EXPORT > **WATCH .SET** หรือ `.gpx` ผ่าน `gpx-import.html` | USB ตามขั้นตอนด้านล่าง |
+| เส้นทาง + Off-Route ไม่ใช้คอม | เว็บ AirNavFlow > EXPORT > **GARMIN** ได้ไฟล์ Course GPX + รหัส 4 หลัก (เก็บ 7 วัน) | นาฬิกา UP ค้าง → **IMPORT ROUTE** ใส่รหัส ดึงผ่าน iPhone ที่จับคู่ Garmin Connect |
+| เส้นทาง + Off-Route (.prg) | เว็บ AirNavFlow > EXPORT > **.SET** หรือ `.gpx` ผ่าน `gpx-import.html` | USB ตามขั้นตอนด้านล่าง |
 | เส้นทาง + Off-Route (Store Beta) | เว็บ AirNavFlow > EXPORT > GARMIN (copy ข้อความ) | มือถือ Connect IQ app > AirNavFlow > Settings > ROUTE |
 | Course บนแผนที่ในตัวนาฬิกา | ไฟล์ `Garmin_Course_*.gpx` จาก EXPORT GARMIN | Garmin Connect > Courses > Import > ส่งไปนาฬิกา > Navigate > Courses |
 
 รูปแบบข้อความ ROUTE: `NAME lat lon;NAME lat lon|OFF lat lon;...` (ก่อน `|` = เส้นทาง, หลัง `|` = Off-Route, ชื่อ ASCII ≤ 10 ตัว)
 
 ### Import GPX ทาง USB
-ง่ายสุด: เว็บ AirNavFlow > EXPORT > **WATCH .SET** ได้ `GARMIN.SET` ทันที (ข้ามข้อ 1)
+ง่ายสุด: เว็บ AirNavFlow > EXPORT > **.SET** ได้ `GARMIN.SET` ทันที (ข้ามข้อ 1)
 1. เปิด `garmin/gpx-import.html` ด้วย Edge หรือ Chrome บนคอม เลือกไฟล์ `.gpx` และดาวน์โหลด `GARMIN.SET` โปรแกรมแปลงไฟล์ในเครื่องแบบออฟไลน์
 2. ออกจาก AirNavFlow เสียบนาฬิกา แล้วคัดลอก `.SET` ไปที่ `GARMIN\Apps\Settings\` ชื่อหลักต้องตรงกับ `.prg` ที่ติดตั้ง เช่น `GARMIN.SET` สำหรับ `garmin.prg`
 3. ถอดสาย เปิด AirNavFlow แล้วกด **UP ค้าง → IMPORT GPX** ตรวจจำนวน ROUTE และ OFF ที่แอปรายงาน
@@ -32,7 +32,7 @@
 | TRACK | วน Parameters → Next Waypoint → Nearest Airport | `START/PAUSE REC`, `FLOWN TRACK`, `NEAREST`, `EXPORT`, `RESET` |
 | HSI | ปัดขึ้น/ลงสลับวงเข็มกับ NAV DATA; UP/DOWN เลื่อน Wpt | `HSI VIEW`, `NEXT WAYPOINT`, `NEAREST` |
 
-เมนูร่วมมี `IMPORT ROUTE` (รหัสจาก WATCH CODE), `IMPORT GPX`, `NIGHT MODE` และ `SYNC DATA` ใช้ BACK จาก TRACK หรือ HSI เพื่อกลับ MAP
+เมนูร่วมมี `IMPORT ROUTE` (รหัสจาก EXPORT > GARMIN), `IMPORT GPX`, `NIGHT MODE` และ `SYNC DATA` ใช้ BACK จาก TRACK หรือ HSI เพื่อกลับ MAP
 
 ### MAP
 

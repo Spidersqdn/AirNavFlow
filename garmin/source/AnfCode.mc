@@ -1,4 +1,4 @@
-// IMPORT ROUTE by code: web AirNavFlow EXPORT > WATCH CODE gives a 4-digit code (kept 7 days on the
+// IMPORT ROUTE by code: web AirNavFlow EXPORT > GARMIN gives a 4-digit code (kept 7 days on the
 // Apps Script web app). The watch fetches ROUTE_URL?route=<code> through the paired phone (Garmin Connect),
 // saves the text in the "route" property (same as the .SET / phone setting) and reloads the route.
 import Toybox.Application;
