@@ -2823,7 +2823,36 @@ function fetchAirportWx(icao,force,onUpdate){
   });
   return wxInFlight[icao];
 }
-function buildWxHtml(a,rec,loading){
+var WX_SRC_NAME={'NOAA':'NOAA AWC','MET.NO':'MET Norway','VATSIM':'VATSIM'};
+function wxSrcName(x){return WX_SRC_NAME[x]||x||'';}
+function wxRemark(r,stn,extra){
+  var m=wxSrcName(r.src),t=r.tafSrc&&r.tafSrc!==r.src?wxSrcName(r.tafSrc):'';
+  var txt='ที่มา: '+(r.metar?'METAR '+m:'')+(r.taf?(r.metar?' · ':'')+'TAF '+(t||m):'')+' · สถานี '+stn+(extra||'');
+  return '<div class="wx-mute wx-remark">'+esc(txt)+'</div>';
+}
+/* nearest station that has METAR/TAF (for aerodromes that issue none, e.g. VTBL) */
+var wxNearMem={};
+function wxNmDist(la1,lo1,la2,lo2){
+  var R=3440.065,r=Math.PI/180,dp=(la2-la1)*r,dl=(lo2-lo1)*r;
+  var h=Math.sin(dp/2)*Math.sin(dp/2)+Math.cos(la1*r)*Math.cos(la2*r)*Math.sin(dl/2)*Math.sin(dl/2);
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+function fetchNearestWx(a){
+  var c=wxNearMem[a[0]];
+  if(c&&(Date.now()-c.ts<WX_TTL||!navigator.onLine))return Promise.resolve(c.v);
+  var list=AP.filter(function(b){return b[0]!==a[0]&&/^[A-Z]{4}$/.test(b[0]);})
+    .map(function(b){return {b:b,nm:wxNmDist(a[4],a[5],b[4],b[5])};})
+    .filter(function(x){return x.nm<=120;})
+    .sort(function(x,y){return x.nm-y.nm;}).slice(0,6);
+  return Promise.all(list.map(function(x){
+    return fetchAirportWx(x.b[0],false).then(function(r){return (r&&(r.metar||r.taf))?{icao:x.b[0],nm:x.nm,rec:r}:null;}).catch(function(){return null;});
+  })).then(function(res){
+    var v=res.filter(Boolean).sort(function(x,y){return x.nm-y.nm;})[0]||null;
+    wxNearMem[a[0]]={ts:Date.now(),v:v};
+    return v;
+  });
+}
+function buildWxHtml(a,rec,loading,near){
   var head='<div class="ap-sec wx-head"><span>METAR / TAF</span>';
   var m=rec&&rec.metar?parseMetar(rec.metar):null;
   if(m&&m.fltCat)head+='<span class="wx-cat wx-'+m.fltCat+'">'+m.fltCat+'</span>';
@@ -2835,13 +2864,19 @@ function buildWxHtml(a,rec,loading){
   if(srcLbl)head+='<span class="wx-src">'+esc(srcLbl)+'</span>';
   head+='<button type="button" class="ap-wx-ref" title="โหลดอากาศล่าสุด">↻</button></div>';
   if(loading&&!rec)return head+'<div class="wx-mute">กำลังโหลด METAR/TAF…</div>';
+  if(rec&&!rec.metar&&!rec.taf&&near&&near.rec){
+    var nr=near.rec,o=head+'<div class="wx-mute">'+esc(a[0])+' ไม่ออก METAR/TAF · ใช้สถานีใกล้สุด <b>'+esc(near.icao)+'</b> ห่าง '+Math.round(near.nm)+' NM (ข้อมูลอ้างอิง ไม่ใช่ของ '+esc(a[0])+')</div>';
+    if(nr.metar)o+='<div class="wx-raw">'+esc(formatRawMetar(nr.metar))+'</div>';
+    if(nr.taf)o+='<div class="wx-raw wx-raw-taf">'+esc(formatRawTaf(nr.taf))+'</div>';
+    return o+wxRemark(nr,near.icao,' (ใกล้สุด '+Math.round(near.nm)+' NM จาก '+a[0]+')');
+  }
   if(!rec||(!rec.metar&&!rec.taf)){
     return head+'<div class="wx-mute">'+(navigator.onLine?'ไม่มีรายงาน METAR/TAF สำหรับสถานีนี้':'ออฟไลน์ (ยังไม่มีข้อมูลอากาศในเครื่อง)')+'</div>';
   }
   var out=head;
   if(rec.metar)out+='<div class="wx-raw">'+esc(formatRawMetar(rec.metar))+'</div>';
   if(rec.taf)out+='<div class="wx-raw wx-raw-taf">'+esc(formatRawTaf(rec.taf))+'</div>';
-  return out;
+  return out+wxRemark(rec,a[0]);
 }
 function buildAirportPopup(a){
   var extra=a[7]?'<br><span style="color:#8fa8bd">'+esc(a[7])+'</span>':'';
@@ -2875,8 +2910,13 @@ function wireAirportWx(el,a,force){
   };
   var paint=function(rec){
     if(!wxEl.isConnected)return;
-    wxEl.innerHTML=buildWxHtml(a,rec,false);
+    var c=wxNearMem[a[0]];
+    wxEl.innerHTML=buildWxHtml(a,rec,false,c&&c.v);
     wireRef();
+    if(rec&&!rec.metar&&!rec.taf&&navigator.onLine&&!(c&&Date.now()-c.ts<WX_TTL)&&!wxEl._nearBusy){
+      wxEl._nearBusy=1;
+      fetchNearestWx(a).then(function(v){wxEl._nearBusy=0;if(wxEl.isConnected){wxEl.innerHTML=buildWxHtml(a,rec,false,v);wireRef();}});
+    }
   };
   wireRef();
   fetchAirportWx(a[0],!!force,paint).then(paint);
