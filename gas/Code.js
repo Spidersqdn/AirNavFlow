@@ -69,6 +69,7 @@ function pickAttachment(m) {
  * Deploy once as Web App (Execute as: Me, Who has access: Anyone) and set WX_NOAA_PROXY in index.html.
  */
 function doGet(e) {
+  if (e && e.parameter && e.parameter.route != null) return routeGet(String(e.parameter.route));
   const icao = String((e && e.parameter && e.parameter.icao) || '').toUpperCase().trim();
   const jsonOut = obj => ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
   if (!/^[A-Z0-9]{4}$/.test(icao)) return jsonOut({ error: 'invalid_icao' });
@@ -115,4 +116,67 @@ function fetchNoaaWx(icao) {
   if (!metar) metar = tgftp('https://tgftp.nws.noaa.gov/data/observations/metar/stations/' + encodeURIComponent(icao) + '.TXT');
   if (!taf) taf = tgftp('https://tgftp.nws.noaa.gov/data/forecasts/taf/stations/' + encodeURIComponent(icao) + '.TXT');
   return { icao, metar, taf, src: 'NOAA' };
+}
+
+/**
+ * GARMIN code: the web app (EXPORT > GARMIN) posts the route text for the AirNavFlow watch app and gets a
+ * 4-digit code; the watch (Hold UP > IMPORT ROUTE) asks ?route=<code> through the paired phone.
+ * Stored in Script properties as r_<code> = {"t": route text, "ts": ms}; kept 7 days. No login on either side.
+ */
+const ROUTE_DAYS = 7;
+const ROUTE_RE = /^[\x21-\x7E]{1,15} -?\d{1,2}(\.\d+)? -?\d{1,3}(\.\d+)?(;[\x21-\x7E]{1,15} -?\d{1,2}(\.\d+)? -?\d{1,3}(\.\d+)?)*$/;
+
+function routeJson(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function routeValid(t) {
+  if (typeof t !== 'string' || t.length < 5 || t.length > 8000) return false;
+  const parts = t.split('|');
+  if (parts.length > 2) return false;
+  return parts.every(p => ROUTE_RE.test(p));
+}
+
+function routeClean(props) {
+  const all = props.getProperties();
+  const old = Date.now() - ROUTE_DAYS * 864e5;
+  Object.keys(all).forEach(k => {
+    if (k.indexOf('r_') !== 0) return;
+    let ts = 0;
+    try { ts = JSON.parse(all[k]).ts || 0; } catch (err) {}
+    if (ts < old) props.deleteProperty(k);
+  });
+}
+
+function doPost(e) {
+  let body = {};
+  try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) {}
+  const t = String(body.t || '');
+  if (!routeValid(t)) return routeJson({ error: 'invalid_route' });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    routeClean(props);
+    let code = '';
+    for (let i = 0; i < 50 && !code; i++) {
+      const c = String(1000 + Math.floor(Math.random() * 9000));
+      if (props.getProperty('r_' + c) == null) code = c;
+    }
+    if (!code) return routeJson({ error: 'full' });
+    props.setProperty('r_' + code, JSON.stringify({ t: t, ts: Date.now() }));
+    return routeJson({ code: code, days: ROUTE_DAYS });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function routeGet(code) {
+  if (!/^\d{4}$/.test(code)) return routeJson({ error: 'invalid_code' });
+  const v = PropertiesService.getScriptProperties().getProperty('r_' + code);
+  if (!v) return routeJson({ error: 'not_found' });
+  let o = {};
+  try { o = JSON.parse(v); } catch (err) {}
+  if (!o.t || o.ts < Date.now() - ROUTE_DAYS * 864e5) return routeJson({ error: 'not_found' });
+  return routeJson({ route: o.t });
 }

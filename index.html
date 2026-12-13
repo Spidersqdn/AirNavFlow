@@ -5857,7 +5857,7 @@ function askKmzOffRoute(offs){
       var fr=document.createElement('div');
       fr.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px';
       EXPORT_FMTS.forEach(function(f){
-        var b=btn(f==='set'?'WATCH .SET':f.toUpperCase(),exportFmt===f,function(){exportFmt=f;try{localStorage.setItem('fp-export-fmt',f);}catch(e){}menu();});
+        var b=btn(f==='set'?'.SET':f.toUpperCase(),exportFmt===f,function(){exportFmt=f;try{localStorage.setItem('fp-export-fmt',f);}catch(e){}menu();});
         b.style.margin='0';
         if(exportFmt===f){b.style.background='#2f7fd1';b.style.borderColor='#2f7fd1';}
         fr.appendChild(b);
@@ -5894,9 +5894,8 @@ function askKmzOffRoute(offs){
         all.style.margin=none.style.margin='0 0 6px';
         row.appendChild(all);row.appendChild(none);box.appendChild(row);
       }
-      box.appendChild(btn('EXPORT '+exportFmt.toUpperCase(),true,function(){
+      box.appendChild(btn('EXPORT '+(exportFmt==='set'?'.SET':exportFmt.toUpperCase()),true,function(){
         var selOff=near.filter(function(x,i){return cbs[i].checked;}).map(function(x){return x.p;});
-        if(exportFmt==='garmin')copyGarminRoute(selOff); /* in the click: iOS clipboard needs the user gesture */
         close(selOff);
       }));
       box.appendChild(btn('ย้อนกลับ',false,menu));
@@ -5945,15 +5944,6 @@ function garminRouteText(offSel){
   /* "route Wpts | off-route Wpts" */
   return pts.map(function(p,i){return one(p,i,'WP');}).join(';')+(offs.length?'|'+offs.map(function(p,i){return one(p,i,'OFF');}).join(';'):'');
 }
-function copyGarminRoute(offSel){
-  var txt=garminRouteText(offSel);
-  var nOff=(offSel||[]).length;
-  var msg='คัดลอกเส้นทางสำหรับนาฬิกาแล้ว ('+pts.length+' จุด'+(nOff?' + Off-Route '+nOff+' จุด':'')+')\nGarmin Connect > อุปกรณ์ > แอป Connect IQ > AirNavFlow > Settings > ROUTE แล้ววาง';
-  function fallback(){window.prompt('คัดลอกข้อความนี้ไปวางใน Garmin Connect > AirNavFlow > Settings > ROUTE',txt);}
-  if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(txt).then(function(){setTimeout(function(){alert(msg);},300);},fallback);
-  }else fallback();
-}
 function buildRouteGarmin(offSel){
   var R=3440.065,rad=Math.PI/180;
   function d(a,b){var x=Math.sin((b.lat-a.lat)*rad/2),y=Math.sin((b.lng-a.lng)*rad/2);
@@ -5996,8 +5986,24 @@ function routeFileBlob(offSel,fmt){
   if(typeof JSZip==='undefined')return Promise.reject(new Error('KMZ library unavailable'));
   return kmzBlob(offSel);
 }
+/* GARMIN: also posts the watch route text to the Apps Script web app, get a 4-digit code (kept 7 days).
+   Watch: Hold UP > IMPORT ROUTE > enter code; the watch fetches ?route=<code> through the paired phone. */
+function sendWatchCode(offSel){
+  var txt=garminRouteText(offSel);
+  if(!navigator.onLine){alert('ต้องต่ออินเทอร์เน็ตเพื่อขอรหัส');return;}
+  fetch(WX_NOAA_PROXY,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({t:txt})})
+    .then(function(r){return r.json();})
+    .then(function(j){
+      if(!j||!j.code)throw new Error(j&&j.error||'no code');
+      var nOff=(offSel||[]).length;
+      alert('รหัสนาฬิกา: '+j.code+'\n\n('+pts.length+' จุด'+(nOff?' + Off-Route '+nOff+' จุด':'')+', ใช้ได้ '+(j.days||7)+' วัน)\n'+
+        'นาฬิกา: กด UP ค้าง > IMPORT ROUTE > ใส่ '+j.code+'\n(iPhone ต้องเปิด Garmin Connect และจับคู่กับนาฬิกา)');
+    })
+    .catch(function(e){alert('ขอรหัสไม่สำเร็จ'+(e&&e.message?'\n'+e.message:''));});
+}
 function writeRouteFile(offSel,fmt){
   fmt=fmt||'kmz';
+  if(fmt==='garmin'){sendWatchCode(offSel);return;}  /* GARMIN = code only (SPD 13 DEC 2026) */
   routeFileBlob(offSel,fmt).then(function(blob){
     var a=document.createElement('a');
     var url=URL.createObjectURL(blob);
