@@ -260,6 +260,9 @@ function drawHsi(dc, trk) {
         dc.drawText(rx, h * 0.68, Graphics.FONT_XTINY, ttg, VC);
     } else {
         dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(lx, h * 0.62, Graphics.FONT_XTINY, "NO ROUTE", VC);
+        dc.drawText(lx, h * 0.62, Graphics.FONT_XTINY, name, VC);
+        if (!name.equals("NO ROUTE")) {
+            dc.drawText(lx, h * 0.68, Graphics.FONT_XTINY, "---NM", VC);
+        }
     }
 }

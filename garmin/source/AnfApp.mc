@@ -102,17 +102,33 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return mV.onTapAt(c[0], c[1]);
     }
 
+    var mDragX = null;
     var mDragY = null;
     function onDrag(evt) {
+        var c = evt.getCoordinates();
+        var t = evt.getType();
+        if (mV.mMode == 0 && !mV.usesGarminMap() && mV.mLat != null) {
+            if (t != WatchUi.DRAG_TYPE_START && mDragX != null && mDragY != null) {
+                mV.panTopo(c[0] - mDragX, c[1] - mDragY);
+            }
+            if (t == WatchUi.DRAG_TYPE_STOP) {
+                mDragX = null;
+                mDragY = null;
+            } else {
+                mDragX = c[0];
+                mDragY = c[1];
+            }
+            return true;
+        }
         if (mV.mMode == 1 || mV.mMode == 2) {
-            var y = evt.getCoordinates()[1];
-            if (evt.getType() != WatchUi.DRAG_TYPE_START && mDragY != null) {
+            var y = c[1];
+            if (t != WatchUi.DRAG_TYPE_START && mDragY != null) {
                 var height = System.getDeviceSettings().screenHeight;
                 var delta = (mDragY - y) / (height * NEAR_ROW_FRACTION);
                 if (mV.mMode == 1) { mV.scrollNearest(delta); }
                 else { mV.scrollInfo(delta); }
             }
-            mDragY = evt.getType() == WatchUi.DRAG_TYPE_STOP ? null : y;
+            mDragY = t == WatchUi.DRAG_TYPE_STOP ? null : y;
             return true;
         }
         if (mV.isBrowsingMap()) { mV.mMapMoved = true; }
@@ -121,6 +137,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     function onSwipe(evt) {
         if (mV.isBrowsingMap()) { mV.mMapMoved = true; return false; }
+        if (mV.mMode == 0 && !mV.usesGarminMap() && mV.mLat != null) { return true; }
         var dir = evt.getDirection();
         if (mV.mMode == 1) {
             if (dir == WatchUi.SWIPE_UP || dir == WatchUi.SWIPE_DOWN) {
@@ -152,12 +169,13 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return false;
     }
 
-    // BACK: leave browse mode -> close info box -> otherwise leave the app
+    // BACK: leave browse mode -> close info box -> recenter panned TOPO -> otherwise leave the app
     function onBack() {
         if (mV.closeAirport() || mV.leaveNearest()) { return true; }
         if (mV.mMode != 0) { mV.showMap(); return true; }
         if (mV.exitMapBrowse()) { return true; }
-        return mV.closePick();
+        if (mV.closePick()) { return true; }
+        return mV.resetTopoPan();
     }
 
     // Handle physical keys here so a mapped swipe can reach onSwipe.

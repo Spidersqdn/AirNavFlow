@@ -52,6 +52,8 @@ class AnfView extends WatchUi.View {
     var mNear = [];     // [[apIndex, nm, brg], ...] nearest first
     var mPick = null;   // tapped point on MAP: [kind "AD"|"WPT"|"OFF", index]
     var mProj = null;   // last MAP projection [cx, cy, kx, ky] for tap hit-test
+    var mPanLat = 0.0;  // TOPO MAP pan offset (deg)
+    var mPanLon = 0.0;
     var mAirspaceMap = true;   // MAP opens with the app's own map (base map + airspace); menu GARMIN MAP = device map
     private var mBase = null;  // AnfBase vector base map
     private var mGarminMap as AnfMap or Null;
@@ -244,6 +246,29 @@ class AnfView extends WatchUi.View {
         return true;
     }
 
+    function isTopoPanned() as Boolean {
+        return mPanLat != 0.0 || mPanLon != 0.0;
+    }
+
+    function panTopo(dx, dy) as Void {
+        if (mProj == null || mLat == null) { return; }
+        var kx = mProj[2];
+        var ky = mProj[3];
+        if (kx == 0 || ky == 0) { return; }
+        mPick = null;
+        mPanLon += (-dx * gMapCos + dy * gMapSin) / kx;
+        mPanLat += (dx * gMapSin + dy * gMapCos) / ky;
+        WatchUi.requestUpdate();
+    }
+
+    function resetTopoPan() as Boolean {
+        if (!isTopoPanned()) { return false; }
+        mPanLat = 0.0;
+        mPanLon = 0.0;
+        WatchUi.requestUpdate();
+        return true;
+    }
+
     // back to own position after panning by touch
     function centerMap() as Void {
         mMapMoved = false;
@@ -257,13 +282,15 @@ class AnfView extends WatchUi.View {
         if (imported) {
             WatchUi.showToast(mTrk.mWpts.size() + " ROUTE / " + mTrk.mOff.size() + " OFF", {});
         } else {
-            WatchUi.showToast("Copy garmin.SET over USB", {});
+            WatchUi.showToast("Copy AirNavFlow.SET over USB", {});
         }
     }
 
     function movePage(dir) {
         var previous = activePage();
         mPick = null;
+        mPanLat = 0.0;
+        mPanLon = 0.0;
         if (mMode == 0) { mMode = dir > 0 ? 3 : 4; }
         else if (mMode == 3) { mMode = dir > 0 ? 4 : 0; }
         else if (mMode == 4) { mMode = dir > 0 ? 0 : 3; }
@@ -278,6 +305,8 @@ class AnfView extends WatchUi.View {
 
     function showNearest() {
         var previous = activePage();
+        mPanLat = 0.0;
+        mPanLon = 0.0;
         mNearFrom = mMode;
         mMode = 1;
         mSel = 0;
@@ -357,7 +386,8 @@ class AnfView extends WatchUi.View {
             if (mSel < mNearFirst) { mNearFirst = mSel; }
             if (mSel >= mNearFirst + NEAR_VISIBLE) { mNearFirst = mSel - NEAR_VISIBLE + 1; }
         } else if (mMode == 3) {
-            if (dir < 0) { mTrk.toggle(); } else { mTrk.toggleRoute(); }
+            var delta = dir > 0 ? 1 : 2;
+            mTrk.mPage = (mTrk.mPage + delta) % 3;
         } else if (mMode == 4) {
             if (mTrk.mHsiAirport == null) { mTrk.stepWpt(dir); }
         } else {
@@ -444,36 +474,43 @@ class AnfView extends WatchUi.View {
             return;
         }
 
-        var cosLat = Math.cos(Math.toRadians(mLat));
+        var viewLat = mLat + mPanLat;
+        var viewLon = mLon + mPanLon;
+        var cosLat = Math.cos(Math.toRadians(viewLat));
         var kx = cosLat * 60.0 * s;
         var ky = 60.0 * s;
         mProj = [cx, cy, kx, ky];
         if (mBase == null) { mBase = new AnfBase(); }
         var screenCy = h / 2;
-        var centerLat = mLat + (cy - screenCy) * gMapCos / ky;
-        var centerLon = mLon + (cy - screenCy) * gMapSin / kx;
+        var centerLat = viewLat + (cy - screenCy) * gMapCos / ky;
+        var centerLon = viewLon + (cy - screenCy) * gMapSin / kx;
+
+        var shipEast = (mLon - viewLon) * kx;
+        var shipNorth = (mLat - viewLat) * ky;
+        var shipX = cx + shipEast * gMapCos - shipNorth * gMapSin;
+        var shipY = cy - (shipEast * gMapSin + shipNorth * gMapCos);
 
         if (gPaper) {
-            drawAirspaceFills(dc, cx, cy, s, kx, ky, rng);
+            drawAirspaceFills(dc, cx, cy, s, kx, ky, rng, viewLat, viewLon);
         }
         dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawCircle(cx, cy, rad);
-        dc.drawCircle(cx, cy, rad / 2);
+        dc.drawCircle(shipX, shipY, rad);
+        dc.drawCircle(shipX, shipY, rad / 2);
         dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx + rad / 2 + 2, cy, Graphics.FONT_XTINY, (rng / 2.0).format("%.1f"), Graphics.TEXT_JUSTIFY_LEFT);
+        dc.drawText(shipX + rad / 2 + 2, shipY, Graphics.FONT_XTINY, (rng / 2.0).format("%.1f"), Graphics.TEXT_JUSTIFY_LEFT);
 
         mBase.draw(dc, cx, screenCy, kx, ky, centerLat, centerLon, rng);
-        drawAirspace(dc, cx, cy, s, kx, ky, rng);
-        mTrk.drawWpts(dc, cx, cy, kx, ky, mLat, mLon);
-        mTrk.drawPath(dc, cx, cy, kx, ky, mLat, mLon);
+        drawAirspace(dc, cx, cy, s, kx, ky, rng, viewLat, viewLon);
+        mTrk.drawWpts(dc, cx, cy, kx, ky, viewLat, viewLon, shipX, shipY);
+        mTrk.drawPath(dc, cx, cy, kx, ky, viewLat, viewLon);
 
         // airports inside the range (fast flat projection matching airspace/waypoints)
         var maxDeg = (cy + 10.0) / ky;
         var maxLonDeg = maxDeg / (cosLat > 0.1 ? cosLat : 0.1);
         for (var i = 0; i < mAps.size(); i++) {
             var a = mAps[i];
-            var dLat = a[2] - mLat;
-            var dLon = a[3] - mLon;
+            var dLat = a[2] - viewLat;
+            var dLon = a[3] - viewLon;
             if (dLat.abs() > maxDeg || dLon.abs() > maxLonDeg) { continue; }
             var east = dLon * kx;
             var north = dLat * ky;
@@ -489,12 +526,20 @@ class AnfView extends WatchUi.View {
         dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_TRANSPARENT);
         if (mHdg != null) {
             var t = Math.toRadians(mHdg - mMapAngle);
-            dc.drawLine(cx + 8 * Math.sin(t), cy - 8 * Math.cos(t), cx + rad * Math.sin(t), cy - rad * Math.cos(t));
+            dc.drawLine(shipX + 8 * Math.sin(t), shipY - 8 * Math.cos(t), shipX + rad * Math.sin(t), shipY - rad * Math.cos(t));
         }
         if (mBlink) {
-            dc.fillCircle(cx, cy, 6);
+            dc.fillCircle(shipX, shipY, 6);
         } else {
-            dc.drawCircle(cx, cy, 6);
+            dc.drawCircle(shipX, shipY, 6);
+        }
+
+        if (isTopoPanned()) {
+            dc.setColor(nc(Graphics.COLOR_RED), Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(cx - 6, screenCy, cx + 6, screenCy);
+            dc.drawLine(cx, screenCy - 6, cx, screenCy + 6);
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
+            dc.drawText(cx, h - 24, Graphics.FONT_XTINY, "BACK = GPS", Graphics.TEXT_JUSTIFY_CENTER);
         }
 
         drawNorth(dc, cx, screenCy);
@@ -533,8 +578,8 @@ class AnfView extends WatchUi.View {
     }
 
     function hitD(x, y, lat, lon) {
-        var east = (lon - mLon) * mProj[2];
-        var north = (lat - mLat) * mProj[3];
+        var east = (lon - (mLon + mPanLon)) * mProj[2];
+        var north = (lat - (mLat + mPanLat)) * mProj[3];
         var px = mProj[0] + mapRight(east, north);
         var py = mProj[1] - mapUp(east, north);
         return (px - x) * (px - x) + (py - y) * (py - y);
@@ -615,15 +660,15 @@ class AnfView extends WatchUi.View {
 
     // 64-color MIP pastel fills drawn beneath basemap (roads/rivers/contours stay visible on top)
     // Priority order: D (yellow) -> R (orange) -> P (red-pink)
-    function drawAirspaceFills(dc, cx, cy, s, kx, ky, rng) {
+    function drawAirspaceFills(dc, cx, cy, s, kx, ky, rng, refLat, refLon) {
         var lim = (rng * 1.4) / 60.0 + 0.45;
         var vis = [];
         for (var i = 0; i < mAs.size(); i++) {
             var z = mAs[i];
             var d = z[4];
-            if ((d[0] - mLat).abs() > lim || (d[1] - mLon).abs() > lim) { continue; }
-            var east = (d[1] - mLon) * kx;
-            var north = (d[0] - mLat) * ky;
+            if ((d[0] - refLat).abs() > lim || (d[1] - refLon).abs() > lim) { continue; }
+            var east = (d[1] - refLon) * kx;
+            var north = (d[0] - refLat) * ky;
             vis.add([z, cx + east * gMapCos - north * gMapSin, cy - (east * gMapSin + north * gMapCos)]);
         }
         var order = ["D", "R", "P"];
@@ -667,14 +712,14 @@ class AnfView extends WatchUi.View {
         if (points.size() >= 3 && points.size() <= 64) { dc.fillPolygon(points); }
     }
 
-    function drawAirspace(dc, cx, cy, s, kx, ky, rng) {
+    function drawAirspace(dc, cx, cy, s, kx, ky, rng, refLat, refLon) {
         var lim = (rng * 1.4) / 60.0 + 0.45;   // degrees: skip shapes far outside the view
         for (var i = 0; i < mAs.size(); i++) {
             var z = mAs[i];
             var d = z[4];
-            if ((d[0] - mLat).abs() > lim || (d[1] - mLon).abs() > lim) { continue; }
-            var east = (d[1] - mLon) * kx;
-            var north = (d[0] - mLat) * ky;
+            if ((d[0] - refLat).abs() > lim || (d[1] - refLon).abs() > lim) { continue; }
+            var east = (d[1] - refLon) * kx;
+            var north = (d[0] - refLat) * ky;
             var lx = cx + east * gMapCos - north * gMapSin;
             var ly = cy - (east * gMapSin + north * gMapCos);
             dc.setColor(nc(asColor(z[0])), Graphics.COLOR_TRANSPARENT);
@@ -695,8 +740,8 @@ class AnfView extends WatchUi.View {
                 var py = ly;
                 for (var j = 1; j <= n; j++) {
                     var q = (j % n) * 2;
-                    var nextEast = (d[q + 1] - mLon) * kx;
-                    var nextNorth = (d[q] - mLat) * ky;
+                    var nextEast = (d[q + 1] - refLon) * kx;
+                    var nextNorth = (d[q] - refLat) * ky;
                     var qx = cx + nextEast * gMapCos - nextNorth * gMapSin;
                     var qy = cy - (nextEast * gMapSin + nextNorth * gMapCos);
                     dc.drawLine(px, py, qx, qy);
