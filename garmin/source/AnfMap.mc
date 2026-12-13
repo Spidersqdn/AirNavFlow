@@ -27,7 +27,7 @@ class AnfMap extends WatchUi.MapTrackView {
 
     function onShow() as Void {
         mShown = true;
-        // Start in PREVIEW so START / swipe / hold UP / BACK all work; tap or menu PAN/ZOOM enters BROWSE.
+        // Start in PREVIEW so START / swipe / hold UP / BACK all work; menu PAN/ZOOM enters BROWSE.
         setMapMode(mWantBrowse ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
         mWantBrowse = false;
         mFlight.mMapMoved = false;

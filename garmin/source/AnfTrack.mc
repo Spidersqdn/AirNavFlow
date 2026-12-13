@@ -528,6 +528,7 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :nativeOrientation) {
             if (WatchUi has :showToast) { WatchUi.showToast("Watch settings > Map > Orientation", {}); }
         } else if (id == :toggleMap) {
+            mV.exitTopoPan();
             mV.mAirspaceMap = !mV.mAirspaceMap;
             if (mV.mAirspaceMap) {
                 gPaperOn = true;
@@ -546,8 +547,10 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :browseMap) {
             mV.enterMapBrowse();
             return;
-        } else if (id == :centerTopo) {
-            mV.resetTopoPan();
+        } else if (id == :panTopo) {
+            mV.enterTopoPan();
+        } else if (id == :exitTopoPan) {
+            mV.exitTopoPan();
         } else if (id == :toggleRec) {
             mV.mTrk.toggle();
         } else if (id == :toggleRoute) {
@@ -574,8 +577,10 @@ function anfMenu(v) {
         m.addItem(new WatchUi.MenuItem("PAN / ZOOM", "BACK to exit", :browseMap, {}));
         m.addItem(new WatchUi.MenuItem("ORIENTATION", "Watch settings > Map", :nativeOrientation, {}));
     } else if (v.mMode == 0) {
-        if (v.isTopoPanned()) {
-            m.addItem(new WatchUi.MenuItem("CENTER GPS", null, :centerTopo, {}));
+        if (v.isTopoPanning()) {
+            m.addItem(new WatchUi.MenuItem("EXIT PAN", "back to GPS", :exitTopoPan, {}));
+        } else {
+            m.addItem(new WatchUi.MenuItem("PAN MAP", "BACK to exit", :panTopo, {}));
         }
         m.addItem(new WatchUi.MenuItem("ORIENTATION", v.mTrackUp ? "Track Up" : "North Up", :toggleOrient, {}));
     }
