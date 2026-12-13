@@ -7,7 +7,7 @@
 |---|---|---|
 | ติดตั้ง | copy `.prg` ทาง USB | Connect IQ Store (Beta, เห็นเฉพาะบัญชีเรา) |
 | รุ่น | fēnix 7 / 7 Pro | fēnix 7/8/9/E, epix 2, enduro 3, D2 Mach 1/2, MARQ 2/3, FR955/965/970 |
-| ตั้ง ROUTE | IMPORT GPX (`GARMIN.SET`) | มือถือ: Connect IQ app > AirNavFlow > Settings > ROUTE |
+| ตั้ง ROUTE | IMPORT ROUTE (รหัส) หรือ `GARMIN.SET` ทาง USB (โหลดตอนเปิดแอป) | มือถือ: Connect IQ app > AirNavFlow > Settings > ROUTE |
 | app ID | เดิม | ใหม่ (ติดตั้งคู่กันได้) |
 
 ## ทำ Beta

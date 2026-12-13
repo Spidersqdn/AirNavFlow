@@ -548,8 +548,6 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :importCode) {
             anfCodePicker(mV);
             return;
-        } else if (id == :importGpx) {
-            mV.importGpx();
         } else if (id == :browseMap) {
             mV.enterMapBrowse();
             return;
@@ -603,7 +601,6 @@ function anfMenu(v) {
         m.addItem(new WatchUi.MenuItem("NEAREST", null, :nearest, {}));
     }
     m.addItem(new WatchUi.MenuItem("IMPORT ROUTE", "code from phone", :importCode, {}));
-    m.addItem(new WatchUi.MenuItem("IMPORT GPX", "Load USB settings", :importGpx, {}));
     m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
     if (v.mMode == 3) {
         m.addItem(new WatchUi.MenuItem("EXPORT", "save to Garmin Connect", :export, {}));

@@ -18,7 +18,7 @@
 ง่ายสุด: เว็บ AirNavFlow > EXPORT > **.SET** ได้ `GARMIN.SET` ทันที (ข้ามข้อ 1)
 1. เปิด `garmin/gpx-import.html` ด้วย Edge หรือ Chrome บนคอม เลือกไฟล์ `.gpx` และดาวน์โหลด `GARMIN.SET` โปรแกรมแปลงไฟล์ในเครื่องแบบออฟไลน์
 2. ออกจาก AirNavFlow เสียบนาฬิกา แล้วคัดลอก `.SET` ไปที่ `GARMIN\Apps\Settings\` ชื่อหลักต้องตรงกับ `.prg` ที่ติดตั้ง เช่น `GARMIN.SET` สำหรับ `garmin.prg`
-3. ถอดสาย เปิด AirNavFlow แล้วกด **UP ค้าง → IMPORT GPX** ตรวจจำนวน ROUTE และ OFF ที่แอปรายงาน
+3. ถอดสาย เปิด AirNavFlow แอปโหลดเส้นทางจาก .SET เองตอนเปิด (เมนู IMPORT GPX ถูกตัดออก 13 DEC 2026; ใช้ IMPORT ROUTE แทน)
 
 ตัวแปลงรองรับ `<rtept>` และ `<trkpt>` ใน GPX รวมถึง GPX จาก EXPORT GARMIN ของ AirNavFlow โดยใช้พิกัด `<wpt>` จริงของ Off-Route ถ้า GPX มีหลาย Route หรือ Track Segment ให้เลือกช่วงที่จะนำเข้า
 
@@ -32,7 +32,7 @@
 | TRACK | วน Parameters → Next Waypoint → Nearest Airport | `START/PAUSE REC`, `FLOWN TRACK`, `NEAREST`, `EXPORT`, `RESET` |
 | HSI | ปัดขึ้น/ลงสลับวงเข็มกับ NAV DATA; UP/DOWN เลื่อน Wpt | `HSI VIEW`, `NEXT WAYPOINT`, `NEAREST` |
 
-เมนูร่วมมี `IMPORT ROUTE` (รหัสจาก EXPORT > GARMIN), `IMPORT GPX`, `NIGHT MODE` และ `SYNC DATA` ใช้ BACK จาก TRACK หรือ HSI เพื่อกลับ MAP
+เมนูร่วมมี `IMPORT ROUTE` (รหัสจาก EXPORT > GARMIN), `NIGHT MODE` และ `SYNC DATA` ใช้ BACK จาก TRACK หรือ HSI เพื่อกลับ MAP
 
 ### MAP
 
@@ -57,7 +57,7 @@ BRG เป็นทิศจริงจากเป้าหมายกลั�
 - **วงเข็ม** แสดงหัวเครื่อง เข็ม Course สีชมพู และ CDI จุดละ 1 NM เต็มสเกล ±2 NM พร้อม GS เป้าหมาย ระยะ และ TTG
 - **NAV DATA** ใช้เป้าหมายเดียวกับวงเข็ม แถวบนแสดง DTK / DIST แถวล่างแสดง TRK / ETE ตามด้วย CDI และ TIMER ที่ใช้ร่วมกับ TRACK (สลับได้ทั้งปัดขึ้น/ลง และ Hold UP > `HSI VIEW`)
 - **DTK** คือทิศทางของขาเส้นทางไปยังจุดที่เลือก ส่วน **TRK** คือทิศที่เครื่องเคลื่อนที่จริงเหนือพื้นเมื่อ GS มากกว่า 5 kt ทั้งสองช่องแสดงองศาแม่เหล็ก
-- เมื่อ `IMPORT GPX` สำเร็จ HSI จะเคลียร์เป้าหมายสนามบินและจับ Wpt ของ ROUTE อัตโนมัติ เลือก `NEXT WAYPOINT` เพื่อติดตาม ROUTE และใช้ UP/DOWN เลือก waypoint ก่อนหน้าหรือถัดไป เลือก `NEAREST` เพื่อติดตามสนามบินจากตำแหน่งที่เริ่มเลือก
+- เมื่อ `IMPORT ROUTE` สำเร็จ HSI จะเคลียร์เป้าหมายสนามบินและจับ Wpt ของ ROUTE อัตโนมัติ เลือก `NEXT WAYPOINT` เพื่อติดตาม ROUTE และใช้ UP/DOWN เลือก waypoint ก่อนหน้าหรือถัดไป เลือก `NEAREST` เพื่อติดตามสนามบินจากตำแหน่งที่เริ่มเลือก
 
 ### NEAREST และ INFO
 

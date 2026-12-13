@@ -295,16 +295,6 @@ class AnfView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    function importGpx() as Void {
-        var imported = mTrk.loadRoute();
-        refreshMapOverlays();
-        if (imported) {
-            WatchUi.showToast(mTrk.mWpts.size() + " ROUTE / " + mTrk.mOff.size() + " OFF", {});
-        } else {
-            WatchUi.showToast("Copy AirNavFlow.SET over USB", {});
-        }
-    }
-
     function movePage(dir) {
         var previous = activePage();
         mPick = null;
