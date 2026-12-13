@@ -88,6 +88,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onSelect() {
+        if (mV.isBrowsingMap()) { return false; }
         if (mV.isTopoPanning()) { return true; }
         if (mV.mMode == 1) { mV.openAirport(mV.mSel); return true; }
         if (mV.mMode == 2) { return true; }
@@ -98,6 +99,8 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     // touch: PAN mode is entered from Hold UP; outside PAN mode swipe/START switch pages normally.
     // On TOPO MAP a tap on an airport / Wpt opens the info box in the lower third.
     function onTap(evt) {
+        if (mV.isBrowsingMap()) { mV.mMapMoved = true; return false; }
+        if (mV.usesGarminMap()) { return true; }
         if (mV.isTopoPanning()) { return true; }
         var c = evt.getCoordinates();
         return mV.onTapAt(c[0], c[1]);
@@ -134,10 +137,12 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             mDragY = t == WatchUi.DRAG_TYPE_STOP ? null : y;
             return true;
         }
+        if (mV.isBrowsingMap()) { mV.mMapMoved = true; }
         return false;
     }
 
     function onSwipe(evt) {
+        if (mV.isBrowsingMap()) { mV.mMapMoved = true; return false; }
         if (mV.isTopoPanning()) { return true; }
         var dir = evt.getDirection();
         if (mV.mMode == 1) {
@@ -174,6 +179,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     function onBack() {
         if (mV.closeAirport() || mV.leaveNearest()) { return true; }
         if (mV.mMode != 0) { mV.showMap(); return true; }
+        if (mV.exitMapBrowse()) { return true; }
         if (mV.closePick()) { return true; }
         return mV.exitTopoPan();
     }
@@ -181,6 +187,10 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     // Handle physical keys here so a mapped swipe can reach onSwipe.
     function onKey(evt) {
         var key = evt.getKey();
+        if (mV.isBrowsingMap()) {
+            if (key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP) { return mV.exitMapBrowse(); }
+            return false;
+        }
         if (key == WatchUi.KEY_DOWN || key == WatchUi.KEY_UP) {
             mV.step(key == WatchUi.KEY_DOWN ? 1 : -1);
             return true;
