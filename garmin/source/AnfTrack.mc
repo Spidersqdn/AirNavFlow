@@ -237,7 +237,7 @@ class AnfTrack {
             dc.drawText(ox + 9, oy - 10, Graphics.FONT_XTINY, o[0], Graphics.TEXT_JUSTIFY_LEFT);
         }
         if (mWpts.size() == 0) { return; }
-        dc.setPenWidth(2);
+        dc.setPenWidth(3);
         var px = null;
         var py = null;
         for (var i = 0; i < mWpts.size(); i++) {
@@ -247,10 +247,10 @@ class AnfTrack {
             var qx = cx + mapRight(nextEast, nextNorth);
             var qy = cy - mapUp(nextEast, nextNorth);
             if (px != null) {
-                dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+                dc.setColor(nc(Graphics.COLOR_PURPLE), Graphics.COLOR_TRANSPARENT);
                 dc.drawLine(px, py, qx, qy);
             }
-            dc.setColor(nc(i == mNext ? Graphics.COLOR_GREEN : Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+            dc.setColor(nc(i == mNext ? Graphics.COLOR_GREEN : Graphics.COLOR_PURPLE), Graphics.COLOR_TRANSPARENT);
             dc.drawRectangle(qx - 4, qy - 4, 9, 9);
             if (i == mNext) {
                 dc.drawText(qx + 7, qy + 2, Graphics.FONT_XTINY, w[0], Graphics.TEXT_JUSTIFY_LEFT);

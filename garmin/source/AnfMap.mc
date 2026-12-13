@@ -89,8 +89,8 @@ class AnfMap extends WatchUi.MapTrackView {
 
         if (route.size() >= 2) {
             var line = new WatchUi.MapPolyline();
-            line.setColor(Graphics.COLOR_BLUE);
-            line.setWidth(3);
+            line.setColor(Graphics.COLOR_PURPLE);
+            line.setWidth(4);
             for (var n = 0; n < route.size(); n++) {
                 line.addLocation(location(route[n][1], route[n][2]));
             }
