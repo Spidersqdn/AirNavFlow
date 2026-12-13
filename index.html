@@ -114,9 +114,9 @@ td button{padding:0 7px;line-height:22px;color:var(--red);background:none;border
 .wp-editor .wp-coord,.offroute-tooltip .wp-coord,.mapinfo-popup .wp-coord{color:inherit;opacity:.85;margin:2px 0 4px}
 .ap h4{margin:0 0 4px;font-size:14px}.ap div{font-size:12px;line-height:1.5}.ap .ap-info{margin-top:6px;max-height:240px;max-height:min(240px,34vh);overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px}.ap .ap-sec{margin:6px 0 2px;font-size:11px;font-weight:700;color:#1f6fb2;border-bottom:1px solid #d5dde5;line-height:1.4}.ap .ap-row{font-size:11.5px;line-height:1.4;font-family:var(--mono);color:#222}.ap .ap-row b{font-family:var(--sans);font-weight:700;color:#111;margin-right:4px}.ap .ap-add-btn{margin-top:8px;background:#f5b335;color:#1a1200;border:none;font-weight:600;padding:5px 10px}
 .ap-wx .wx-head{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.ap-wx .wx-cat{display:inline-block;padding:0 5px;border-radius:3px;font:700 10px/15px var(--mono);color:#fff;letter-spacing:.3px}.wx-VFR{background:#1e8e3e}.wx-MVFR{background:#1a73e8}.wx-IFR{background:#d93025}.wx-LIFR{background:#9c27b0}
-.ap-wx .wx-time{font:600 10.5px var(--mono);color:#556}.ap-wx .ap-wx-ref{margin:0 0 0 auto;padding:0 5px;height:18px;font-size:12px;line-height:16px;background:transparent;color:#1f6fb2;border:1px solid #c5d2de;border-radius:3px;cursor:pointer}
+.ap-wx .wx-time,.ap-wx .wx-src{font:600 10px var(--mono);color:#556}.ap-wx .ap-wx-ref{margin:0 0 0 auto;padding:0 5px;height:18px;font-size:12px;line-height:16px;background:transparent;color:#1f6fb2;border:1px solid #c5d2de;border-radius:3px;cursor:pointer}
 .ap-wx .wx-xw-hi{color:#c62828;font-weight:700}.ap-wx .wx-raw{margin-top:3px;padding:3px 5px;background:#f1f4f8;border-radius:4px;font:10.5px/1.35 var(--mono);color:#222;word-break:break-word;white-space:pre-wrap}
-.ap-wx .wx-taf{margin-top:3px}.ap-wx .wx-taf summary{cursor:pointer;font:700 11px var(--sans);color:#1f6fb2}.ap-wx .wx-mute{font-size:11px;color:#667;font-style:italic}
+.ap-wx .wx-raw-taf{margin-top:4px}.ap-wx .wx-mute{font-size:11px;color:#667;font-style:italic}
 .airspace-popup h4{margin:0 0 5px;font-size:13px;font-family:var(--mono)}
 .airspace-popup pre{background:#30343a;color:#f1f3f5;padding:6px;border-radius:4px;font-size:11px;white-space:pre-wrap;max-height:160px;overflow:auto;font-family:var(--mono);border:1px solid #666d76}
 .notam-pin{width:22px;height:22px;border-radius:50%;background:#ff4d4d;color:#fff;border:2px solid #fff;text-align:center;font:bold 14px/18px sans-serif;box-shadow:0 1px 5px rgba(0,0,0,.5)}
@@ -1366,9 +1366,8 @@ html.night-mode .leaflet-container a.leaflet-popup-close-button:hover{color:#ff6
 html.night-mode .ap .ap-sec,html.night-mode .rtaf-sec{color:#ff6647;border-bottom-color:#4d1919}
 html.night-mode .ap .ap-row,html.night-mode .ap .ap-row b{color:var(--text)}
 html.night-mode .ap-wx .wx-raw{background:#190505;color:var(--text);border:1px solid #4d1919}
-html.night-mode .ap-wx .wx-time,html.night-mode .ap-wx .wx-mute{color:var(--mute)}
+html.night-mode .ap-wx .wx-time,html.night-mode .ap-wx .wx-src,html.night-mode .ap-wx .wx-mute{color:var(--mute)}
 html.night-mode .ap-wx .ap-wx-ref{color:#ff6647;border-color:#5a1f1f;background:#190505}
-html.night-mode .ap-wx .wx-taf summary{color:#ff6647}
 html.night-mode .ap-wx .wx-xw-hi{color:#ff8a65}
 html.night-mode .airspace-popup pre{background:#0a0202;color:var(--text);border-color:#4d1919}
 html.night-mode .wp-editor label{color:var(--mute)}
@@ -2580,10 +2579,12 @@ var aptMarkers=[];
 var AD_NAV_RE=/^(NDB|VOR|DVOR|ILS|LOC|DME|TAC|TACAN|VORTAC|VOR\/DME|DVOR\/DME|NDB\/DME|GP)$/;
 var AD_COMM_RE=/^(TWR|GND|APP|DEP|DEL|ATIS|CTAF|RADIO|AFIS|INFO|UNICOM|FSS|ACC|CTR|OPS|RAMP|GROUND|TOWER|APPROACH)$/;
 
-/* ---- Aviation Weather: METAR / TAF parser, Runway Wind Component & Density Altitude ----
-   Sources (both CORS-enabled): MET Norway api.met.no (METAR + TAF) with VATSIM fallback for METAR.
-   Cached 5 min in memory + last-known in localStorage 'fp-wx-v1' for offline viewing. */
-var WX_LS='fp-wx-v1', WX_TTL=5*60*1000, wxMem={};
+/* ---- Aviation Weather: compact raw METAR / TAF with NOAA-primary multi-source fallback ----
+   Priority: 1) NOAA AWC (via optional GAS proxy WX_NOAA_PROXY or CORS relay)
+             2) MET Norway api.met.no (METAR + TAF, direct CORS)
+             3) VATSIM metar.vatsim.net (METAR fallback if still missing)
+   Always merges into ONE single dataset (NOAA primary); cached 5 min + offline localStorage 'fp-wx-v1'. */
+var WX_LS='fp-wx-v1', WX_TTL=5*60*1000, WX_NOAA_PROXY='', wxMem={};
 try{wxMem=JSON.parse(localStorage.getItem(WX_LS)||'{}')||{};}catch(e){wxMem={};}
 function wxSave(){
   try{
@@ -2687,92 +2688,159 @@ function lastNonEmptyLine(txt){
   var lines=String(txt||'').split(/\r?\n/).map(function(l){return l.trim();}).filter(Boolean);
   return lines.length?lines[lines.length-1]:'';
 }
-var wxInFlight={};
-function fetchAirportWx(icao,force){
+function formatRawMetar(raw){
+  var s=String(raw||'').replace(/=\s*$/,'').replace(/\s+/g,' ').trim();
+  if(!s)return '';
+  if(!/^(METAR|SPECI)\b/i.test(s))s='METAR '+s;
+  return s;
+}
+function formatRawTaf(raw){
+  var s=String(raw||'').replace(/=\s*$/,'').replace(/\s+/g,' ').trim();
+  if(!s)return '';
+  if(!/^TAF\b/i.test(s))s='TAF '+s;
+  return s.replace(/\s+(PROB\d{2}\s+TEMPO|PROB\d{2}|BECMG|TEMPO|FM\d{6})\b/g,'\n  $1');
+}
+function isValidMetar(raw,icao){
+  var s=String(raw||'').replace(/=\s*$/,'').replace(/\s+/g,' ').trim();
+  if(!s||/<html|<!doctype/i.test(s))return false;
+  var code=String(icao||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!code)return false;
+  return new RegExp('^(?:(?:METAR|SPECI)(?:\\s+(?:COR|AUTO))?\\s+)?'+code+'\\s+\\d{6}Z\\b','i').test(s);
+}
+function isValidTaf(raw,icao){
+  var s=String(raw||'').replace(/=\s*$/,'').replace(/\s+/g,' ').trim();
+  if(!s||/<html|<!doctype/i.test(s))return false;
+  var code=String(icao||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!code)return false;
+  return new RegExp('^(?:TAF(?:\\s+(?:AMD|COR))?\\s+)?'+code+'\\s+(?:\\d{6}Z|\\d{4}/\\d{4})\\b','i').test(s);
+}
+function parseNoaaJson(txt,icao){
+  if(!txt)return {metar:'',taf:''};
+  try{
+    var d=JSON.parse(txt);
+    var code=String(icao||'').toUpperCase();
+    if(Array.isArray(d)){
+      var item=d.find(function(x){return x&&String(x.icaoId||'').toUpperCase()===code;})||d[0];
+      return item?{metar:item.rawOb||'',taf:item.rawTaf||item.rawTAF||''}:{metar:'',taf:''};
+    }
+    if(d&&typeof d==='object')return {metar:d.metar||d.rawOb||'',taf:d.taf||d.rawTaf||d.rawTAF||''};
+  }catch(e){}
+  return {metar:'',taf:''};
+}
+function pickBestWx(candidates,icao){
+  var list=(candidates||[]).filter(Boolean).slice().sort(function(a,b){return (a.prio||99)-(b.prio||99);});
+  var pick=function(field,validator){
+    var nilHit=null;
+    for(var i=0;i<list.length;i++){
+      var v=list[i][field];
+      if(!validator(v,icao))continue;
+      if(!/\bNIL\b/i.test(v))return {val:v,src:list[i].src||''};
+      if(!nilHit)nilHit={val:v,src:list[i].src||''};
+    }
+    return nilHit;
+  };
+  var bm=pick('metar',isValidMetar), bt=pick('taf',isValidTaf);
+  if(!bm&&!bt)return null;
+  return {
+    metar:bm?formatRawMetar(bm.val):'',
+    taf:bt?formatRawTaf(bt.val):'',
+    src:bm?bm.src:(bt?bt.src:''),
+    tafSrc:bt?bt.src:''
+  };
+}
+function wxFetchTxt(url,ms){
+  var ctrl=(typeof AbortController!=='undefined')?new AbortController():null;
+  var tid=ctrl?setTimeout(function(){try{ctrl.abort();}catch(e){}},ms||8000):0;
+  return fetch(url,ctrl?{cache:'no-cache',signal:ctrl.signal}:{cache:'no-cache'})
+    .then(function(r){clearTimeout(tid);return r.ok?r.text():'';})
+    .catch(function(){clearTimeout(tid);return '';});
+}
+var wxInFlight={}, wxListeners={};
+function fetchAirportWx(icao,force,onUpdate){
   icao=String(icao||'').toUpperCase();
   var cached=wxMem[icao];
   if(!force&&cached&&(Date.now()-(cached.ts||0)<WX_TTL||!navigator.onLine))return Promise.resolve(cached);
   if(!navigator.onLine)return Promise.resolve(cached||null);
+  if(onUpdate){
+    wxListeners[icao]=wxListeners[icao]||[];
+    wxListeners[icao].push(onUpdate);
+  }
   if(wxInFlight[icao])return wxInFlight[icao];
-  var getTxt=function(url){
-    return fetch(url,{cache:'no-cache'}).then(function(r){return r.ok?r.text():'';}).catch(function(){return '';});
+  var proxy='';
+  try{proxy=WX_NOAA_PROXY||localStorage.getItem('fp-wx-proxy')||'';}catch(e){proxy=WX_NOAA_PROXY||'';}
+  var cands=[], lastSig='';
+  var emit=function(){
+    var best=pickBestWx(cands,icao);
+    if(!best)return null;
+    var sig=best.metar+'|'+best.taf+'|'+best.src+'|'+best.tafSrc;
+    if(sig===lastSig)return best;
+    lastSig=sig;
+    best.ts=Date.now();
+    (wxListeners[icao]||[]).forEach(function(fn){try{fn(best);}catch(e){}});
+    return best;
   };
-  var pMetar=getTxt('https://api.met.no/weatherapi/tafmetar/1.0/metar.txt?icao='+encodeURIComponent(icao))
-    .then(function(t){
-      var line=lastNonEmptyLine(t);
-      if(line)return line;
-      return getTxt('https://metar.vatsim.net/metar.php?id='+encodeURIComponent(icao)).then(lastNonEmptyLine);
+  /* 1) Primary: NOAA AWC (first-party GAS proxy if configured, else CORS relay) */
+  var awcUrl='https://aviationweather.gov/api/data/metar?ids='+encodeURIComponent(icao)+'&format=json&taf=true';
+  var pNoaa=(proxy
+    ?wxFetchTxt(proxy+(proxy.indexOf('?')===-1?'?':'&')+'icao='+encodeURIComponent(icao),9000)
+      .then(function(t){var r=parseNoaaJson(t,icao);return (r.metar||r.taf)?r:null;})
+    :Promise.resolve(null))
+    .then(function(r){
+      if(r)return r;
+      return wxFetchTxt('https://api.allorigins.win/raw?url='+encodeURIComponent(awcUrl),9000)
+        .then(function(t){return parseNoaaJson(t,icao);});
+    })
+    .then(function(r){
+      if(r&&(r.metar||r.taf)){cands.push({src:'NOAA',prio:1,metar:r.metar,taf:r.taf});emit();}
     });
-  var pTaf=getTxt('https://api.met.no/weatherapi/tafmetar/1.0/taf.txt?icao='+encodeURIComponent(icao)).then(lastNonEmptyLine);
-  wxInFlight[icao]=Promise.all([pMetar,pTaf]).then(function(res){
+  /* 2) Secondary: MET Norway (direct CORS, METAR + TAF) */
+  var pMetNo=Promise.all([
+    wxFetchTxt('https://api.met.no/weatherapi/tafmetar/1.0/metar.txt?icao='+encodeURIComponent(icao),6000).then(lastNonEmptyLine),
+    wxFetchTxt('https://api.met.no/weatherapi/tafmetar/1.0/taf.txt?icao='+encodeURIComponent(icao),6000).then(lastNonEmptyLine)
+  ]).then(function(res){
+    if(res[0]||res[1]){cands.push({src:'MET.NO',prio:2,metar:res[0]||'',taf:res[1]||''});emit();}
+  });
+  wxInFlight[icao]=Promise.all([pNoaa,pMetNo]).then(function(){
+    var cur=pickBestWx(cands,icao);
+    /* 3) Tertiary METAR fallback: VATSIM (only queried if NOAA + MET.NO returned no METAR) */
+    if(!cur||!cur.metar){
+      return wxFetchTxt('https://metar.vatsim.net/metar.php?id='+encodeURIComponent(icao),5000)
+        .then(lastNonEmptyLine)
+        .then(function(m){if(m)cands.push({src:'VATSIM',prio:3,metar:m,taf:''});});
+    }
+  }).then(function(){
     delete wxInFlight[icao];
-    var mRaw=(res[0]||'').replace(/=\s*$/,'').trim(), tRaw=(res[1]||'').replace(/=\s*$/,'').trim();
-    if(!mRaw&&!tRaw&&cached)return cached;
-    var rec={metar:mRaw,taf:tRaw,ts:Date.now()};
+    delete wxListeners[icao];
+    var best=pickBestWx(cands,icao);
+    if(!best&&cached)return cached;
+    var rec=best?{metar:best.metar,taf:best.taf,src:best.src,tafSrc:best.tafSrc,ts:Date.now()}:{metar:'',taf:'',src:'',tafSrc:'',ts:Date.now()};
     wxMem[icao]=rec;wxSave();
     return rec;
-  }).catch(function(){delete wxInFlight[icao];return cached||null;});
+  }).catch(function(){
+    delete wxInFlight[icao];
+    delete wxListeners[icao];
+    return cached||null;
+  });
   return wxInFlight[icao];
 }
 function buildWxHtml(a,rec,loading){
-  var icao=a[0];
   var head='<div class="ap-sec wx-head"><span>METAR / TAF</span>';
   var m=rec&&rec.metar?parseMetar(rec.metar):null;
   if(m&&m.fltCat)head+='<span class="wx-cat wx-'+m.fltCat+'">'+m.fltCat+'</span>';
-  if(m&&m.time)head+='<span class="wx-time">'+esc(m.time)+'</span>';
+  var srcLbl='';
+  if(rec&&(rec.metar||rec.taf)){
+    var s1=rec.src||'', s2=rec.tafSrc||'';
+    srcLbl=(s1&&s2&&s1!==s2)?(s1+'·'+s2):(s1||s2);
+  }
+  if(srcLbl)head+='<span class="wx-src">'+esc(srcLbl)+'</span>';
   head+='<button type="button" class="ap-wx-ref" title="โหลดอากาศล่าสุด">↻</button></div>';
   if(loading&&!rec)return head+'<div class="wx-mute">กำลังโหลด METAR/TAF…</div>';
   if(!rec||(!rec.metar&&!rec.taf)){
     return head+'<div class="wx-mute">'+(navigator.onLine?'ไม่มีรายงาน METAR/TAF สำหรับสถานีนี้':'ออฟไลน์ (ยังไม่มีข้อมูลอากาศในเครื่อง)')+'</div>';
   }
   var out=head;
-  if(m&&!m.nil){
-    var parts=[];
-    if(m.wspd!==null){
-      var wt=m.wspd===0?'CALM':(m.wdir==='VRB'?'VRB':String(m.wdir).padStart(3,'0')+'°')+' '+m.wspd+(m.wgust?'G'+m.wgust:'')+' kt';
-      if(m.wvar)wt+=' ('+m.wvar+')';
-      parts.push('<b>ลม</b> '+esc(wt));
-    }
-    if(m.cavok)parts.push('<b>Vis</b> CAVOK');
-    else if(m.visM!==null)parts.push('<b>Vis</b> '+(m.visM>=9999?'10+ km':(m.visM>=1000?(m.visM/1000).toFixed(1).replace(/\.0$/,'')+' km':m.visM+' m')));
-    if(parts.length)out+='<div class="ap-row">'+parts.join(' · ')+'</div>';
-
-    var p2=[];
-    if(m.temp!==null)p2.push('<b>T/Td</b> '+m.temp+(m.dewp!==null?'/'+m.dewp:'')+'°C');
-    if(m.qnh!==null)p2.push('<b>QNH</b> '+m.qnh);
-    var da=densityAltitudeFt(a[6],m.temp,m.qnh);
-    if(da!==null)p2.push('<b>DA</b> '+da.toLocaleString('en-US')+' ft');
-    if(p2.length)out+='<div class="ap-row">'+p2.join(' · ')+'</div>';
-
-    var p3=[];
-    if(m.wx.length)p3.push(esc(m.wx.join(' ')));
-    if(m.clouds.length)p3.push(esc(m.clouds.join(' ')));
-    if(p3.length)out+='<div class="ap-row"><b>เมฆ/อากาศ</b> '+p3.join(' · ')+'</div>';
-
-    var rwys=(typeof RWY_INFO!=='undefined'&&RWY_INFO[icao])||[];
-    if(rwys.length&&m.wspd!==null){
-      rwys.forEach(function(pair){
-        var ends=[pair[0],pair[1]].filter(function(e){return e&&isFinite(e.brg);});
-        if(!ends.length)return;
-        if(m.wspd===0){
-          out+='<div class="ap-row"><b>RWY '+esc(ends.map(function(e){return e.id;}).join('/'))+'</b> CALM</div>';
-          return;
-        }
-        if(m.wdir==='VRB'){
-          out+='<div class="ap-row"><b>RWY '+esc(ends.map(function(e){return e.id;}).join('/'))+'</b> VRB '+m.wspd+(m.wgust?'G'+m.wgust:'')+' kt</div>';
-          return;
-        }
-        var best=ends.map(function(e){return {e:e,w:rwyWindComponents(m.wdir,m.wspd,m.wgust,e.brg)};})
-          .sort(function(x,y){return y.w.hw-x.w.hw;})[0];
-        var w=best.w, hwTxt=(w.hw>=0?'HW '+w.hw:'TW '+Math.abs(w.hw))+(w.gHw!==null?' (G'+(w.gHw>=0?w.gHw:Math.abs(w.gHw))+')':'');
-        var xwMax=w.gXw!==null?w.gXw:w.xw;
-        var xwTxt='XW '+w.xw+w.xwSide+(w.gXw!==null?'G'+w.gXw:'')+' kt';
-        out+='<div class="ap-row"><b>RWY '+esc(best.e.id)+'</b> '+hwTxt+' · <span'+(xwMax>=15?' class="wx-xw-hi"':'')+'>'+xwTxt+'</span></div>';
-      });
-    }
-  }
-  if(rec.metar)out+='<div class="wx-raw">'+esc(rec.metar)+'</div>';
-  if(rec.taf)out+='<details class="wx-taf"><summary>TAF</summary><div class="wx-raw">'+esc(rec.taf)+'</div></details>';
+  if(rec.metar)out+='<div class="wx-raw">'+esc(formatRawMetar(rec.metar))+'</div>';
+  if(rec.taf)out+='<div class="wx-raw wx-raw-taf">'+esc(formatRawTaf(rec.taf))+'</div>';
   return out;
 }
 function buildAirportPopup(a){
@@ -2805,12 +2873,13 @@ function wireAirportWx(el,a,force){
     var rb=wxEl.querySelector('.ap-wx-ref');
     if(rb)rb.onclick=function(ev){ev.stopPropagation();wxEl.innerHTML=buildWxHtml(a,null,true);wireAirportWx(el,a,true);};
   };
-  wireRef();
-  fetchAirportWx(a[0],!!force).then(function(rec){
+  var paint=function(rec){
     if(!wxEl.isConnected)return;
     wxEl.innerHTML=buildWxHtml(a,rec,false);
     wireRef();
-  });
+  };
+  wireRef();
+  fetchAirportWx(a[0],!!force,paint).then(paint);
 }
 function wireAirportPopup(popup,a){
   var el=popup&&popup.getElement();
