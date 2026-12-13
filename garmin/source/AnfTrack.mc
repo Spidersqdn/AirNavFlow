@@ -69,6 +69,13 @@ class AnfTrack {
         mNext = 0;
         mNextNm = null;
         mNextBrg = null;
+        if (route.size() > 0) {
+            mHsiAirport = null;
+            mHsiOrigin = null;
+            if (mLat != null && mLon != null) {
+                updateNext(mLat, mLon);
+            }
+        }
         return route.size() > 0;
     }
 
@@ -222,8 +229,10 @@ class AnfTrack {
         mMsg = "RESET";
     }
 
-    // planned route on MAP: white line, next waypoint green
-    function drawWpts(dc, cx, cy, kx, ky, lat0, lon0) {
+    // planned route on MAP: purple line + labels for all route waypoints, next waypoint green
+    function drawWpts(dc, cx, cy, kx, ky, lat0, lon0, shipX, shipY) {
+        var sw = dc.getWidth();
+        var sh = dc.getHeight();
         // off-route Wpts: blue triangles
         for (var k = 0; k < mOff.size(); k++) {
             var o = mOff[k];
@@ -231,7 +240,7 @@ class AnfTrack {
             var north = (o[1] - lat0) * ky;
             var ox = cx + mapRight(east, north);
             var oy = cy - mapUp(east, north);
-            if (ox < -8 || ox > dc.getWidth() + 8 || oy < -8 || oy > dc.getHeight() + 8) { continue; }
+            if (ox < -8 || ox > sw + 8 || oy < -8 || oy > sh + 8) { continue; }
             dc.setColor(nc(Graphics.COLOR_BLUE), Graphics.COLOR_TRANSPARENT);
             dc.fillPolygon([[ox, oy - 8], [ox - 7, oy + 5], [ox + 7, oy + 5]]);
             dc.drawText(ox + 9, oy - 10, Graphics.FONT_XTINY, o[0], Graphics.TEXT_JUSTIFY_LEFT);
@@ -250,11 +259,14 @@ class AnfTrack {
                 dc.setColor(nc(Graphics.COLOR_PURPLE), Graphics.COLOR_TRANSPARENT);
                 dc.drawLine(px, py, qx, qy);
             }
+            var onScreen = qx >= -12 && qx <= sw + 12 && qy >= -12 && qy <= sh + 12;
             dc.setColor(nc(i == mNext ? Graphics.COLOR_GREEN : Graphics.COLOR_PURPLE), Graphics.COLOR_TRANSPARENT);
-            dc.drawRectangle(qx - 4, qy - 4, 9, 9);
+            if (onScreen) {
+                dc.drawRectangle(qx - 4, qy - 4, 9, 9);
+                dc.drawText(qx + 7, qy - 10, Graphics.FONT_XTINY, w[0], Graphics.TEXT_JUSTIFY_LEFT);
+            }
             if (i == mNext) {
-                dc.drawText(qx + 7, qy + 2, Graphics.FONT_XTINY, w[0], Graphics.TEXT_JUSTIFY_LEFT);
-                dc.drawLine(cx, cy, qx, qy);
+                dc.drawLine(shipX, shipY, qx, qy);
             }
             px = qx;
             py = qy;
@@ -534,6 +546,14 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :browseMap) {
             mV.enterMapBrowse();
             return;
+        } else if (id == :centerTopo) {
+            mV.resetTopoPan();
+        } else if (id == :toggleRec) {
+            mV.mTrk.toggle();
+        } else if (id == :toggleRoute) {
+            mV.mTrk.toggleRoute();
+        } else if (id == :toggleHsiView) {
+            mV.mHsiDataPage = !mV.mHsiDataPage;
         } else if (id == :export) {
             mV.mTrk.save();
         } else if (id == :reset) {
@@ -554,9 +574,17 @@ function anfMenu(v) {
         m.addItem(new WatchUi.MenuItem("PAN / ZOOM", "BACK to exit", :browseMap, {}));
         m.addItem(new WatchUi.MenuItem("ORIENTATION", "Watch settings > Map", :nativeOrientation, {}));
     } else if (v.mMode == 0) {
+        if (v.isTopoPanned()) {
+            m.addItem(new WatchUi.MenuItem("CENTER GPS", null, :centerTopo, {}));
+        }
         m.addItem(new WatchUi.MenuItem("ORIENTATION", v.mTrackUp ? "Track Up" : "North Up", :toggleOrient, {}));
     }
+    if (v.mMode == 3) {
+        m.addItem(new WatchUi.MenuItem(v.mTrk.mOn ? "PAUSE REC" : "START REC", "track log", :toggleRec, {}));
+        m.addItem(new WatchUi.ToggleMenuItem("FLOWN TRACK", "show on MAP", :toggleRoute, v.mTrk.mRoute, {}));
+    }
     if (v.mMode == 4) {
+        m.addItem(new WatchUi.MenuItem("HSI VIEW", v.mHsiDataPage ? "NAV DATA" : "Compass", :toggleHsiView, {}));
         m.addItem(new WatchUi.MenuItem("NEXT WAYPOINT", null, :nextWpt, {}));
     }
     if (v.mMode == 0 || v.mMode == 3 || v.mMode == 4) {
