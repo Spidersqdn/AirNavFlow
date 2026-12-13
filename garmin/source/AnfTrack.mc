@@ -536,6 +536,9 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
             }
         } else if (id == :night) {
             setNight(!gNight);
+        } else if (id == :cover) {
+            gCover = !gCover;
+            Application.Storage.setValue("cover", gCover);
         } else if (id == :nextWpt) {
             mV.mTrk.mHsiAirport = null;
             mV.mTrk.mHsiOrigin = null;
@@ -583,6 +586,7 @@ function anfMenu(v) {
             m.addItem(new WatchUi.MenuItem("PAN MAP", "BACK to exit", :panTopo, {}));
         }
         m.addItem(new WatchUi.MenuItem("ORIENTATION", v.mTrackUp ? "Track Up" : "North Up", :toggleOrient, {}));
+        m.addItem(new WatchUi.ToggleMenuItem("FOREST / WATER", "green + blue fill", :cover, gCover, {}));
     }
     if (v.mMode == 3) {
         m.addItem(new WatchUi.MenuItem(v.mTrk.mOn ? "PAUSE REC" : "START REC", "track log", :toggleRec, {}));

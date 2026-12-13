@@ -11,16 +11,129 @@ class AnfBase {
     private var mIds = null;
     private var mECells = {};   // contour cells (1x1 degree), same key scheme
     private var mEIds = null;
+    private var mLCells = {};   // forest/water cells (1x1 degree), same key scheme
+    private var mLIds = null;
+    private var mLLevel = -1;   // detail level of the cached cover cells (0 = 30", 1 = 1', 2 = 3')
     private var mLoads = 0;     // cap new WatchUi.loadResource calls per frame
     private var mOps = 0;       // instruction-budget guard against VM watchdog
 
     private const MAX_LOADS = 2;
     private const MAX_CE_OPS = 1200;
     private const MAX_BM_OPS = 2200;
+    private const MAX_LC_OPS = 1800;
 
     function initialize() {
         mIds = bmIds();
         mEIds = ceIds();
+        mLIds = lcIds();
+    }
+
+    private function lcell(key as Number, lv as Number) {
+        var c = mLCells.get(key);
+        if (c != null) { return c; }
+        var ids = mLIds.get(key);
+        var id = ids == null ? null : (ids as Array)[lv];
+        if (id == null) {
+            mLCells.put(key, false);
+            return false;
+        }
+        if (mLoads >= MAX_LOADS) { return false; }
+        mLoads += 1;
+        c = WatchUi.loadResource(id);
+        mLCells.put(key, c);
+        return c;
+    }
+
+    // Forest (green) + inland water (blue) fills from ESA WorldCover (tools/garmin_landcover.py).
+    // Call BEFORE draw() so contours, rivers, airspace and airports stay on top. Not in night mode, not at 80 NM.
+    function drawCover(dc as Graphics.Dc, cx as Number, cy as Number, kx as Numeric, ky as Numeric,
+                       lat as Numeric, lon as Numeric, rng as Number) as Void {
+        mLoads = MAX_LOADS - 1;     // at most 1 new cover cell per frame (draw() resets the counter)
+        if (!gCover || gNight || rng > 40) {
+            mLCells = {};
+            mLLevel = -1;
+            return;
+        }
+        var fr = (lat - BM_LAT0) / LC_CELL;
+        var fc = (lon - BM_LON0) / LC_CELL;
+        var cr = fr.toNumber();
+        var cc = fc.toNumber();
+        var dr = (fr - cr) < 0.5 ? -1 : 1;
+        var dc1 = (fc - cc) < 0.5 ? -1 : 1;
+        var rows = [cr, cr, cr + dr, cr + dr];
+        var cols = [cc, cc + dc1, cc, cc + dc1];
+        var keys = [rows[0] * 100 + cols[0], rows[1] * 100 + cols[1],
+                    rows[2] * 100 + cols[2], rows[3] * 100 + cols[3]];
+        keepOnly(mLCells, keys);
+
+        var half = rng / 54.0 + 0.04;
+        var cosLat = ky > 0 ? kx.toFloat() / ky.toFloat() : 1.0;
+        if (cosLat < 0.1) { cosLat = 0.1; }
+        var halfLon = half / cosLat;
+        var lat1000 = lat * 1000.0;
+        var lon1000 = lon * 1000.0;
+        var minLat = (lat1000 - half * 1000.0).toFloat();
+        var maxLat = (lat1000 + half * 1000.0).toFloat();
+        var minLon = (lon1000 - halfLon * 1000.0).toFloat();
+        var maxLon = (lon1000 + halfLon * 1000.0).toFloat();
+        var sx = kx / 1000.0;
+        var sy = ky / 1000.0;
+        var ax = (sx * gMapCos).toFloat();
+        var bx = (-sy * gMapSin).toFloat();
+        var ay = (-sx * gMapSin).toFloat();
+        var by = (-sy * gMapCos).toFloat();
+        var ox = (cx - lon1000 * ax - lat1000 * bx).toFloat();
+        var oy = (cy - lon1000 * ay - lat1000 * by).toFloat();
+
+        var lv = rng <= 10 ? 0 : (rng <= 20 ? 1 : 2);
+        if (lv != mLLevel) {
+            mLCells = {};
+            mLLevel = lv;
+        }
+        var n = lv == 0 ? LC_N : (lv == 1 ? LC_N / LC_M : LC_N / LC_C);
+        var step = 1000.0 * LC_CELL / n;
+        var paperDay = gPaper && !gNight;
+        mOps = 0;
+        for (var pass = 0; pass < 2; pass++) {          // forest first, water on top
+            var key = pass == 0 ? "g" : "w";
+            if (paperDay) {
+                dc.setColor(pass == 0 ? 0xAAFFAA : 0x55AAFF, Graphics.COLOR_TRANSPARENT);
+            } else {
+                dc.setColor(pass == 0 ? 0x005500 : 0x0055AA, Graphics.COLOR_TRANSPARENT);
+            }
+            for (var k = 0; k < 4; k++) {
+                if (mOps >= MAX_LC_OPS) { break; }
+                var laCell = (BM_LAT0 + rows[k] * LC_CELL) * 1000.0;
+                var loCell = (BM_LON0 + cols[k] * LC_CELL) * 1000.0;
+                if (laCell > maxLat || laCell + 1000.0 * LC_CELL < minLat) { continue; }
+                if (loCell > maxLon || loCell + 1000.0 * LC_CELL < minLon) { continue; }
+                var d = lcell(keys[k], lv);
+                if (d == false || d == null) { continue; }
+                var ao = (d as Dictionary).get(key);
+                if (ao == null) { continue; }
+                var a = ao as Array<Number>;
+                var rLo = ((minLat - laCell) / step).toNumber() - 1;
+                var rHi = ((maxLat - laCell) / step).toNumber() + 1;
+                var na = a.size();
+                for (var i = 0; i + 2 < na; i += 3) {
+                    var r = a[i];
+                    if (r < rLo) { continue; }
+                    if (r > rHi) { break; }                    // runs are sorted by row
+                    var la0 = laCell + r * step;
+                    var la1 = la0 + step;
+                    var lo0 = loCell + a[i + 1] * step;
+                    var lo1 = lo0 + a[i + 2] * step;
+                    if (lo1 < minLon || lo0 > maxLon) { mOps += 1; continue; }
+                    dc.fillPolygon([
+                        [ox + lo0 * ax + la0 * bx, oy + lo0 * ay + la0 * by],
+                        [ox + lo1 * ax + la0 * bx, oy + lo1 * ay + la0 * by],
+                        [ox + lo1 * ax + la1 * bx, oy + lo1 * ay + la1 * by],
+                        [ox + lo0 * ax + la1 * bx, oy + lo0 * ay + la1 * by]]);
+                    mOps += 3;
+                    if (mOps >= MAX_LC_OPS) { break; }
+                }
+            }
+        }
     }
 
     private function ecell(key as Number) {
