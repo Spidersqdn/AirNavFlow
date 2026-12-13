@@ -13,8 +13,9 @@ class AnfBase {
     private var mEIds = null;
     private var mLCells = {};   // forest/water cells (1x1 degree), same key scheme
     private var mLIds = null;
-    private var mLLevel = -1;
-    private var mQ as Array<Array<Float>> = [[0.0, 0.0], [0.0, 0.0], [0.0, 0.0], [0.0, 0.0]] as Array<Array<Float>>;   // reused fill polygon (no allocation per run)   // detail level of the cached cover cells (0 = 30", 1 = 1', 2 = 3')
+    private var mLLevel = -1;   // detail level of the cached cover cells (0 = 30", 1 = 1', 2 = 3')
+    // reused fill polygon (no allocation per run)
+    private var mQ as Array<Array<Float>> = [[0.0, 0.0], [0.0, 0.0], [0.0, 0.0], [0.0, 0.0]] as Array<Array<Float>>;
     private var mLoads = 0;     // cap new WatchUi.loadResource calls per frame
     private var mOps = 0;       // instruction-budget guard against VM watchdog
 
