@@ -50,8 +50,31 @@ class AnfTrack {
     var mLon = null;
     var mNextBrg = null;    // degrees true
 
+    var mBack = false;      // route flown in reverse (BACK TRACK)
+
     function initialize() {
         loadRoute();
+    }
+
+    // BACK TRACK like the web app: reverse the route in place (destination becomes departure); press again = forward
+    function backTrack() {
+        if (mWpts.size() < 2) {
+            if (WatchUi has :showToast) { WatchUi.showToast("NO ROUTE", {}); }
+            return;
+        }
+        mBack = !mBack;
+        if (mBack) {
+            Application.Storage.setValue("backTrack", Application.Properties.getValue("route"));
+        } else {
+            Application.Storage.deleteValue("backTrack");
+        }
+        mWpts = mWpts.reverse();
+        mNext = 0;
+        mHsiAirport = null;
+        mHsiOrigin = null;
+        mHsiRouteIdx = null;
+        updateNext(mLat, mLon);
+        if (WatchUi has :showToast) { WatchUi.showToast(mBack ? "BACK TRACK" : "ROUTE FORWARD", {}); }
     }
 
     // Settings from EXPORT GARMIN or a GPX converted to the sideload .SET file.
@@ -65,6 +88,10 @@ class AnfTrack {
             if (!parseInto(routeText, route) || route.size() == 0) { return false; }
             if (sep != null && !parseInto(txt.substring(sep + 1, txt.length()), off)) { return false; }
         }
+        // BACK TRACK (SPD 14 DEC) is kept for the same route text only; a new route starts forward
+        var bt = Application.Storage.getValue("backTrack");
+        mBack = bt != null && txt instanceof String && bt.equals(txt);
+        if (mBack) { route = route.reverse(); }
         mWpts = route;
         mOff = off;
         mNext = 0;
@@ -505,18 +532,19 @@ class AnfTrack {
         drawMetric(dc, rx, top + rowInset, cellWidth, metricHeight, "BARO ALT FT", alt == null ? "---" : alt.toNumber().toString());
         drawMetric(dc, lx, gridCy + rowInset, cellWidth, metricHeight, "TIMER", tt);
         drawMetric(dc, rx, gridCy + rowInset, cellWidth, metricHeight, "VSI FPM", vsi);
-        drawMetric(dc, cx, utcTop, w * 0.56, utcHeight, "UTC", utc);
-
-        // next waypoint (green) and REC dot
+        // SPD 14 DEC: next Wpt name + NM in place of the UTC label (UTC time stays as the value)
+        var nt = null;
         if (mNextNm != null) {
-            var nt = mWpts[mNext][0] + " " + (mNextNm < 100 ? mNextNm.format("%.1f") : mNextNm.format("%d")) + "NM";
+            nt = mWpts[mNext][0] + " " + (mNextNm < 100 ? mNextNm.format("%.1f") : mNextNm.format("%d")) + "NM";
+        }
+        drawMetric(dc, cx, utcTop, w * 0.56, utcHeight, nt == null ? "UTC" : "", utc);
+        if (nt != null) {
             dc.setColor(nc(Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, footer, Graphics.FONT_XTINY, nt, VC);
-            if (mOn) {
-                dc.setColor(nc(Graphics.COLOR_RED), Graphics.COLOR_TRANSPARENT);
-                dc.fillCircle(cx - dc.getTextWidthInPixels(nt, Graphics.FONT_XTINY) / 2 - 8, footer, 4);
-            }
-        } else if (mOn) {
+            dc.drawText(cx, utcTop, Graphics.FONT_XTINY, nt, Graphics.TEXT_JUSTIFY_CENTER);
+        }
+
+        // REC / message footer
+        if (mOn) {
             dc.setColor(nc(Graphics.COLOR_RED), Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, footer, Graphics.FONT_XTINY, "REC", VC);
         } else if (!mMsg.equals("")) {
@@ -563,6 +591,8 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :nearest) {
             mV.showNearest();
             return;
+        } else if (id == :backTrack) {
+            mV.mTrk.backTrack();
         } else if (id == :directTo) {
             anfDirectMenu(mV);
             return;
@@ -609,6 +639,7 @@ function anfMenu(v) {
     if (v.mMode == 3) {
         m.addItem(new WatchUi.MenuItem(v.mTrk.mOn ? "PAUSE REC" : "START REC", "track log", :toggleRec, {}));
         m.addItem(new WatchUi.ToggleMenuItem("FLOWN TRACK", "show on MAP", :toggleRoute, v.mTrk.mRoute, {}));
+        m.addItem(new WatchUi.ToggleMenuItem("BACK TRACK", "reverse route", :backTrack, v.mTrk.mBack, {}));
     }
     if (v.mMode == 4) {
         m.addItem(new WatchUi.MenuItem("HSI VIEW", v.mHsiDataPage ? "NAV DATA" : "Compass", :toggleHsiView, {}));
