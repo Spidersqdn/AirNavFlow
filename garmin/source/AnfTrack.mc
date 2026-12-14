@@ -645,7 +645,9 @@ function anfMenu(v) {
             m.addItem(new WatchUi.MenuItem("PAN MAP", "BACK to exit", :panTopo, {}));
         }
         m.addItem(new WatchUi.MenuItem("ORIENTATION", v.mTrackUp ? "Track Up" : "North Up", :toggleOrient, {}));
-        m.addItem(new WatchUi.ToggleMenuItem("FOREST / WATER", "green + blue fill", :cover, gCover, {}));
+        if (LC_ON) {
+            m.addItem(new WatchUi.ToggleMenuItem("FOREST / WATER", "green + blue fill", :cover, gCover, {}));
+        }
     }
     if (v.mMode == 0) {
         m.addItem(new WatchUi.ToggleMenuItem("FLOWN TRACK", "show on MAP", :toggleRoute, v.mTrk.mRoute, {}));

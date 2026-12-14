@@ -1,5 +1,21 @@
 # AirNavFlow for the Connect IQ Store (Beta / public): many watch models, own app ID.
 # Uses the same code and resources as ../garmin (the USB .prg version) - edit there only.
 project.manifest = manifest.xml
-base.sourcePath = ../garmin/source
-base.resourcePath = ../garmin/resources
+base.sourcePath = ../garmin/source;../garmin/source-cover
+base.resourcePath = ../garmin/resources;../garmin/resources-cover
+
+# fenix 5 Plus / 5X / 6 Pro: too few resource slots -> lite build (no forest/water, no contours; 48 basemap cells)
+fenix5plus.sourcePath = ../garmin/source;../garmin/source-lite
+fenix5plus.resourcePath = ../garmin/resources
+fenix5splus.sourcePath = ../garmin/source;../garmin/source-lite
+fenix5splus.resourcePath = ../garmin/resources
+fenix5xplus.sourcePath = ../garmin/source;../garmin/source-lite
+fenix5xplus.resourcePath = ../garmin/resources
+fenix5x.sourcePath = ../garmin/source;../garmin/source-lite
+fenix5x.resourcePath = ../garmin/resources
+fenix6pro.sourcePath = ../garmin/source;../garmin/source-lite
+fenix6pro.resourcePath = ../garmin/resources
+fenix6spro.sourcePath = ../garmin/source;../garmin/source-lite
+fenix6spro.resourcePath = ../garmin/resources
+fenix6xpro.sourcePath = ../garmin/source;../garmin/source-lite
+fenix6xpro.resourcePath = ../garmin/resources
