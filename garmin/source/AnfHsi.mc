@@ -79,14 +79,14 @@ function hsiDuration(seconds) {
     return (seconds / 60).toString() + ":" + (seconds % 60).format("%02d");
 }
 
-function hsiField(dc, x, y, width, label, value) {
+function hsiField(dc, x, y, width, label, value, color) {
     var vc = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
     dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
     dc.drawText(x, y, Graphics.FONT_XTINY, label, vc);
     var font = Graphics.FONT_LARGE;
     if (dc.getTextWidthInPixels(value, font) > width) { font = Graphics.FONT_MEDIUM; }
     if (dc.getTextWidthInPixels(value, font) > width) { font = Graphics.FONT_SMALL; }
-    dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+    dc.setColor(nc(color), Graphics.COLOR_TRANSPARENT);
     dc.drawText(x, y + dc.getHeight() * 0.101, font, value, vc);
 }
 
@@ -112,10 +112,10 @@ function drawHsiData(dc, trk, groundTrackTrue) {
     dc.drawLine(w * 0.04, h * 0.43, w * 0.96, h * 0.43);
     dc.drawLine(w * 0.07, h * 0.65, w * 0.93, h * 0.65);
     dc.drawLine(cx, h * 0.21, cx, h * 0.65);
-    hsiField(dc, w * 0.29, h * 0.25, w * 0.39, "DTK", dtk);
-    hsiField(dc, w * 0.71, h * 0.25, w * 0.39, "DIST", distance == null ? "---" : distance.format("%.1f"));
-    hsiField(dc, w * 0.29, h * 0.47, w * 0.39, "TRK", track);
-    hsiField(dc, w * 0.71, h * 0.47, w * 0.39, "ETE", ete);
+    hsiField(dc, w * 0.29, h * 0.25, w * 0.39, "DTK", dtk, Graphics.COLOR_WHITE);
+    hsiField(dc, w * 0.71, h * 0.25, w * 0.39, "DIST", distance == null ? "---" : distance.format("%.1f"), HSI_MAG);
+    hsiField(dc, w * 0.29, h * 0.47, w * 0.39, "TRK", track, HSI_MAG);
+    hsiField(dc, w * 0.71, h * 0.47, w * 0.39, "ETE", ete, HSI_MAG);
     var y = h * 0.709;
     var spacing = w * 0.118;
     dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
@@ -132,7 +132,7 @@ function drawHsiData(dc, trk, groundTrackTrue) {
     }
     dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
     dc.drawLine(w * 0.17, h * 0.768, w * 0.83, h * 0.768);
-    hsiField(dc, cx, h * 0.808, w * 0.53, "TIMER", hsiDuration(trk.seconds()));
+    hsiField(dc, cx, h * 0.808, w * 0.53, "TIMER", hsiDuration(trk.seconds()), Graphics.COLOR_WHITE);
 }
 
 function drawHsi(dc, trk, trkT) {
@@ -269,7 +269,7 @@ function drawHsi(dc, trk, trkT) {
     dc.drawText(lx, h * 0.39, Graphics.FONT_XTINY, trk.mGs == null ? "---" : trk.mGs.toNumber().toString() + "KT", VC);
     dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
     dc.drawText(rx, h * 0.33, Graphics.FONT_XTINY, "TRK", VC);
-    dc.setColor(nc(0x00FFFF), Graphics.COLOR_TRANSPARENT);
+    dc.setColor(nc(HSI_MAG), Graphics.COLOR_TRANSPARENT);
     dc.drawText(rx, h * 0.39, Graphics.FONT_XTINY, trkM == null ? "---" : trkM.toNumber().format("%03d") + "°", VC);
     var target = hsiTarget(trk);
     var name = target[0];
@@ -278,6 +278,7 @@ function drawHsi(dc, trk, trkT) {
         dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
         dc.drawText(rx, h * 0.62, Graphics.FONT_XTINY, "TTG", VC);
         dc.drawText(lx, h * 0.62, Graphics.FONT_XTINY, name, VC);
+        dc.setColor(nc(HSI_MAG), Graphics.COLOR_TRANSPARENT);   // DIST, TTG values purple (SPD 14 DEC)
         dc.drawText(lx, h * 0.68, Graphics.FONT_XTINY, nm.format("%.1f") + "NM", VC);
         // TTG = time to go to the next Wpt, minutes:seconds (minutes may pass 60)
         var ttg = "--:--";

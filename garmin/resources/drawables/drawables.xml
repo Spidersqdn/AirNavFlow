@@ -5,4 +5,6 @@
     <bitmap id="AsP" filename="as_p.png"/>
     <bitmap id="AsR" filename="as_r.png"/>
     <bitmap id="AsD" filename="as_d.png"/>
+    <bitmap id="WptR" filename="wpt_r.png"/>
+    <bitmap id="WptO" filename="wpt_o.png"/>
 </drawables>

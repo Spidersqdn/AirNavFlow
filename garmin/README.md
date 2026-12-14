@@ -1,4 +1,4 @@
-# AirNavFlow บน Garmin fenix 7 / 7 Pro (Connect IQ watch app)
+# AirNavFlow บน Garmin fenix 5 Plus / 6 Pro / 7 / 8 / 9 (Connect IQ watch app)
 
 แอปนาฬิกาสำหรับประกอบการวางแผนการบิน รองรับ fenix 7 Sapphire Solar และ fenix 7 / 7S / 7X Pro
 เปิดบน fēnix 7 Sapphire Solar ได้แล้ว (แผนที่ของแอปเอง + TOPO MAP + contour ยังรอทดสอบบนเครื่องจริง) | รุ่นอื่น/Store Beta ดู `../garmin-iq/README.md`
@@ -30,7 +30,7 @@
 |---|---|---|
 | MAP | ซูม 5–80 NM | สลับ `MAP` (TOPO/GARMIN), `PAN MAP` (TOPO), `ORIENTATION`, `NEAREST` |
 | TRACK | วน Parameters → Next Waypoint → Nearest Airport | `START/PAUSE REC`, `FLOWN TRACK`, `NEAREST`, `EXPORT`, `RESET` |
-| HSI | ปัดขึ้น/ลงสลับวงเข็มกับ NAV DATA; UP/DOWN เลื่อน Wpt | `HSI VIEW`, `NEXT WAYPOINT`, `NEAREST` |
+| HSI | ปัดขึ้น/ลงสลับวงเข็มกับ NAV DATA; UP/DOWN เลื่อน Wpt | `HSI VIEW`, `NEXT WAYPOINT`, `DIRECT TO` (สนามบินใกล้ 6 แห่ง + Wpt ในเส้นทาง + นอกเส้นทาง) |
 
 เมนูร่วมมี `IMPORT ROUTE` (รหัสจาก EXPORT > GARMIN), `NIGHT MODE` และ `SYNC DATA` ใช้ BACK จาก TRACK หรือ HSI เพื่อกลับ MAP
 
@@ -57,7 +57,7 @@ BRG เป็นทิศจริงจากเป้าหมายกลั�
 - **วงเข็ม** แสดงหัวเครื่อง เข็ม Course สีชมพู และ CDI จุดละ 1 NM เต็มสเกล ±2 NM พร้อม GS เป้าหมาย ระยะ และ TTG
 - **NAV DATA** ใช้เป้าหมายเดียวกับวงเข็ม แถวบนแสดง DTK / DIST แถวล่างแสดง TRK / ETE ตามด้วย CDI และ TIMER ที่ใช้ร่วมกับ TRACK (สลับได้ทั้งปัดขึ้น/ลง และ Hold UP > `HSI VIEW`)
 - **DTK** คือทิศทางของขาเส้นทางไปยังจุดที่เลือก ส่วน **TRK** คือทิศที่เครื่องเคลื่อนที่จริงเหนือพื้นเมื่อ GS มากกว่า 5 kt ทั้งสองช่องแสดงองศาแม่เหล็ก
-- เมื่อ `IMPORT ROUTE` สำเร็จ HSI จะเคลียร์เป้าหมายสนามบินและจับ Wpt ของ ROUTE อัตโนมัติ เลือก `NEXT WAYPOINT` เพื่อติดตาม ROUTE และใช้ UP/DOWN เลือก waypoint ก่อนหน้าหรือถัดไป เลือก `NEAREST` เพื่อติดตามสนามบินจากตำแหน่งที่เริ่มเลือก
+- เมื่อ `IMPORT ROUTE` สำเร็จ HSI จะเคลียร์เป้าหมายสนามบินและจับ Wpt ของ ROUTE อัตโนมัติ เลือก `NEXT WAYPOINT` เพื่อติดตาม ROUTE และใช้ UP/DOWN เลือก waypoint ก่อนหน้าหรือถัดไป เลือก `DIRECT TO` เพื่อบินตรงจากตำแหน่งปัจจุบันไปสนามบิน/Wpt ใดก็ได้ (Wpt ในเส้นทาง: ถึงแล้วไปต่อตาม ROUTE)
 
 ### NEAREST และ INFO
 
@@ -71,7 +71,8 @@ BRG เป็นทิศจริงจากเป้าหมายกลั�
 
 ## ไฟล์
 ```
-manifest.xml          fenix7 / fenix7pro / fenix7spro / fenix7xpro (USB .prg), Communications + Positioning + Fit
+manifest.xml          fenix 5 Plus / 5X / 6 Pro / 7 / 8 / E / 9 รุ่นที่มีแผนที่ (USB .prg, minApiLevel 3.0.0), Communications + Positioning + Fit
+                      fenix 5 / 5S / 6 / 6S (ไม่มีแผนที่) build ไม่ได้ เพราะใช้ MapTrackView
 gpx-import.html       ตัวแปลง GPX เป็น GARMIN.SET สำหรับการส่งทาง USB
 source/AnfApp.mc      app, ปุ่ม, night mode (nc())
 source/AnfMap.mc      GARMIN MAP (แผนที่ในเครื่อง), หมุด, เส้นทาง, Airspace จุดประ
@@ -87,7 +88,7 @@ resources/            ไอคอน, heli.png / heli_red.png, settings ROUTE
 1. ติดตั้ง **Java (JDK 17 ขึ้นไป)** เช่น Eclipse Temurin และ **VS Code** + extension **Monkey C**
 2. ติดตั้ง **Connect IQ SDK Manager** for Windows (developer.garmin.com/connect-iq/sdk) > login Garmin > SDK ล่าสุด + Devices: รุ่นที่ใช้ (Build for Device)
 3. VS Code: Ctrl+Shift+P > `Monkey C: Verify Installation` ตั้ง `Monkey C: Developer Key Path` ให้ชี้ไปที่คีย์เดิม หากยังไม่มีคีย์ ให้ใช้ `Monkey C: Generate a Developer Key` แล้วเก็บสำรองไว้นอก repo
-4. Open Folder `garmin/` > Ctrl+Shift+P > `Monkey C: Build for Device` > `fenix7` สำหรับ Sapphire Solar หรือ `fenix7pro` สำหรับ 7 Pro > ได้ `.prg`
+4. Open Folder `garmin/` > Ctrl+Shift+P > `Monkey C: Build for Device` > เลือกรุ่น เช่น `fenix7` (Sapphire Solar), `fenix7pro`, `fenix6pro`, `fenix5plus`, `fenix847mm` > ได้ `.prg` (1 ไฟล์ต่อ 1 รุ่น)
 5. เสียบ USB > File Explorer > คัดลอก `.prg` ไป `Internal Storage\GARMIN\Apps\` > ถอดสาย
 6. นาฬิกา: Activities & Apps > AirNavFlow > กดค้าง UP > SYNC DATA
 

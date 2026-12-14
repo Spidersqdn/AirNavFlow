@@ -43,6 +43,7 @@ class AnfTrack {
     var mTrackAirport = null;
     var mHsiAirport = null; // selected airport [ICAO, name, lat, lon, ...]
     var mHsiOrigin = null;  // direct-to leg origin
+    var mHsiRouteIdx = null; // DIRECT TO a route Wpt: its index (cleared when the route moves past it)
     var mNext = 0;          // index of the next waypoint
     var mNextNm = null;
     var mLat = null;        // last position
@@ -72,6 +73,7 @@ class AnfTrack {
         if (route.size() > 0) {
             mHsiAirport = null;
             mHsiOrigin = null;
+            mHsiRouteIdx = null;
             if (mLat != null && mLon != null) {
                 updateNext(mLat, mLon);
             }
@@ -116,6 +118,11 @@ class AnfTrack {
             mNext += 1;
             w = mWpts[mNext];
             d = nm(lat, lon, w[1], w[2]);
+        }
+        if (mHsiRouteIdx != null && mNext != mHsiRouteIdx) {
+            mHsiAirport = null;
+            mHsiOrigin = null;
+            mHsiRouteIdx = null;
         }
         mNextNm = d;
         mNextBrg = brg(lat, lon, w[1], w[2]);
@@ -229,7 +236,7 @@ class AnfTrack {
         mMsg = "RESET";
     }
 
-    // planned route on MAP: purple line + labels for all route waypoints, next waypoint green
+    // planned route on MAP: purple line + purple labels for all route waypoints (SPD 14 DEC)
     function drawWpts(dc, cx, cy, kx, ky, lat0, lon0, shipX, shipY) {
         var sw = dc.getWidth();
         var sh = dc.getHeight();
@@ -241,7 +248,7 @@ class AnfTrack {
             var ox = cx + mapRight(east, north);
             var oy = cy - mapUp(east, north);
             if (ox < -8 || ox > sw + 8 || oy < -8 || oy > sh + 8) { continue; }
-            dc.setColor(nc(Graphics.COLOR_BLUE), Graphics.COLOR_TRANSPARENT);
+            dc.setColor(nc(gPaper ? Graphics.COLOR_DK_BLUE : 0x5555FF), Graphics.COLOR_TRANSPARENT);   // SPD 14 DEC: off-route blue
             dc.fillPolygon([[ox, oy - 8], [ox - 7, oy + 5], [ox + 7, oy + 5]]);
             dc.drawText(ox + 9, oy - 10, Graphics.FONT_XTINY, o[0], Graphics.TEXT_JUSTIFY_LEFT);
         }
@@ -260,7 +267,7 @@ class AnfTrack {
                 dc.drawLine(px, py, qx, qy);
             }
             var onScreen = qx >= -12 && qx <= sw + 12 && qy >= -12 && qy <= sh + 12;
-            dc.setColor(nc(i == mNext ? Graphics.COLOR_GREEN : Graphics.COLOR_PURPLE), Graphics.COLOR_TRANSPARENT);
+            dc.setColor(nc(Graphics.COLOR_PURPLE), Graphics.COLOR_TRANSPARENT);
             if (onScreen) {
                 dc.drawRectangle(qx - 4, qy - 4, 9, 9);
                 dc.drawText(qx + 7, qy - 10, Graphics.FONT_XTINY, w[0], Graphics.TEXT_JUSTIFY_LEFT);
@@ -374,8 +381,21 @@ class AnfTrack {
             if (deg2 % 30 == 0) {
                 var a2 = Math.toRadians(off2);
                 var lbl = deg2 == 0 ? "N" : (deg2 == 90 ? "E" : (deg2 == 180 ? "S" : (deg2 == 270 ? "W" : (deg2 / 10).toString())));
-                dc.setColor(nc(lbl.length() == 1 && deg2 % 90 == 0 ? Graphics.COLOR_RED : Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
-                dc.drawText(cx + (r - 22) * Math.sin(a2), cy - (r - 22) * Math.cos(a2), Graphics.FONT_XTINY, lbl, VC);
+                var cardinal = deg2 % 90 == 0;
+                dc.setColor(nc(cardinal ? Graphics.COLOR_RED : Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+                if (cardinal) {
+                    // N E S W same size as the HSI card (SPD 14 DEC)
+                    var vf = hsiCardFont(true);
+                    var lx2 = cx + (r - 30) * Math.sin(a2);
+                    var ly2 = cy - (r - 30) * Math.cos(a2);
+                    if (vf != null && (dc has :drawAngledText)) {
+                        dc.drawAngledText(lx2, ly2, vf, lbl, VC, 0);
+                    } else {
+                        dc.drawText(lx2, ly2, Graphics.FONT_SMALL, lbl, VC);
+                    }
+                } else {
+                    dc.drawText(cx + (r - 22) * Math.sin(a2), cy - (r - 22) * Math.cos(a2), Graphics.FONT_XTINY, lbl, VC);
+                }
             }
         }
     }
@@ -438,7 +458,7 @@ class AnfTrack {
         var targetNm = mNextNm;
         var targetBrg = mNextBrg;
         var target = mNext < mWpts.size() ? mWpts[mNext] : null;
-        var title = mHdgM == null ? "---°M" : mHdgM.toNumber().format("%03d") + "°M";
+        var title = mHdgM == null ? "---°" : mHdgM.toNumber().format("%03d") + "°";
         if (mPage == TRACK_AIRPORT) {
             target = airport == null ? null : [airport[0], airport[2], airport[3]];
             title = target == null ? "NO AIRPORT" : target[0];
@@ -539,8 +559,12 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :nextWpt) {
             mV.mTrk.mHsiAirport = null;
             mV.mTrk.mHsiOrigin = null;
+            mV.mTrk.mHsiRouteIdx = null;
         } else if (id == :nearest) {
             mV.showNearest();
+            return;
+        } else if (id == :directTo) {
+            anfDirectMenu(mV);
             return;
         } else if (id == :importCode) {
             anfCodePicker(mV);
@@ -590,7 +614,9 @@ function anfMenu(v) {
         m.addItem(new WatchUi.MenuItem("HSI VIEW", v.mHsiDataPage ? "NAV DATA" : "Compass", :toggleHsiView, {}));
         m.addItem(new WatchUi.MenuItem("NEXT WAYPOINT", null, :nextWpt, {}));
     }
-    if (v.mMode == 0 || v.mMode == 3 || v.mMode == 4) {
+    if (v.mMode == 4) {
+        m.addItem(new WatchUi.MenuItem("DIRECT TO", "AD + route + off-route", :directTo, {}));
+    } else if (v.mMode == 0 || v.mMode == 3) {
         m.addItem(new WatchUi.MenuItem("NEAREST", null, :nearest, {}));
     }
     m.addItem(new WatchUi.MenuItem("IMPORT ROUTE", "code from phone", :importCode, {}));
