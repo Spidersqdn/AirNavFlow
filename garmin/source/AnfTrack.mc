@@ -631,6 +631,8 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
 
 function anfMenu(v) {
     var m = new WatchUi.Menu2({ :title => "AirNavFlow" });
+    // SPD 14 DEC: NIGHT MODE first on every page
+    m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
     if (v.mMode == 0 && !gNight) {
         m.addItem(new WatchUi.MenuItem("MAP", v.mAirspaceMap ? "TOPO MAP" : "GARMIN MAP", :toggleMap, {}));
     }
@@ -645,9 +647,11 @@ function anfMenu(v) {
         m.addItem(new WatchUi.MenuItem("ORIENTATION", v.mTrackUp ? "Track Up" : "North Up", :toggleOrient, {}));
         m.addItem(new WatchUi.ToggleMenuItem("FOREST / WATER", "green + blue fill", :cover, gCover, {}));
     }
+    if (v.mMode == 0) {
+        m.addItem(new WatchUi.ToggleMenuItem("FLOWN TRACK", "show on MAP", :toggleRoute, v.mTrk.mRoute, {}));
+    }
     if (v.mMode == 3) {
         m.addItem(new WatchUi.MenuItem(v.mTrk.mOn ? "PAUSE REC" : "START REC", "track log", :toggleRec, {}));
-        m.addItem(new WatchUi.ToggleMenuItem("FLOWN TRACK", "show on MAP", :toggleRoute, v.mTrk.mRoute, {}));
         m.addItem(new WatchUi.ToggleMenuItem("BACK TRACK", "reverse route", :backTrack, v.mTrk.mBack, {}));
     }
     if (v.mMode == 4) {
@@ -659,12 +663,16 @@ function anfMenu(v) {
     } else if (v.mMode == 0 || v.mMode == 3) {
         m.addItem(new WatchUi.MenuItem("NEAREST", null, :nearest, {}));
     }
-    m.addItem(new WatchUi.MenuItem("IMPORT ROUTE", "code from phone", :importCode, {}));
-    m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
+    var navPage = v.mMode == 3 || v.mMode == 4;   // SPD 14 DEC: no IMPORT ROUTE / SYNC DATA on TRACK and HSI
+    if (!navPage) {
+        m.addItem(new WatchUi.MenuItem("IMPORT ROUTE", "code from phone", :importCode, {}));
+    }
     if (v.mMode == 3) {
         m.addItem(new WatchUi.MenuItem("EXPORT", "save to Garmin Connect", :export, {}));
         m.addItem(new WatchUi.MenuItem("RESET", "clear track", :reset, {}));
     }
-    m.addItem(new WatchUi.MenuItem("SYNC DATA", "airports + airspace", :sync, {}));
+    if (!navPage) {
+        m.addItem(new WatchUi.MenuItem("SYNC DATA", "airports + airspace", :sync, {}));
+    }
     WatchUi.pushView(m, new AnfTrackMenuDelegate(v), WatchUi.SLIDE_UP);
 }
