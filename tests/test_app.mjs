@@ -120,6 +120,7 @@ function buildSandbox() {
     parseInt,
     pts: [],
     RWY_INFO: { VTBD: [[{ lat: 13.90, lng: 100.60 }, { lat: 13.92, lng: 100.61 }]] },
+    chartMeta: { sel: '', items: {} },
     APX: { VTCC: ['VTCC', 'CNX', 'เชียงใหม่', 'เชียงใหม่', 18.7714, 98.9628, 1036] },
   };
   vm.createContext(ctx);
@@ -138,7 +139,7 @@ function buildSandbox() {
     'csvCell', 'buildRouteCsv', 'garminSetFile',
     'thinTrack', 'resolveImport', 'parseCsvRoute',
     'chartB64', 'chartOpen', 'chartSha',
-    'chartIcao', 'chartDbPreset', 'chartNtsSet',
+    'chartIcao', 'chartDbPreset', 'chartNtsSet', 'chartPageKey', 'cbHasMap', 'cbMapPage',
     'parseDataTxt', 'latLngToMgrs', 'ddmShort', 'mgrsToLatLng',
   ];
 
@@ -685,4 +686,21 @@ test('eAIP chart ICAO extraction, grid georef preset, and NTS fallback', () => {
   app.chartDbPreset(manual, true);
   assert.equal(manual.gcpAuto, false);
   assert.equal(manual.gcp[0].x, 10);
+});
+
+test('eAIP SHOW jumps from a text / table page to the next page that can sit on the map', () => {
+  const g = [[0, 0, 14, 100], [1, 0, 14, 101], [0, 1, 13, 100]];
+  const x = { key: 'db:eAIP/2026-11-26/VTBD.pdf', aip: true, pages: 5, geo: [null, null, g, null, null], ntsIdx: [null, null, null, null, [1, 1, 13.9, 100.6]] };
+  assert.equal(app.cbMapPage(x, 1), 3);
+  assert.equal(app.cbMapPage(x, 3), 3);
+  assert.equal(app.cbMapPage(x, 4), 5);
+  // wraps round
+  assert.equal(app.cbMapPage({ ...x, ntsIdx: null }, 4), 3);
+  // own SET CHART on a text page counts as a map page
+  app.chartMeta.items['db:eAIP/2026-11-26/VTBD.pdf#p2'] = { gcp: [{}, {}] };
+  assert.equal(app.cbMapPage(x, 1), 2);
+  delete app.chartMeta.items['db:eAIP/2026-11-26/VTBD.pdf#p2'];
+  // no map page at all, or not an eAIP chart: stay
+  assert.equal(app.cbMapPage({ ...x, geo: [], ntsIdx: [] }, 2), 2);
+  assert.equal(app.cbMapPage({ key: 'k', pages: 3 }, 2), 2);
 });
