@@ -78,11 +78,11 @@ class AnfMap extends WatchUi.MapTrackView {
         var offRoute = mFlight.mTrk.mOff as Array<Array>;
         for (var j = 0; j < route.size(); j++) {
             var waypoint = route[j];
-            markers.add(marker(waypoint[0], waypoint[1], waypoint[2]));
+            markers.add(wptMarker(waypoint[0], waypoint[1], waypoint[2], 0));
         }
         for (var k = 0; k < offRoute.size(); k++) {
             var off = offRoute[k];
-            markers.add(marker(off[0], off[1], off[2]));
+            markers.add(wptMarker(off[0], off[1], off[2], 1));
         }
         addAirspaceDots(markers);
         if (markers.size() > 0) { setMapMarker(markers); }
@@ -148,6 +148,14 @@ class AnfMap extends WatchUi.MapTrackView {
     }
 
     private var mIcons = null;   // dot bitmaps P / R / D, loaded once
+    private var mWptIcons = null; // route / off-route Wpt bitmaps, loaded once
+
+    private function wptIcon(kind as Number) {
+        if (mWptIcons == null) {
+            mWptIcons = [WatchUi.loadResource(Rez.Drawables.WptR), WatchUi.loadResource(Rez.Drawables.WptO)];
+        }
+        return mWptIcons[kind];
+    }
 
     private function asIcon(t as String) {
         if (mIcons == null) {
@@ -197,6 +205,14 @@ class AnfMap extends WatchUi.MapTrackView {
 
     private function location(lat as Numeric, lon as Numeric) as Position.Location {
         return new Position.Location({ :latitude => lat, :longitude => lon, :format => :degrees });
+    }
+
+    // SPD 14 DEC: route Wpts purple squares, off-route Wpts blue triangles (kind 0 / 1)
+    private function wptMarker(label as String, lat as Numeric, lon as Numeric, kind as Number) as WatchUi.MapMarker {
+        var pin = new WatchUi.MapMarker(location(lat, lon));
+        pin.setIcon(wptIcon(kind), kind == 0 ? 5 : 7, kind == 0 ? 5 : 8);
+        pin.setLabel(label);
+        return pin;
     }
 
     private function marker(label as String, lat as Numeric, lon as Numeric) as WatchUi.MapMarker {
