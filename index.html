@@ -10964,18 +10964,31 @@ function cbShowSaved(c){
   var k=cbEditSlot&&cbSlots[cbEditSlot].key===c.key?cbEditSlot:cbSlots.dep.key===c.key?'dep':cbSlots.arr.key===c.key?'arr':!cbSlots.dep.key?'dep':!cbSlots.arr.key?'arr':'dep';
   var sl=cbSlots[k];sl.key=c.key;sl.page=c.pages>1?c.page:1;sl.show=true;cbApply(k,true);
 }
+/* eAIP books start with text / table pages (preview only, never on the map): SHOW on such a page jumps to
+   the next page that can sit on the map (grid georef, NOT TO SCALE anchor or own SET CHART), wrapping round */
+function cbHasMap(x,n){
+  if(!x||!x.aip)return true;
+  if(x.geo&&x.geo[n-1]||x.ntsIdx&&x.ntsIdx[n-1])return true;
+  var m=chartMeta.items[chartPageKey(x,n)];return !!(m&&m.gcp&&m.gcp.length>=2);
+}
+function cbMapPage(x,from){
+  var np=(x&&x.pages)||1;if(cbHasMap(x,from))return from;
+  for(var i=1;i<np;i++){var p=(from-1+i)%np+1;if(cbHasMap(x,p))return p;}
+  return from;
+}
+function cbShowOn(k,on){var sl=cbSlots[k];sl.show=on;if(on)sl.page=cbMapPage(cbChart(sl.key),sl.page);cbApply(k,on);}
 ['dep','arr'].forEach(function(k){
   var id=cbId(k);
-  document.getElementById('cb'+id+'Sel').onchange=function(){var sl=cbSlots[k];this.blur();sl.key=this.value;sl.page=1;sl.show=!!this.value;cbApply(k,true);};
+  document.getElementById('cb'+id+'Sel').onchange=function(){var sl=cbSlots[k];this.blur();sl.key=this.value;sl.page=1;cbShowOn(k,!!this.value);};
   document.getElementById('cb'+id+'Prev').onclick=function(){cbStep(k,-1);};
   document.getElementById('cb'+id+'Next').onclick=function(){cbStep(k,1);};
-  document.getElementById('ch'+id+'Sel').onchange=function(){var sl=cbSlots[k];this.blur();sl.key=this.value;sl.page=1;sl.show=!!this.value;cbApply(k,true);};
+  document.getElementById('ch'+id+'Sel').onchange=function(){var sl=cbSlots[k];this.blur();sl.key=this.value;sl.page=1;cbShowOn(k,!!this.value);};
   document.getElementById('ch'+id+'Prev').onclick=function(){cbStep(k,-1);};
   document.getElementById('ch'+id+'Next').onclick=function(){cbStep(k,1);};
-  document.getElementById('ch'+id+'Show').onchange=function(){cbSlots[k].show=this.checked;cbApply(k,this.checked);};
+  document.getElementById('ch'+id+'Show').onchange=function(){cbShowOn(k,this.checked);};
   document.getElementById('ch'+id+'View').onclick=function(){cbEdit(k,false);};
   document.getElementById('ch'+id+'Geo').onclick=function(){cbEdit(k,true);};
-  document.getElementById('cb'+id+'Show').onchange=function(){cbSlots[k].show=this.checked;cbApply(k,this.checked);};
+  document.getElementById('cb'+id+'Show').onchange=function(){cbShowOn(k,this.checked);};
   var opIn=function(){var sl=cbSlots[k];sl.op=+this.value;if(sl.c)sl.c.opacity=sl.op;if(sl.layer)sl.layer.setOpacity(sl.op);
     document.getElementById('cb'+id+'Op').value=document.getElementById('ch'+id+'Op').value=sl.op;cbSave();};
   document.getElementById('cb'+id+'Op').oninput=opIn;document.getElementById('ch'+id+'Op').oninput=opIn;
