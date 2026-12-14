@@ -1,1 +1,19 @@
 project.manifest = manifest.xml
+base.sourcePath = source;source-cover
+base.resourcePath = resources;resources-cover
+
+# fenix 5 Plus / 5X / 6 Pro: too few resource slots for forest/water cells -> lite build (no FOREST / WATER)
+fenix5plus.sourcePath = source;source-lite
+fenix5plus.resourcePath = resources
+fenix5splus.sourcePath = source;source-lite
+fenix5splus.resourcePath = resources
+fenix5xplus.sourcePath = source;source-lite
+fenix5xplus.resourcePath = resources
+fenix5x.sourcePath = source;source-lite
+fenix5x.resourcePath = resources
+fenix6pro.sourcePath = source;source-lite
+fenix6pro.resourcePath = resources
+fenix6spro.sourcePath = source;source-lite
+fenix6spro.resourcePath = resources
+fenix6xpro.sourcePath = source;source-lite
+fenix6xpro.resourcePath = resources

@@ -5,6 +5,7 @@ const LC_CELL = 1;
 const LC_N = 120;
 const LC_M = 2;
 const LC_C = 6;
+const LC_ON = true;
 
 // key row*100+col -> [30" id, 1' id, 3' id] (null = nothing in that level)
 function lcIds() as Dictionary {
