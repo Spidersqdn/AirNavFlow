@@ -84,11 +84,17 @@ class AnfView extends WatchUi.View {
             mStatus = "NO DATA: hold UP to sync";
             return;
         }
-        for (var i = 0; i < n; i++) {
-            var a = Application.Storage.getValue("a" + i);
-            if (a != null) {
-                mAps.add(a);
+        if (!(n instanceof Number)) { mStatus = "DATA ERR: sync again"; return; }
+        try {
+            for (var i = 0; i < n; i++) {
+                var a = Application.Storage.getValue("a" + i);
+                if (a != null) {
+                    mAps.add(a);
+                }
             }
+        } catch (ex) {
+            mAps = [];
+            mStatus = "DATA ERR: sync again";
         }
         mAs = [];
         var ns = Application.Storage.getValue("ns");
@@ -113,6 +119,15 @@ class AnfView extends WatchUi.View {
     }
 
     function onData(code as Number, data as Dictionary or String or Null) as Void {
+        try {
+            onDataSafe(code, data);
+        } catch (ex) {
+            mStatus = "SYNC ERR DATA";
+            WatchUi.requestUpdate();
+        }
+    }
+
+    function onDataSafe(code as Number, data as Dictionary or String or Null) as Void {
         if (code == 200 && data instanceof Dictionary && data["ap"] instanceof Array) {
             var list = data["ap"];
             // one Storage key per airport keeps each value small

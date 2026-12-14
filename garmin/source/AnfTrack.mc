@@ -249,6 +249,16 @@ class AnfTrack {
         mMsg = "SAVED > GARMIN CONNECT";
     }
 
+    // app closing: stop + save the FIT session (never throws)
+    function finish() {
+        if (mSession == null) { return; }
+        try {
+            if (mSession.isRecording()) { mSec = seconds(); mOn = false; mSession.stop(); }
+            mSession.save();
+        } catch (ex) { }
+        mSession = null;
+    }
+
     function reset() {
         if (mSession != null) {
             if (mSession.isRecording()) { mSession.stop(); }
