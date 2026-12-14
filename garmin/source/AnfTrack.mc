@@ -541,6 +541,15 @@ class AnfTrack {
         if (nt != null) {
             dc.setColor(nc(Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, utcTop, Graphics.FONT_XTINY, nt, Graphics.TEXT_JUSTIFY_CENTER);
+            // the word UTC moves below the time (SPD 14 DEC), REC dot beside it
+            var ft = mMsg.equals("") ? "UTC" : mMsg;   // a short message (e.g. saved) still shows here
+            dc.setColor(nc(mMsg.equals("") ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, footer, Graphics.FONT_XTINY, ft, VC);
+            if (mOn) {
+                dc.setColor(nc(Graphics.COLOR_RED), Graphics.COLOR_TRANSPARENT);
+                dc.fillCircle(cx - dc.getTextWidthInPixels(ft, Graphics.FONT_XTINY) / 2 - 8, footer, 4);
+            }
+            return;
         }
 
         // REC / message footer
