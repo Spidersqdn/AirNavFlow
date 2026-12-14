@@ -177,11 +177,31 @@ class AnfBase {
         }
     }
 
+    private var mVMinLat as Float = 0.0;
+    private var mVMaxLat as Float = 0.0;
+    private var mVMinLon as Float = 0.0;
+    private var mVMaxLon as Float = 0.0;
+    private var mVOx as Float = 0.0;
+    private var mVOy as Float = 0.0;
+    private var mVAx as Float = 0.0;
+    private var mVBx as Float = 0.0;
+    private var mVAy as Float = 0.0;
+    private var mVBy as Float = 0.0;
+
     // 500 ft contours (level in hundreds of ft). 500 ft lines only up to 20 NM range, 1000 ft up to 40 NM.
     private function contours(dc, lat as Numeric, lon as Numeric, half as Float, halfLon as Float,
-                              minLat as Float, maxLat as Float, minLon as Float, maxLon as Float,
-                              ox as Float, oy as Float, ax as Float, bx as Float, ay as Float, by as Float,
                               rng as Number) as Void {
+        // view transform from members (fenix 5/6: at most 9 arguments per method)
+        var minLat = mVMinLat;
+        var maxLat = mVMaxLat;
+        var minLon = mVMinLon;
+        var maxLon = mVMaxLon;
+        var ox = mVOx;
+        var oy = mVOy;
+        var ax = mVAx;
+        var bx = mVBx;
+        var ay = mVAy;
+        var by = mVBy;
         var fr = (lat - BM_LAT0) / CE_CELL;
         var fc = (lon - BM_LON0) / CE_CELL;
         var cr = fr.toNumber();
@@ -280,9 +300,20 @@ class AnfBase {
         var ox = (cx - lon1000 * ax - lat1000 * bx).toFloat();
         var oy = (cy - lon1000 * ay - lat1000 * by).toFloat();
 
+        mVMinLat = minLat;
+        mVMaxLat = maxLat;
+        mVMinLon = minLon;
+        mVMaxLon = maxLon;
+        mVOx = ox;
+        mVOy = oy;
+        mVAx = ax;
+        mVBx = bx;
+        mVAy = ay;
+        mVBy = by;
+
         var detail = rng <= 40;          // roads + province lines + contours only up to 40 NM
         if (detail) {
-            contours(dc, lat, lon, half, halfLon, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by, rng);
+            contours(dc, lat, lon, half, halfLon, rng);
         } else {
             mECells = {};
         }
@@ -298,30 +329,39 @@ class AnfBase {
             if (d == false || d == null) { continue; }
             if (gPaper) {
                 if (detail) {
-                    layer(dc, d, "p", 0xAAAAAA, 1, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
-                    layer(dc, d, "r", 0xDD4400, 2, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
+                    layer(dc, d, "p", 0xAAAAAA, 1);
+                    layer(dc, d, "r", 0xDD4400, 2);
                 }
-                layer(dc, d, "v", 0x00AAFF, 3, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
-                layer(dc, d, "k", 0x00AAFF, 2, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
-                layer(dc, d, "c", 0x0055AA, 2, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
-                layer(dc, d, "b", 0xAA00AA, 3, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
+                layer(dc, d, "v", 0x00AAFF, 3);
+                layer(dc, d, "k", 0x00AAFF, 2);
+                layer(dc, d, "c", 0x0055AA, 2);
+                layer(dc, d, "b", 0xAA00AA, 3);
             } else {
                 if (detail) {
-                    layer(dc, d, "p", Graphics.COLOR_DK_GRAY, 1, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
-                    layer(dc, d, "r", 0xAA5500, 1, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
+                    layer(dc, d, "p", Graphics.COLOR_DK_GRAY, 1);
+                    layer(dc, d, "r", 0xAA5500, 1);
                 }
-                layer(dc, d, "v", 0x0055AA, 1, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
-                layer(dc, d, "k", 0x0055AA, 1, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
-                layer(dc, d, "c", 0x55AAFF, 1, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
-                layer(dc, d, "b", Graphics.COLOR_LT_GRAY, 1, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by);
+                layer(dc, d, "v", 0x0055AA, 1);
+                layer(dc, d, "k", 0x0055AA, 1);
+                layer(dc, d, "c", 0x55AAFF, 1);
+                layer(dc, d, "b", Graphics.COLOR_LT_GRAY, 1);
             }
-            towns(dc, d, minLat, maxLat, minLon, maxLon, ox, oy, ax, bx, ay, by, rng);
+            towns(dc, d, rng);
         }
     }
 
-    private function layer(dc, d as Dictionary, key as String, color as Number, pen as Number,
-                           minLat as Float, maxLat as Float, minLon as Float, maxLon as Float,
-                           ox as Float, oy as Float, ax as Float, bx as Float, ay as Float, by as Float) as Void {
+    private function layer(dc, d as Dictionary, key as String, color as Number, pen as Number) as Void {
+        // view transform from members (fenix 5/6: at most 9 arguments per method)
+        var minLat = mVMinLat;
+        var maxLat = mVMaxLat;
+        var minLon = mVMinLon;
+        var maxLon = mVMaxLon;
+        var ox = mVOx;
+        var oy = mVOy;
+        var ax = mVAx;
+        var bx = mVBx;
+        var ay = mVAy;
+        var by = mVBy;
         if (mOps >= MAX_BM_OPS) { return; }
         var lines = d.get(key);
         if (lines == null) { return; }
@@ -355,10 +395,18 @@ class AnfBase {
     }
 
     // towns: bigger range -> only bigger towns (Natural Earth scalerank)
-    private function towns(dc, d as Dictionary,
-                           minLat as Float, maxLat as Float, minLon as Float, maxLon as Float,
-                           ox as Float, oy as Float, ax as Float, bx as Float, ay as Float, by as Float,
-                           rng as Number) as Void {
+    private function towns(dc, d as Dictionary, rng as Number) as Void {
+        // view transform from members (fenix 5/6: at most 9 arguments per method)
+        var minLat = mVMinLat;
+        var maxLat = mVMaxLat;
+        var minLon = mVMinLon;
+        var maxLon = mVMaxLon;
+        var ox = mVOx;
+        var oy = mVOy;
+        var ax = mVAx;
+        var bx = mVBx;
+        var ay = mVAy;
+        var by = mVBy;
         var t = d.get("t");
         if (t == null) { return; }
         var maxRank = rng <= 10 ? 8 : (rng <= 20 ? 7 : (rng <= 40 ? 5 : 3));
