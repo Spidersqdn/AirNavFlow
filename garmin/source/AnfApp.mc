@@ -51,11 +51,18 @@ class AnfApp extends Application.AppBase {
         gNight = n != null && n;
         var pv = Application.Storage.getValue("paper"); gPaperOn = (pv == null) ? true : (pv == true);
         var cv = Application.Storage.getValue("cover"); gCover = (cv == null) ? true : (cv == true);
+        loadQnh();
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPos));
     }
 
     function onStop(state) {
+        finish();
         Position.enableLocationEvents(Position.LOCATION_DISABLE, method(:onPos));
+    }
+
+    // save the REC session so the FIT file is not lost when the app closes
+    function finish() {
+        if (mView != null) { mView.mTrk.finish(); }
     }
 
     function onPos(info as Position.Info) as Void {
@@ -67,8 +74,12 @@ class AnfApp extends Application.AppBase {
     // ROUTE pasted in Garmin Connect > Connect IQ apps > AirNavFlow > Settings
     function onSettingsChanged() {
         if (mView != null) {
-            mView.mTrk.loadRoute();
-            mView.refreshMapOverlays();
+            try {
+                mView.mTrk.loadRoute();
+                mView.refreshMapOverlays();
+            } catch (ex) {
+                mView.mStatus = "ROUTE ERR";
+            }
             WatchUi.requestUpdate();
         }
     }
@@ -181,7 +192,10 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         if (mV.mMode != 0) { mV.showMap(); return true; }
         if (mV.exitMapBrowse()) { return true; }
         if (mV.closePick()) { return true; }
-        return mV.exitTopoPan();
+        if (mV.exitTopoPan()) { return true; }
+        // last BACK: confirm so a stray press does not stop GPS and REC
+        WatchUi.pushView(new WatchUi.Confirmation("EXIT APP?"), new AnfExitDelegate(), WatchUi.SLIDE_IMMEDIATE);
+        return true;
     }
 
     // Handle physical keys here so a mapped swipe can reach onSwipe.
@@ -204,6 +218,17 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     // hold UP (MENU) on any page: NIGHT MODE, SYNC DATA (+ EXPORT / RESET on the TRACK page)
     function onMenu() {
         anfMenu(mV);
+        return true;
+    }
+}
+
+class AnfExitDelegate extends WatchUi.ConfirmationDelegate {
+    function initialize() { ConfirmationDelegate.initialize(); }
+    function onResponse(response) {
+        if (response == WatchUi.CONFIRM_YES) {
+            (Application.getApp() as AnfApp).finish();
+            System.exit();
+        }
         return true;
     }
 }

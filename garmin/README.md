@@ -66,8 +66,11 @@ BRG เป็นทิศจริงจากเป้าหมายกลั�
 - เปิดจาก HSI หรือ TRACK หน้า Nearest Airport แล้วเลือกสนามบิน จะกลับหน้าที่เปิดมาและใช้สนามบินนั้นเป็นเป้าหมาย กด BACK เพื่อยกเลิก
 - เปิดจาก MAP หรือ TRACK อีกสองหน้าแล้วเลือกสนามบิน จะเห็นหน้า **INFO** แบบ 3 แถวใหญ่ 2 บรรทัด (สไตล์เดียวกับ NEAREST แยกแต่ละ RWY ชัดเจน ลาก/ปัดหรือกด UP/DOWN เลื่อนได้) แสดงชื่อ ทิศ ระยะ ELEV, RWY, TWR และเครื่องช่วยเดินอากาศ กด BACK เพื่อกลับรายการ และกดอีกครั้งเพื่อกลับหน้าเดิม
 
+**ออกจากแอป / RESUME FLIGHT:** BACK หน้าสุดท้ายถาม `EXIT APP?` | ปิดแอปแล้ว REC ถูก save เป็น FIT อัตโนมัติ | ระหว่างบิน (REC / มีเป้าหมาย / ROUTE เริ่มแล้ว) แอปเก็บ snapshot ทุก 30 วินาที (เป้าหมาย, Wpt ถัดไป, เวลา, ระยะ, เส้นทางที่บิน 150 จุดล่าสุด) เปิดแอปใหม่ภายใน 6 ชม. จะถาม `RESUME FLIGHT?` (YES = ต่อ, REC เริ่ม session ใหม่ | NO = ลบ) ช่วงที่แอปปิดไม่มี GPS | SAVE / RESET ลบ snapshot
+**NO GPS:** แถบแดงบน MAP/TRACK/HSI เมื่อไม่มี fix เกิน 10 วินาที พร้อมเวลาตั้งแต่ fix ล่าสุด
+**DATA OLD / BATT:** ข้อมูล SYNC เก่ากว่า 28 วัน (1 AIRAC) แถบสถานะเป็นสีส้ม `DATA OLD xxd: SYNC` + toast ตอนเปิดแอป | แบต < 20% แถบส้ม `BATT xx%` บน MAP/TRACK/HSI
 **Night mode:** ทุกหน้าเป็นโทนแดง 3 ระดับบนพื้นดำ (แผนที่เป็นพื้นดำเสมอ, จำค่าไว้) | Wpt ถัดไปเปลี่ยนเองเมื่อเข้าใกล้ 0.5 NM
-**ทิศ:** NEAREST/INFO = °T, HDG/Radial = °M (MAG_VAR 0.6°W คงที่ [Unverified]) | BARO ALT ไม่ได้ตั้ง QNH
+**ทิศ:** NEAREST/INFO = °T, HDG/Radial = °M (MAG_VAR 0.6°W คงที่ [Unverified]) | ALT: Hold UP บน TRACK/HSI > `ALTIMETER SET` > `AUTO` (ความสูงของนาฬิกา auto-calibrate แบบเดิม) หรือ `MANUAL` = หน้า QNH (ค่าเริ่มต้นคำนวณจากความสูง AUTO ตอนนั้น) (`QNH hPa` / `<1009>` / `ALT FT` สด) UP/ปัดลง/แตะขวา +1, DOWN/ปัดขึ้น/แตะซ้าย −1, START = ตั้ง, BACK = ออก (950–1050 hPa, สูตร ISA จาก ambientPressure, ช่อง TRACK แสดง `ALT Q1009`, จำค่าไว้)
 
 ## ไฟล์
 ```
@@ -77,6 +80,7 @@ gpx-import.html       ตัวแปลง GPX เป็น GARMIN.SET สำ�
 source/AnfApp.mc      app, ปุ่ม, night mode (nc())
 source/AnfMap.mc      GARMIN MAP (แผนที่ในเครื่อง), หมุด, เส้นทาง, Airspace จุดประ
 source/AnfBase.mc     แผนที่ของแอปเอง (วาดจาก resources/basemap/ + resources-cover/landcover/)
+source/AnfQnh.mc      QNH picker + ความสูงจากความกดอากาศ
 source/AnfView.mc     AIRSPACE MAP / NEAREST / INFO, SYNC, แตะจุด
 source/AnfTrack.mc    TRACK, เส้นทางจาก Settings, เมนู
 source/AnfHsi.mc      HSI
