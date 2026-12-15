@@ -87,11 +87,11 @@ class AnfQnhView extends WatchUi.View {
         dc.clear();
         dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, h * 0.14, Graphics.FONT_XTINY, "QNH hPa", c);
-        dc.drawText(cx, h * 0.25, Graphics.FONT_XTINY, "\u25B2", c);
+        dc.drawText(cx, h * 0.25, Graphics.FONT_XTINY, "UP +1", c);
         dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, h * 0.38, Graphics.FONT_NUMBER_MEDIUM, mQ == null ? "AUTO" : mQ.toString(), c);
         dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.52, Graphics.FONT_XTINY, "\u25BC", c);
+        dc.drawText(cx, h * 0.52, Graphics.FONT_XTINY, "DOWN -1", c);
         dc.drawLine(w * 0.2, h * 0.59, w * 0.8, h * 0.59);
         var a = liveAlt();
         dc.drawText(cx, h * 0.65, Graphics.FONT_XTINY, mQ == null ? "ALT (AUTO) FT" : "ALT FT", c);
