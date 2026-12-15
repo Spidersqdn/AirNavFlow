@@ -100,7 +100,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     function onSelect() {
         if (mV.isBrowsingMap()) { return false; }
-        if (mV.isTopoPanning()) { return true; }
+        if (mV.isTopoPanning()) { mV.cycleTopoPan(); return true; }
         if (mV.mMode == 1) { mV.openAirport(mV.mSel); return true; }
         if (mV.mMode == 2) { return true; }
         mV.movePage(1);

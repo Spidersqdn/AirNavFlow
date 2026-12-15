@@ -63,6 +63,7 @@ class AnfView extends WatchUi.View {
     var mPanLat = 0.0;  // TOPO MAP pan offset (deg)
     var mPanLon = 0.0;
     var mTopoPanMode = false;  // explicit PAN mode entered from Hold UP menu
+    var mTopoPanTool = 0;      // in PAN mode, START cycles UP/DOWN: 0 ZOOM, 1 UP/DN, 2 L/R
     var mAirspaceMap = true;   // MAP opens with the app's own map (base map + airspace); menu GARMIN MAP = device map
     var mFixMs = null;         // System.getTimer() of the last usable GPS fix
     var mResumeAsked = false;
@@ -335,9 +336,16 @@ class AnfView extends WatchUi.View {
                 return;
             }
             mTopoPanMode = true;
+            mTopoPanTool = 0;
             mPick = null;
             WatchUi.requestUpdate();
         }
+    }
+
+    function cycleTopoPan() as Void {
+        if (!isTopoPanning()) { return; }
+        mTopoPanTool = (mTopoPanTool + 1) % 3;
+        WatchUi.requestUpdate();
     }
 
     function panTopo(dx, dy) as Void {
@@ -354,6 +362,7 @@ class AnfView extends WatchUi.View {
     function exitTopoPan() as Boolean {
         if (!mTopoPanMode && !isTopoPanned()) { return false; }
         mTopoPanMode = false;
+        mTopoPanTool = 0;
         mPanLat = 0.0;
         mPanLon = 0.0;
         mPick = null;
@@ -481,6 +490,14 @@ class AnfView extends WatchUi.View {
             if (mGRange >= GMAP_RANGES.size()) { mGRange = GMAP_RANGES.size() - 1; }
             if (mGarminMap != null) { mGarminMap.setRange(); }
         } else if (mMode == 0) {
+            if (mTopoPanMode && mTopoPanTool == 1) {
+                panTopo(0, -dir * 40);
+                return;
+            }
+            if (mTopoPanMode && mTopoPanTool == 2) {
+                panTopo(-dir * 40, 0);
+                return;
+            }
             mRange = mRange + dir;
             if (mRange < 0) { mRange = 0; }
             if (mRange >= RANGES.size()) { mRange = RANGES.size() - 1; }
@@ -646,8 +663,9 @@ class AnfView extends WatchUi.View {
             dc.setColor(nc(Graphics.COLOR_RED), Graphics.COLOR_TRANSPARENT);
             dc.drawLine(cx - 6, screenCy, cx + 6, screenCy);
             dc.drawLine(cx, screenCy - 6, cx, screenCy + 6);
+            var panLabel = mTopoPanTool == 0 ? "ZOOM" : (mTopoPanTool == 1 ? "UP/DN" : "L/R");
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-            dc.drawText(cx, h - 24, Graphics.FONT_XTINY, "PAN  BACK=EXIT", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(cx, h - 24, Graphics.FONT_XTINY, "PAN:" + panLabel + "  BACK", Graphics.TEXT_JUSTIFY_CENTER);
         }
 
         drawNorth(dc, cx, screenCy);
