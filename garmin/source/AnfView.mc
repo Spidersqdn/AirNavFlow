@@ -14,7 +14,7 @@ const ANF_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin-airports.js
 const NM_R = 3440.065;
 const RANGES = [5, 10, 20, 40, 80];
 const GMAP_RANGES = [0.01, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 40, 80];   // GARMIN MAP also zooms in close (SPD 14 DEC)
-const N_NEAR = 6;
+const N_NEAR = 10;
 
 const NEAR_VISIBLE = 3;
 const NEAR_ROW_FRACTION = 0.255;
