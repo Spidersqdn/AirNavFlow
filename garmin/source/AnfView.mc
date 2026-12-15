@@ -5,6 +5,8 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
 import Toybox.Position;
+import Toybox.Time;
+import Toybox.Time.Gregorian;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
@@ -25,6 +27,9 @@ var gMapCos = 1.0;
 var gMapSin = 0.0;
 function mapRight(east, north) { return east * gMapCos - north * gMapSin; }
 function mapUp(east, north) { return east * gMapSin + north * gMapCos; }
+
+const DATA_OLD_DAYS = 28;   // one AIRAC cycle
+const BATT_LOW = 20;        // % battery banner
 
 class AnfView extends WatchUi.View {
     var mAps = [];      // [icao, name, lat, lon, elev, [[key, value], ...]]
@@ -81,6 +86,7 @@ class AnfView extends WatchUi.View {
 
     // first tick after start: offer to continue the last flight
     function askResume() as Void {
+        if (dataOld() && WatchUi has :showToast) { WatchUi.showToast("DATA OLD: SYNC", {}); }
         var r = mTrk.readResume();
         if (r == null) { return; }
         WatchUi.pushView(new WatchUi.Confirmation("RESUME FLIGHT?"), new AnfResumeDelegate(self, r), WatchUi.SLIDE_IMMEDIATE);
@@ -89,6 +95,35 @@ class AnfView extends WatchUi.View {
     // no position or none for > 10 s
     function gpsLost() {
         return mFixMs == null || System.getTimer() - mFixMs > 10000;
+    }
+
+    // days since the synced data date "YYYY-MM-DD" (null if unknown)
+    function dataAgeDays() {
+        try {
+            if (!(mStamp instanceof String) || mStamp.length() < 10) { return null; }
+            var t = Gregorian.moment({ :year => mStamp.substring(0, 4).toNumber(),
+                :month => mStamp.substring(5, 7).toNumber(), :day => mStamp.substring(8, 10).toNumber(),
+                :hour => 0, :minute => 0, :second => 0 });
+            return (Time.now().value() - t.value()) / 86400;
+        } catch (ex) { return null; }
+    }
+
+    function dataOld() {
+        var d = dataAgeDays();
+        return d != null && d > DATA_OLD_DAYS;
+    }
+
+    // alerts on MAP/TRACK/HSI: NO GPS (top), low battery (below)
+    function drawAlerts(dc) {
+        drawNoGps(dc);
+        var b = System.getSystemStats().battery;
+        if (b != null && b < BATT_LOW) {
+            var w = dc.getWidth();
+            dc.setColor(nc(Graphics.COLOR_ORANGE), Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(w / 2 - 45, 56, 90, 22);
+            dc.setColor(nc(Graphics.COLOR_BLACK), Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, 54, Graphics.FONT_XTINY, "BATT " + b.toNumber() + "%", Graphics.TEXT_JUSTIFY_CENTER);
+        }
     }
 
     function drawNoGps(dc) {
@@ -480,7 +515,7 @@ class AnfView extends WatchUi.View {
             if (mHsiDataPage) { drawHsiData(dc, mTrk, mHdg); }
             else { drawHsi(dc, mTrk, mHdg); }
         }
-        if (mMode == 0 || mMode == 3 || mMode == 4) { drawNoGps(dc); }
+        if (mMode == 0 || mMode == 3 || mMode == 4) { drawAlerts(dc); }
     }
 
     function drawNorth(dc, cx, scy) {
@@ -961,8 +996,9 @@ class AnfView extends WatchUi.View {
 
     function drawStatus(dc) {
         var t = mStatus;
-        if (t.equals("") && mStamp != null) { t = "DATA " + mStamp; }
-        dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
+        var old = dataOld();
+        if (t.equals("") && mStamp != null) { t = old ? "DATA OLD " + dataAgeDays() + "d: SYNC" : "DATA " + mStamp; }
+        dc.setColor(nc(old ? Graphics.COLOR_ORANGE : Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
         dc.drawText(dc.getWidth() / 2, dc.getHeight() - 30, Graphics.FONT_XTINY, t, Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
