@@ -58,6 +58,8 @@ class AnfView extends WatchUi.View {
     var mPanLon = 0.0;
     var mTopoPanMode = false;  // explicit PAN mode entered from Hold UP menu
     var mAirspaceMap = true;   // MAP opens with the app's own map (base map + airspace); menu GARMIN MAP = device map
+    var mFixMs = null;         // System.getTimer() of the last usable GPS fix
+    var mResumeAsked = false;
     private var mBase = null;  // AnfBase vector base map
     private var mGarminMap as AnfMap or Null;
 
@@ -71,9 +73,33 @@ class AnfView extends WatchUi.View {
     }
 
     function onTick() as Void {
+        if (!mResumeAsked) { mResumeAsked = true; askResume(); }
         mTrk.tick();
         mBlink = !mBlink;
         if ((mMode == 0 && !usesGarminMap()) || mMode == 3 || mMode == 4) { WatchUi.requestUpdate(); }
+    }
+
+    // first tick after start: offer to continue the last flight
+    function askResume() as Void {
+        var r = mTrk.readResume();
+        if (r == null) { return; }
+        WatchUi.pushView(new WatchUi.Confirmation("RESUME FLIGHT?"), new AnfResumeDelegate(self, r), WatchUi.SLIDE_IMMEDIATE);
+    }
+
+    // no position or none for > 10 s
+    function gpsLost() {
+        return mFixMs == null || System.getTimer() - mFixMs > 10000;
+    }
+
+    function drawNoGps(dc) {
+        if (!gpsLost()) { return; }
+        var w = dc.getWidth();
+        var txt = "NO GPS";
+        if (mFixMs != null) { txt += " " + ((System.getTimer() - mFixMs) / 1000) + "s"; }
+        dc.setColor(nc(Graphics.COLOR_RED), Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(w / 2 - 55, 28, 110, 26);
+        dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, 28, Graphics.FONT_XTINY, txt, Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     // ---------- data ----------
@@ -156,6 +182,9 @@ class AnfView extends WatchUi.View {
 
     // ---------- position ----------
     function setPos(info as Position.Info) as Void {
+        if (info.position != null && info.accuracy != null && info.accuracy >= Position.QUALITY_POOR) {
+            mFixMs = System.getTimer();
+        }
         if (info.position != null) {
             var d = info.position.toDegrees();
             mLat = d[0];
@@ -451,6 +480,7 @@ class AnfView extends WatchUi.View {
             if (mHsiDataPage) { drawHsiData(dc, mTrk, mHdg); }
             else { drawHsi(dc, mTrk, mHdg); }
         }
+        if (mMode == 0 || mMode == 3 || mMode == 4) { drawNoGps(dc); }
     }
 
     function drawNorth(dc, cx, scy) {
@@ -934,5 +964,18 @@ class AnfView extends WatchUi.View {
         if (t.equals("") && mStamp != null) { t = "DATA " + mStamp; }
         dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
         dc.drawText(dc.getWidth() / 2, dc.getHeight() - 30, Graphics.FONT_XTINY, t, Graphics.TEXT_JUSTIFY_CENTER);
+    }
+}
+
+// RESUME FLIGHT? YES = restore the saved flight, NO = start fresh (snapshot deleted)
+class AnfResumeDelegate extends WatchUi.ConfirmationDelegate {
+    var mV;
+    var mR;
+    function initialize(v, r) { ConfirmationDelegate.initialize(); mV = v; mR = r; }
+    function onResponse(response) {
+        if (response == WatchUi.CONFIRM_YES) { mV.mTrk.applyResume(mR); }
+        else { mV.mTrk.clearResume(); }
+        WatchUi.requestUpdate();
+        return true;
     }
 }

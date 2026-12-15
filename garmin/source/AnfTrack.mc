@@ -15,6 +15,9 @@ import Toybox.Time.Gregorian;
 import Toybox.WatchUi;
 
 const MAX_PATH = 600;
+const RESUME_EVERY_MS = 30000;   // snapshot every 30 s with a GPS fix
+const RESUME_MAX_S = 21600;      // offer RESUME FLIGHT for 6 h
+const RESUME_PATH = 150;         // flown-path points kept in the snapshot
 const MAG_VAR = -0.6;   // deg, + = East. Central Thailand ~0.6 W [Unverified: check current AIP/WMM]
 
 const TRACK_PARAMETERS = 0;
@@ -51,6 +54,7 @@ class AnfTrack {
     var mNextBrg = null;    // degrees true
 
     var mBack = false;      // route flown in reverse (BACK TRACK)
+    var mSaveMs = null;     // System.getTimer() of the last "resume" snapshot
 
     function initialize() {
         loadRoute();
@@ -181,6 +185,10 @@ class AnfTrack {
             mAltFt = info.altitude * 3.28084;
         }
         updateNext(lat, lon);
+        if (lat != null) {
+            var now = System.getTimer();
+            if (hasFlight() && (mSaveMs == null || now - mSaveMs > RESUME_EVERY_MS)) { saveResume(); }
+        }
         if (!mOn || lat == null) { return; }
         if (mPrev == null) {
             mPrev = [lat, lon];
@@ -246,11 +254,61 @@ class AnfTrack {
         if (mSession.isRecording()) { mSec = seconds(); mOn = false; mSession.stop(); }
         mSession.save();
         mSession = null;
+        clearResume();
         mMsg = "SAVED > GARMIN CONNECT";
+    }
+
+    // ---------- RESUME FLIGHT (SPD 14 DEC): small snapshot in Storage "resume" ----------
+    // [epoch s, lat, lon, target airport, origin, route idx, next, back, seconds, dist NM, recording, path tail]
+    function saveResume() {
+        mSaveMs = System.getTimer();
+        try {
+            var tail = mPath.size() > RESUME_PATH ? mPath.slice(mPath.size() - RESUME_PATH, null) : mPath;
+            Application.Storage.setValue("resume", [Time.now().value(), mLat, mLon,
+                mHsiAirport, mHsiOrigin, mHsiRouteIdx, mNext, mBack, seconds(), mDist, mOn, tail]);
+        } catch (ex) { }
+    }
+
+    // something worth resuming: REC running / paused session, a target, or a route already started
+    function hasFlight() {
+        return mSession != null || mHsiAirport != null || mNext > 0;
+    }
+
+    // valid snapshot younger than RESUME_MAX_S, else null (bad data is deleted, never throws)
+    function readResume() {
+        try {
+            var r = Application.Storage.getValue("resume");
+            if (r instanceof Array && r.size() == 12 && r[0] instanceof Number
+                && Time.now().value() - r[0] < RESUME_MAX_S) { return r; }
+        } catch (ex) { }
+        clearResume();
+        return null;
+    }
+
+    function clearResume() {
+        try { Application.Storage.deleteValue("resume"); } catch (ex) { }
+    }
+
+    // put the saved flight back: target, route position, timer, distance, flown path; REC restarts as a new session
+    function applyResume(r) {
+        try {
+            if (r[3] instanceof Array) { mHsiAirport = r[3]; mHsiOrigin = r[4]; }
+            if (r[5] instanceof Number && r[5] < mWpts.size()) { mHsiRouteIdx = r[5]; }
+            if (r[6] instanceof Number && r[6] < mWpts.size()) { mNext = r[6]; }
+            if (r[8] instanceof Number) { mSec = r[8]; }
+            if (r[9] instanceof Float || r[9] instanceof Number) { mDist = r[9].toFloat(); }
+            if (r[11] instanceof Array) { mPath = r[11]; }
+            if (r[10] == true && !mOn) { toggle(); }
+            updateNext(mLat, mLon);
+            mMsg = "RESUMED";
+        } catch (ex) {
+            mMsg = "RESUME ERR";
+        }
     }
 
     // app closing: stop + save the FIT session (never throws)
     function finish() {
+        if (hasFlight()) { saveResume(); }
         if (mSession == null) { return; }
         try {
             if (mSession.isRecording()) { mSec = seconds(); mOn = false; mSession.stop(); }
@@ -265,6 +323,7 @@ class AnfTrack {
             mSession.discard();
             mSession = null;
         }
+        clearResume();
         mOn = false;
         mDist = 0.0;
         mSec = 0;
