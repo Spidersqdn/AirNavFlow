@@ -30,7 +30,7 @@
 |---|---|---|
 | MAP | ซูม 5–80 NM | สลับ `MAP` (TOPO/GARMIN), `PAN MAP` (TOPO), `ORIENTATION`, `FLOWN TRACK`, `NEAREST` |
 | TRACK | วน Parameters → Next Waypoint → Nearest Airport | `START/PAUSE REC`, `BACK TRACK` (กลับลำดับเส้นทาง กดซ้ำ = กลับเดิม), `NEAREST`, `EXPORT`, `RESET` |
-| HSI | ปัดขึ้น/ลงสลับวงเข็มกับ NAV DATA; UP/DOWN เลื่อน Wpt | `HSI VIEW`, `NEXT WAYPOINT`, `DIRECT TO` (สนามบินใกล้ 6 แห่ง + Wpt ในเส้นทาง + นอกเส้นทาง) |
+| HSI | ปัดขึ้น/ลงสลับวงเข็มกับ NAV DATA; UP/DOWN เลื่อน Wpt | `HSI VIEW`, `NEXT WAYPOINT`, `DIRECT TO` (`NEAREST` 10 แห่ง / `WAYPOINT` จาก ROUTE / `AIRPORT` คีย์ ICAO 4 ตัว) |
 
 เมนูร่วมมี `IMPORT ROUTE` (รหัสจาก EXPORT > GARMIN), `NIGHT MODE` และ `SYNC DATA` ใช้ BACK จาก TRACK หรือ HSI เพื่อกลับ MAP
 
@@ -61,7 +61,7 @@ BRG เป็นทิศจริงจากเป้าหมายกลั�
 
 ### NEAREST และ INFO
 
-กด **UP ค้าง → NEAREST** เพื่อดูสนามบินใกล้สุด 6 แห่ง เรียงตามระยะ แต่ละแถวแสดงรหัส ระยะ NM ทิศ °T และชื่อสนามบิน ลากขึ้นลงเพื่อเลื่อน แตะแถวหรือกด UP/DOWN แล้วกด START เพื่อเลือก
+กด **UP ค้าง → NEAREST** เพื่อดูสนามบินใกล้สุด 10 แห่ง เรียงตามระยะ แต่ละแถวแสดงรหัส ระยะ NM ทิศ °T และชื่อสนามบิน ลากขึ้นลงเพื่อเลื่อน แตะแถวหรือกด UP/DOWN แล้วกด START เพื่อเลือก
 
 - เปิดจาก HSI หรือ TRACK หน้า Nearest Airport แล้วเลือกสนามบิน จะกลับหน้าที่เปิดมาและใช้สนามบินนั้นเป็นเป้าหมาย กด BACK เพื่อยกเลิก
 - เปิดจาก MAP หรือ TRACK อีกสองหน้าแล้วเลือกสนามบิน จะเห็นหน้า **INFO** แบบ 3 แถวใหญ่ 2 บรรทัด (สไตล์เดียวกับ NEAREST แยกแต่ละ RWY ชัดเจน ลาก/ปัดหรือกด UP/DOWN เลื่อนได้) แสดงชื่อ ทิศ ระยะ ELEV, RWY, TWR และเครื่องช่วยเดินอากาศ กด BACK เพื่อกลับรายการ และกดอีกครั้งเพื่อกลับหน้าเดิม

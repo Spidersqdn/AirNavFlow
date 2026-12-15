@@ -737,7 +737,7 @@ function anfMenu(v) {
         m.addItem(new WatchUi.MenuItem("NEXT WAYPOINT", null, :nextWpt, {}));
     }
     if (v.mMode == 4) {
-        m.addItem(new WatchUi.MenuItem("DIRECT TO", "AD + route + off-route", :directTo, {}));
+        m.addItem(new WatchUi.MenuItem("DIRECT TO", "NEAREST / WPT / ICAO", :directTo, {}));
     } else if (v.mMode == 0 || v.mMode == 3) {
         m.addItem(new WatchUi.MenuItem("NEAREST", null, :nearest, {}));
     }
