@@ -70,7 +70,7 @@ BRG เป็นทิศจริงจากเป้าหมายกลั�
 **NO GPS:** แถบแดงบน MAP/TRACK/HSI เมื่อไม่มี fix เกิน 10 วินาที พร้อมเวลาตั้งแต่ fix ล่าสุด
 **DATA OLD / BATT:** ข้อมูล SYNC เก่ากว่า 28 วัน (1 AIRAC) แถบสถานะเป็นสีส้ม `DATA OLD xxd: SYNC` + toast ตอนเปิดแอป | แบต < 20% แถบส้ม `BATT xx%` บน MAP/TRACK/HSI
 **Night mode:** ทุกหน้าเป็นโทนแดง 3 ระดับบนพื้นดำ (แผนที่เป็นพื้นดำเสมอ, จำค่าไว้) | Wpt ถัดไปเปลี่ยนเองเมื่อเข้าใกล้ 0.5 NM
-**ทิศ:** NEAREST/INFO = °T, HDG/Radial = °M (MAG_VAR 0.6°W คงที่ [Unverified]) | ALT: Hold UP บน TRACK/HSI > `ALTIMETER SET` > `AUTO` (ความสูงของนาฬิกา auto-calibrate แบบเดิม) หรือ `MANUAL` = หน้า QNH (`QNH hPa` / `<1009>` / `ALT FT` สด) UP/ปัดลง/แตะขวา +1, DOWN/ปัดขึ้น/แตะซ้าย −1, START = ตั้ง, BACK = ออก (950–1050 hPa, สูตร ISA จาก ambientPressure, ช่อง TRACK แสดง `ALT Q1009`, จำค่าไว้)
+**ทิศ:** NEAREST/INFO = °T, HDG/Radial = °M (MAG_VAR 0.6°W คงที่ [Unverified]) | ALT: Hold UP บน TRACK/HSI > `ALTIMETER SET` > `AUTO` (ความสูงของนาฬิกา auto-calibrate แบบเดิม) หรือ `MANUAL` = หน้า QNH (ค่าเริ่มต้นคำนวณจากความสูง AUTO ตอนนั้น) (`QNH hPa` / `<1009>` / `ALT FT` สด) UP/ปัดลง/แตะขวา +1, DOWN/ปัดขึ้น/แตะซ้าย −1, START = ตั้ง, BACK = ออก (950–1050 hPa, สูตร ISA จาก ambientPressure, ช่อง TRACK แสดง `ALT Q1009`, จำค่าไว้)
 
 ## ไฟล์
 ```

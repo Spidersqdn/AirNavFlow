@@ -29,6 +29,18 @@ function qnhAltFt(pa) {
     return qnhAltAt(pa, gQnh);
 }
 
+// QNH (hPa, rounded) that makes the barometer read the watch AUTO altitude; null without data
+function autoQnh() {
+    var ai = Activity.getActivityInfo();
+    if (ai == null || ai.altitude == null || ai.ambientPressure == null || ai.ambientPressure <= 0) { return null; }
+    var k = 1.0 - ai.altitude * 3.28084 / 145366.45;
+    if (k <= 0) { return null; }
+    var q = Math.round(ai.ambientPressure / 100.0 / Math.pow(k, 1.0 / 0.190284)).toNumber();
+    if (q < QNH_MIN) { q = QNH_MIN; }
+    if (q > QNH_MAX) { q = QNH_MAX; }
+    return q;
+}
+
 function qnhAltAt(pa, q) {
     if (q == null || pa == null || pa <= 0) { return null; }
     return 145366.45 * (1.0 - Math.pow(pa / 100.0 / q, 0.190284));
@@ -69,8 +81,12 @@ class AnfQnhView extends WatchUi.View {
 
     function initialize() {
         View.initialize();
-        var last = Application.Storage.getValue("qnhLast");
-        mQ = gQnh != null ? gQnh : ((last instanceof Number && last >= QNH_MIN && last <= QNH_MAX) ? last : 1013);
+        // start: current MANUAL QNH, else the QNH that matches the AUTO altitude now, else last / 1013
+        mQ = gQnh != null ? gQnh : autoQnh();
+        if (mQ == null) {
+            var last = Application.Storage.getValue("qnhLast");
+            mQ = (last instanceof Number && last >= QNH_MIN && last <= QNH_MAX) ? last : 1013;
+        }
     }
 
     function onShow() as Void {
