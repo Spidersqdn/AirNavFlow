@@ -677,7 +677,7 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
             anfDirectMenu(mV);
             return;
         } else if (id == :qnh) {
-            anfQnhPicker();
+            anfAltimeterMenu();
         } else if (id == :importCode) {
             anfCodePicker(mV);
             return;
@@ -730,7 +730,7 @@ function anfMenu(v) {
         m.addItem(new WatchUi.ToggleMenuItem("BACK TRACK", "reverse route", :backTrack, v.mTrk.mBack, {}));
     }
     if (v.mMode == 3 || v.mMode == 4) {
-        m.addItem(new WatchUi.MenuItem("QNH", qnhLabel() + " hPa", :qnh, {}));
+        m.addItem(new WatchUi.MenuItem("ALTIMETER SET", gQnh == null ? "AUTO" : "QNH " + gQnh, :qnh, {}));
     }
     if (v.mMode == 4) {
         m.addItem(new WatchUi.MenuItem("HSI VIEW", v.mHsiDataPage ? "NAV DATA" : "Compass", :toggleHsiView, {}));

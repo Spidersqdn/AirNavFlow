@@ -1,4 +1,4 @@
-// QNH (SPD 14 DEC): Hold UP on TRACK / HSI > QNH page with live altitude. AUTO = watch altitude (auto-calibrated, as before);
+// ALTIMETER SET (SPD 14 DEC): Hold UP on TRACK / HSI > ALTIMETER SET > AUTO | MANUAL (QNH page, live ALT). AUTO = watch altitude (auto-calibrated, as before);
 // 950-1050 hPa = altimeter from the barometer: ISA formula on Activity ambientPressure.
 // Saved in Storage "qnh" (Number hPa, or null = AUTO).
 import Toybox.Activity;
@@ -34,16 +34,43 @@ function qnhAltAt(pa, q) {
     return 145366.45 * (1.0 - Math.pow(pa / 100.0 / q, 0.190284));
 }
 
-// QNH page: big QNH value + live altitude with that QNH (updates every second).
-// UP / swipe down / tap top = +1 hPa, DOWN / swipe up / tap bottom = -1 hPa (below 950 = AUTO),
-// START = save, BACK = cancel.
+// Hold UP > ALTIMETER SET > AUTO | MANUAL. MANUAL opens the QNH page:
+//   QNH hPa / <1009> / ---- / ALT FT / live altitude (every second)
+// UP / swipe down / tap right = +1 hPa, DOWN / swipe up / tap left = -1 hPa, START = set, BACK = exit.
+function anfAltimeterMenu() as Void {
+    var m = new WatchUi.Menu2({ :title => "ALTIMETER SET" });
+    m.addItem(new WatchUi.MenuItem("AUTO", gQnh == null ? "ON" : "watch altitude", :auto, {}));
+    m.addItem(new WatchUi.MenuItem("MANUAL", gQnh == null ? "QNH" : "QNH " + gQnh, :manual, {}));
+    WatchUi.pushView(m, new AnfAltimeterMenuDelegate(), WatchUi.SLIDE_UP);
+}
+
+class AnfAltimeterMenuDelegate extends WatchUi.Menu2InputDelegate {
+    function initialize() {
+        Menu2InputDelegate.initialize();
+    }
+
+    function onSelect(item) {
+        var id = item.getId();
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        if (id == :auto) {
+            gQnh = null;
+            Application.Storage.deleteValue("qnh");
+            if (WatchUi has :showToast) { WatchUi.showToast("ALTIMETER AUTO", {}); }
+        } else if (id == :manual) {
+            var v = new AnfQnhView();
+            WatchUi.pushView(v, new AnfQnhDelegate(v), WatchUi.SLIDE_UP);
+        }
+    }
+}
+
 class AnfQnhView extends WatchUi.View {
-    var mQ;            // candidate hPa or null = AUTO
+    var mQ;            // candidate hPa
     var mTimer = null;
 
     function initialize() {
         View.initialize();
-        mQ = gQnh;
+        var last = Application.Storage.getValue("qnhLast");
+        mQ = gQnh != null ? gQnh : ((last instanceof Number && last >= QNH_MIN && last <= QNH_MAX) ? last : 1013);
     }
 
     function onShow() as Void {
@@ -60,16 +87,13 @@ class AnfQnhView extends WatchUi.View {
     }
 
     function step(d) {
-        if (mQ == null) { mQ = d > 0 ? QNH_MIN : null; }
-        else {
-            mQ += d;
-            if (mQ < QNH_MIN) { mQ = null; }
-            if (mQ > QNH_MAX) { mQ = QNH_MAX; }
-        }
+        mQ += d;
+        if (mQ < QNH_MIN) { mQ = QNH_MIN; }
+        if (mQ > QNH_MAX) { mQ = QNH_MAX; }
         WatchUi.requestUpdate();
     }
 
-    // live altitude ft for the candidate QNH (AUTO = watch altitude)
+    // live altitude ft with the candidate QNH (falls back to watch altitude without a pressure reading)
     function liveAlt() {
         var ai = Activity.getActivityInfo();
         if (ai == null) { return null; }
@@ -86,19 +110,19 @@ class AnfQnhView extends WatchUi.View {
         dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_BLACK);
         dc.clear();
         dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.14, Graphics.FONT_XTINY, "QNH hPa", c);
-        dc.drawText(cx, h * 0.25, Graphics.FONT_XTINY, "UP +1", c);
+        dc.drawText(cx, h * 0.17, Graphics.FONT_SMALL, "QNH hPa", c);
         dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.38, Graphics.FONT_NUMBER_MEDIUM, mQ == null ? "AUTO" : mQ.toString(), c);
+        dc.drawText(cx, h * 0.34, Graphics.FONT_NUMBER_MEDIUM, mQ.toString(), c);
         dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.52, Graphics.FONT_XTINY, "DOWN -1", c);
-        dc.drawLine(w * 0.2, h * 0.59, w * 0.8, h * 0.59);
+        dc.drawText(w * 0.14, h * 0.34, Graphics.FONT_MEDIUM, "<", c);
+        dc.drawText(w * 0.86, h * 0.34, Graphics.FONT_MEDIUM, ">", c);
+        dc.setPenWidth(2);
+        dc.drawLine(w * 0.15, h * 0.5, w * 0.85, h * 0.5);
+        dc.setPenWidth(1);
+        dc.drawText(cx, h * 0.6, Graphics.FONT_SMALL, "ALT FT", c);
         var a = liveAlt();
-        dc.drawText(cx, h * 0.65, Graphics.FONT_XTINY, mQ == null ? "ALT (AUTO) FT" : "ALT FT", c);
         dc.setColor(nc(Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.77, Graphics.FONT_NUMBER_MILD, a == null ? "---" : a.toNumber().toString(), c);
-        dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 0.9, Graphics.FONT_XTINY, "START = SET", c);
+        dc.drawText(cx, h * 0.77, Graphics.FONT_NUMBER_MEDIUM, a == null ? "---" : a.toNumber().toString(), c);
     }
 }
 
@@ -124,17 +148,20 @@ class AnfQnhDelegate extends WatchUi.BehaviorDelegate {
 
     function onSwipe(evt) {
         var d = evt.getDirection();
-        if (d == WatchUi.SWIPE_DOWN) { mV.step(1); return true; }
-        if (d == WatchUi.SWIPE_UP) { mV.step(-1); return true; }
+        if (d == WatchUi.SWIPE_DOWN) { mV.step(1); }
+        else if (d == WatchUi.SWIPE_UP) { mV.step(-1); }
         return true;
     }
 
+    // tap left / right of the value = -1 / +1
     function onTap(evt) {
-        var y = evt.getCoordinates()[1];
+        var xy = evt.getCoordinates();
+        var w = System.getDeviceSettings().screenWidth;
         var h = System.getDeviceSettings().screenHeight;
-        if (y < h * 0.3) { mV.step(1); }
-        else if (y < h * 0.6) { mV.step(-1); }
-        else { accept(); }
+        if (xy[1] < h * 0.5) {
+            if (xy[0] < w * 0.4) { mV.step(-1); }
+            else if (xy[0] > w * 0.6) { mV.step(1); }
+        }
         return true;
     }
 
@@ -145,15 +172,10 @@ class AnfQnhDelegate extends WatchUi.BehaviorDelegate {
 
     function accept() {
         gQnh = mV.mQ;
-        if (gQnh == null) { Application.Storage.deleteValue("qnh"); }
-        else { Application.Storage.setValue("qnh", gQnh); }
+        Application.Storage.setValue("qnh", gQnh);
+        Application.Storage.setValue("qnhLast", gQnh);
         WatchUi.popView(WatchUi.SLIDE_DOWN);
-        if (WatchUi has :showToast) { WatchUi.showToast("QNH " + qnhLabel(), {}); }
+        if (WatchUi has :showToast) { WatchUi.showToast("QNH " + gQnh, {}); }
         return true;
     }
-}
-
-function anfQnhPicker() as Void {
-    var v = new AnfQnhView();
-    WatchUi.pushView(v, new AnfQnhDelegate(v), WatchUi.SLIDE_UP);
 }
