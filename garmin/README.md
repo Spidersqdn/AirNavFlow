@@ -28,9 +28,9 @@
 
 | หน้า | ปุ่ม UP/DOWN หรือปัดขึ้น/ลง | กด UP ค้าง |
 |---|---|---|
-| MAP | ซูม 5–80 NM | สลับ `MAP` (TOPO/GARMIN), `PAN MAP` (TOPO), `ORIENTATION`, `FLOWN TRACK`, `NEAREST` |
-| TRACK | วน Parameters → Next Waypoint → Nearest Airport | `START/PAUSE REC`, `BACK TRACK` (กลับลำดับเส้นทาง กดซ้ำ = กลับเดิม), `NEAREST`, `EXPORT`, `RESET` |
-| HSI | ปัดขึ้น/ลงสลับวงเข็มกับ NAV DATA; UP/DOWN เลื่อน Wpt | `HSI VIEW`, `NEXT WAYPOINT`, `DIRECT TO` (`NEAREST` 10 แห่ง / `WAYPOINT` จาก ROUTE / `AIRPORT` คีย์ `VT` + 2 ตัวอักษร) |
+| MAP | ซูม 5–80 NM | สลับ `MAP` (TOPO/GARMIN), `PAN MAP` (TOPO), `ORIENTATION`, `FLOWN TRACK`, `AIRPORT DATA` (`NEAREST` 10 แห่ง / `AIRPORT` คีย์ `VT` + 2 ตัว) |
+| TRACK | วน Parameters → Next Waypoint → Nearest Airport | `START/PAUSE REC`, `BACK TRACK` (กลับลำดับเส้นทาง กดซ้ำ = กลับเดิม), `BAROMETER SET`, `DIRECT TO` (ตั้งเป้าหน้า 3), `EXPORT`, `RESET` |
+| HSI | ปัดขึ้น/ลงสลับวงเข็มกับ NAV DATA; UP/DOWN เลื่อน Wpt | `HSI VIEW`, `FLIGHT PLAN`, `DIRECT TO` (`NEAREST` 10 แห่ง / `WAYPOINT` จาก ROUTE / `AIRPORT` คีย์ `VT` + 2 ตัวอักษร) |
 
 เมนูร่วมมี `IMPORT ROUTE` (รหัสจาก EXPORT > GARMIN), `NIGHT MODE` และ `SYNC DATA` ใช้ BACK จาก TRACK หรือ HSI เพื่อกลับ MAP
 
@@ -57,20 +57,19 @@ BRG เป็นทิศจริงจากเป้าหมายกลั�
 - **วงเข็ม** แสดงหัวเครื่อง เข็ม Course สีชมพู และ CDI จุดละ 1 NM เต็มสเกล ±2 NM พร้อม GS เป้าหมาย ระยะ และ TTG
 - **NAV DATA** ใช้เป้าหมายเดียวกับวงเข็ม แถวบนแสดง DTK / DIST แถวล่างแสดง TRK / ETE ตามด้วย CDI และ TIMER ที่ใช้ร่วมกับ TRACK (สลับได้ทั้งปัดขึ้น/ลง และ Hold UP > `HSI VIEW`)
 - **DTK** คือทิศทางของขาเส้นทางไปยังจุดที่เลือก ส่วน **TRK** คือทิศที่เครื่องเคลื่อนที่จริงเหนือพื้นเมื่อ GS มากกว่า 5 kt ทั้งสองช่องแสดงองศาแม่เหล็ก
-- เมื่อ `IMPORT ROUTE` สำเร็จ HSI จะเคลียร์เป้าหมายสนามบินและจับ Wpt ของ ROUTE อัตโนมัติ เลือก `NEXT WAYPOINT` เพื่อติดตาม ROUTE และใช้ UP/DOWN เลือก waypoint ก่อนหน้าหรือถัดไป เลือก `DIRECT TO` เพื่อบินตรงจากตำแหน่งปัจจุบันไปสนามบิน/Wpt ใดก็ได้ (Wpt ในเส้นทาง: ถึงแล้วไปต่อตาม ROUTE)
+- เมื่อ `IMPORT ROUTE` สำเร็จ HSI จะเคลียร์เป้าหมายสนามบินและจับ Wpt ของ ROUTE อัตโนมัติ เลือก `FLIGHT PLAN` เพื่อติดตาม ROUTE และใช้ UP/DOWN เลือก waypoint ก่อนหน้าหรือถัดไป เลือก `DIRECT TO` เพื่อบินตรงจากตำแหน่งปัจจุบันไปสนามบิน/Wpt ใดก็ได้ (Wpt ในเส้นทาง: ถึงแล้วไปต่อตาม ROUTE)
 
-### NEAREST และ INFO
+### AIRPORT DATA (NEAREST และ INFO)
 
-กด **UP ค้าง → NEAREST** เพื่อดูสนามบินใกล้สุด 10 แห่ง เรียงตามระยะ แต่ละแถวแสดงรหัส ระยะ NM ทิศ °T และชื่อสนามบิน ลากขึ้นลงเพื่อเลื่อน แตะแถวหรือกด UP/DOWN แล้วกด START เพื่อเลือก
+กด **UP ค้างบน MAP → AIRPORT DATA** เพื่อเลือก `NEAREST` (สนามบินใกล้สุด 10 แห่ง เรียงตามระยะ แต่ละแถวแสดงรหัส ระยะ NM ทิศ °T และชื่อสนามบิน ลากขึ้นลงเพื่อเลื่อน แตะแถวหรือกด UP/DOWN แล้วกด START เพื่อเลือก) หรือ `AIRPORT` (คีย์ `VT` + 2 ตัวอักษรเพื่อเปิดหน้า **INFO** โดยตรง)
 
-- เปิดจาก HSI หรือ TRACK หน้า Nearest Airport แล้วเลือกสนามบิน จะกลับหน้าที่เปิดมาและใช้สนามบินนั้นเป็นเป้าหมาย กด BACK เพื่อยกเลิก
-- เปิดจาก MAP หรือ TRACK อีกสองหน้าแล้วเลือกสนามบิน จะเห็นหน้า **INFO** แบบ 3 แถวใหญ่ 2 บรรทัด (สไตล์เดียวกับ NEAREST แยกแต่ละ RWY ชัดเจน ลาก/ปัดหรือกด UP/DOWN เลื่อนได้) แสดงชื่อ ทิศ ระยะ ELEV, RWY, TWR และเครื่องช่วยเดินอากาศ กด BACK เพื่อกลับรายการ และกดอีกครั้งเพื่อกลับหน้าเดิม
+- หน้า **INFO** แบบ 3 แถวใหญ่ 2 บรรทัด (สไตล์เดียวกับ NEAREST แยกแต่ละ RWY ชัดเจน ลาก/ปัดหรือกด UP/DOWN เลื่อนได้) แสดงชื่อ ทิศ ระยะ ELEV, RWY, TWR และเครื่องช่วยเดินอากาศ กด BACK เพื่อกลับรายการ (หรือกลับ MAP ถ้าเปิดจาก `AIRPORT`)
 
 **ออกจากแอป / RESUME FLIGHT:** BACK หน้าสุดท้ายถาม `EXIT APP?` | ปิดแอปแล้ว REC ถูก save เป็น FIT อัตโนมัติ | ระหว่างบิน (REC / มีเป้าหมาย / ROUTE เริ่มแล้ว) แอปเก็บ snapshot ทุก 30 วินาที (เป้าหมาย, Wpt ถัดไป, เวลา, ระยะ, เส้นทางที่บิน 150 จุดล่าสุด) เปิดแอปใหม่ภายใน 6 ชม. จะถาม `RESUME FLIGHT?` (YES = ต่อ, REC เริ่ม session ใหม่ | NO = ลบ) ช่วงที่แอปปิดไม่มี GPS | SAVE / RESET ลบ snapshot
 **NO GPS:** แถบแดงบน MAP/TRACK/HSI เมื่อไม่มี fix เกิน 10 วินาที พร้อมเวลาตั้งแต่ fix ล่าสุด
 **DATA OLD / BATT:** ข้อมูล SYNC เก่ากว่า 28 วัน (1 AIRAC) แถบสถานะเป็นสีส้ม `DATA OLD xxd: SYNC` + toast ตอนเปิดแอป | แบต < 20% แถบส้ม `BATT xx%` บน MAP/TRACK/HSI
 **Night mode:** ทุกหน้าเป็นโทนแดง 3 ระดับบนพื้นดำ (แผนที่เป็นพื้นดำเสมอ, จำค่าไว้) | Wpt ถัดไปเปลี่ยนเองเมื่อเข้าใกล้ 0.5 NM
-**ทิศ:** NEAREST/INFO = °T, HDG/Radial = °M (MAG_VAR 0.6°W คงที่ [Unverified]) | ALT: Hold UP บน TRACK/HSI > `ALTIMETER SET` > `AUTO` (ความสูงของนาฬิกา auto-calibrate แบบเดิม) หรือ `MANUAL` = หน้า QNH (ค่าเริ่มต้นคำนวณจากความสูง AUTO ตอนนั้น) (`QNH hPa` / `<1009>` / `ALT FT` สด) UP/ปัดลง/แตะขวา +1, DOWN/ปัดขึ้น/แตะซ้าย −1, START = ตั้ง, BACK = ออก (950–1050 hPa, สูตร ISA จาก ambientPressure, ช่อง TRACK แสดง `ALT Q1009`, จำค่าไว้)
+**ทิศ:** NEAREST/INFO = °T, HDG/Radial = °M (MAG_VAR 0.6°W คงที่ [Unverified]) | ALT: Hold UP บน TRACK > `BAROMETER SET` > `AUTO` (ความสูงของนาฬิกา auto-calibrate แบบเดิม) หรือ `MANUAL` = หน้า QNH (ค่าเริ่มต้นคำนวณจากความสูง AUTO ตอนนั้น) (`QNH hPa` / `<1009>` / `ALT FT` สด) UP/ปัดลง/แตะขวา +1, DOWN/ปัดขึ้น/แตะซ้าย −1, START = ตั้ง, BACK = ออก (950–1050 hPa, สูตร ISA จาก ambientPressure, ช่อง TRACK แสดง `ALT Q1009`, จำค่าไว้)
 
 ## ไฟล์
 ```
