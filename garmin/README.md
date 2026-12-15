@@ -30,7 +30,7 @@
 |---|---|---|
 | MAP | ซูม 5–80 NM | สลับ `MAP` (TOPO/GARMIN), `PAN MAP` (TOPO), `ORIENTATION`, `FLOWN TRACK`, `NEAREST` |
 | TRACK | วน Parameters → Next Waypoint → Nearest Airport | `START/PAUSE REC`, `BACK TRACK` (กลับลำดับเส้นทาง กดซ้ำ = กลับเดิม), `NEAREST`, `EXPORT`, `RESET` |
-| HSI | ปัดขึ้น/ลงสลับวงเข็มกับ NAV DATA; UP/DOWN เลื่อน Wpt | `HSI VIEW`, `NEXT WAYPOINT`, `DIRECT TO` (`NEAREST` 10 แห่ง / `WAYPOINT` จาก ROUTE / `AIRPORT` คีย์ ICAO 4 ตัว) |
+| HSI | ปัดขึ้น/ลงสลับวงเข็มกับ NAV DATA; UP/DOWN เลื่อน Wpt | `HSI VIEW`, `NEXT WAYPOINT`, `DIRECT TO` (`NEAREST` 10 แห่ง / `WAYPOINT` จาก ROUTE / `AIRPORT` คีย์ `VT` + 2 ตัวอักษร) |
 
 เมนูร่วมมี `IMPORT ROUTE` (รหัสจาก EXPORT > GARMIN), `NIGHT MODE` และ `SYNC DATA` ใช้ BACK จาก TRACK หรือ HSI เพื่อกลับ MAP
 

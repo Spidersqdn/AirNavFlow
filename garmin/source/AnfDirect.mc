@@ -110,7 +110,7 @@ class AnfDirectDelegate extends WatchUi.Menu2InputDelegate {
     }
 }
 
-// ---------- DIRECT TO > AIRPORT: 4-letter ICAO picker ----------
+// ---------- DIRECT TO > AIRPORT: VT + 2-letter ICAO picker ----------
 class AnfLetterFactory extends WatchUi.PickerFactory {
     function initialize() {
         PickerFactory.initialize();
@@ -137,18 +137,25 @@ class AnfLetterFactory extends WatchUi.PickerFactory {
 
 function anfDirectIcaoPicker(v) as Void {
     var f = new AnfLetterFactory();
+    var vt = new WatchUi.Text({
+        :text => "VT",
+        :color => Graphics.COLOR_LT_GRAY,
+        :font => Graphics.FONT_MEDIUM,
+        :locX => WatchUi.LAYOUT_HALIGN_CENTER,
+        :locY => WatchUi.LAYOUT_VALIGN_CENTER
+    });
     var last = Application.Storage.getValue("directIcao");
-    var defs = [21, 19, 1, 3];   // VTBD
+    var defs = [0, 1, 3];   // VT + BD
     if (last instanceof String && last.length() == 4) {
-        for (var i = 0; i < 4; i++) {
-            var idx = ICAO_CHARS.find(last.substring(i, i + 1));
-            if (idx != null) { defs[i] = idx; }
-        }
+        var i1 = ICAO_CHARS.find(last.substring(2, 3));
+        var i2 = ICAO_CHARS.find(last.substring(3, 4));
+        if (i1 != null) { defs[1] = i1; }
+        if (i2 != null) { defs[2] = i2; }
     }
     var p = new WatchUi.Picker({
         :title => new WatchUi.Text({ :text => "AIRPORT ICAO", :color => Graphics.COLOR_WHITE,
                                      :locX => WatchUi.LAYOUT_HALIGN_CENTER, :locY => WatchUi.LAYOUT_VALIGN_BOTTOM }),
-        :pattern => [f, f, f, f],
+        :pattern => [vt, f, f],
         :defaults => defs
     });
     WatchUi.pushView(p, new AnfIcaoDelegate(v), WatchUi.SLIDE_UP);
@@ -163,7 +170,7 @@ class AnfIcaoDelegate extends WatchUi.PickerDelegate {
     }
 
     function onAccept(values as Array) as Boolean {
-        var icao = "";
+        var icao = "VT";
         for (var i = 0; i < values.size(); i++) {
             if (values[i] != null) { icao += values[i].toString(); }
         }
