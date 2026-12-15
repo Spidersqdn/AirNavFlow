@@ -401,8 +401,10 @@ class AnfTrack {
     function tick() {
         var ai = Activity.getActivityInfo();
         if (ai == null) { return; }
-        if (ai.altitude != null) {
-            mBaroFt = ai.altitude * 3.28084;
+        var pa = ai.ambientPressure;
+        var qAlt = qnhAltFt(pa);
+        if (qAlt != null || ai.altitude != null) {
+            mBaroFt = qAlt != null ? qAlt : ai.altitude * 3.28084;
             var now = System.getTimer();
             mHist.add([now, mBaroFt]);
             while (mHist.size() > 7) { mHist = mHist.slice(1, null); }
@@ -598,7 +600,7 @@ class AnfTrack {
             return;
         }
         drawMetric(dc, lx, top + rowInset, cellWidth, metricHeight, "GS KT", mGs == null ? "---" : mGs.toNumber().toString());
-        drawMetric(dc, rx, top + rowInset, cellWidth, metricHeight, "BARO ALT FT", alt == null ? "---" : alt.toNumber().toString());
+        drawMetric(dc, rx, top + rowInset, cellWidth, metricHeight, gQnh == null ? "BARO ALT FT" : "ALT Q" + gQnh, alt == null ? "---" : alt.toNumber().toString());
         drawMetric(dc, lx, gridCy + rowInset, cellWidth, metricHeight, "TIMER", tt);
         drawMetric(dc, rx, gridCy + rowInset, cellWidth, metricHeight, "VSI FPM", vsi);
         // SPD 14 DEC: next Wpt name + NM in place of the UTC label (UTC time stays as the value)
@@ -674,6 +676,8 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :directTo) {
             anfDirectMenu(mV);
             return;
+        } else if (id == :qnh) {
+            anfQnhPicker();
         } else if (id == :importCode) {
             anfCodePicker(mV);
             return;
@@ -724,6 +728,9 @@ function anfMenu(v) {
     if (v.mMode == 3) {
         m.addItem(new WatchUi.MenuItem(v.mTrk.mOn ? "PAUSE REC" : "START REC", "track log", :toggleRec, {}));
         m.addItem(new WatchUi.ToggleMenuItem("BACK TRACK", "reverse route", :backTrack, v.mTrk.mBack, {}));
+    }
+    if (v.mMode == 3 || v.mMode == 4) {
+        m.addItem(new WatchUi.MenuItem("QNH", qnhLabel() + " hPa", :qnh, {}));
     }
     if (v.mMode == 4) {
         m.addItem(new WatchUi.MenuItem("HSI VIEW", v.mHsiDataPage ? "NAV DATA" : "Compass", :toggleHsiView, {}));

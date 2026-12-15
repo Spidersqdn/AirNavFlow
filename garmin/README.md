@@ -70,7 +70,7 @@ BRG เป็นทิศจริงจากเป้าหมายกลั�
 **NO GPS:** แถบแดงบน MAP/TRACK/HSI เมื่อไม่มี fix เกิน 10 วินาที พร้อมเวลาตั้งแต่ fix ล่าสุด
 **DATA OLD / BATT:** ข้อมูล SYNC เก่ากว่า 28 วัน (1 AIRAC) แถบสถานะเป็นสีส้ม `DATA OLD xxd: SYNC` + toast ตอนเปิดแอป | แบต < 20% แถบส้ม `BATT xx%` บน MAP/TRACK/HSI
 **Night mode:** ทุกหน้าเป็นโทนแดง 3 ระดับบนพื้นดำ (แผนที่เป็นพื้นดำเสมอ, จำค่าไว้) | Wpt ถัดไปเปลี่ยนเองเมื่อเข้าใกล้ 0.5 NM
-**ทิศ:** NEAREST/INFO = °T, HDG/Radial = °M (MAG_VAR 0.6°W คงที่ [Unverified]) | BARO ALT ไม่ได้ตั้ง QNH
+**ทิศ:** NEAREST/INFO = °T, HDG/Radial = °M (MAG_VAR 0.6°W คงที่ [Unverified]) | ALT: Hold UP บน TRACK/HSI > `QNH` เลือก AUTO (ความสูงของนาฬิกา auto-calibrate แบบเดิม) หรือ 950–1050 hPa (คำนวณจากความกดอากาศสูตร ISA, ช่องแสดง `ALT Q1009`, จำค่าไว้)
 
 ## ไฟล์
 ```
@@ -80,6 +80,7 @@ gpx-import.html       ตัวแปลง GPX เป็น GARMIN.SET สำ�
 source/AnfApp.mc      app, ปุ่ม, night mode (nc())
 source/AnfMap.mc      GARMIN MAP (แผนที่ในเครื่อง), หมุด, เส้นทาง, Airspace จุดประ
 source/AnfBase.mc     แผนที่ของแอปเอง (วาดจาก resources/basemap/ + resources-cover/landcover/)
+source/AnfQnh.mc      QNH picker + ความสูงจากความกดอากาศ
 source/AnfView.mc     AIRSPACE MAP / NEAREST / INFO, SYNC, แตะจุด
 source/AnfTrack.mc    TRACK, เส้นทางจาก Settings, เมนู
 source/AnfHsi.mc      HSI

@@ -51,6 +51,7 @@ class AnfApp extends Application.AppBase {
         gNight = n != null && n;
         var pv = Application.Storage.getValue("paper"); gPaperOn = (pv == null) ? true : (pv == true);
         var cv = Application.Storage.getValue("cover"); gCover = (cv == null) ? true : (cv == true);
+        loadQnh();
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPos));
     }
 
