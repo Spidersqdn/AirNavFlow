@@ -3,9 +3,37 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.WatchUi;
 
-const ICAO_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+// Reversed so UP scrolls A->B->C and DOWN scrolls Z->Y->X in WatchUi.Picker
+const ICAO_CHARS = "ZYXWVUTSRQPONMLKJIHGFEDCBA";
 
-// HSI Hold UP > DIRECT TO: choose NEAREST (10 airports), WAYPOINT (imported route), or AIRPORT (4-letter ICAO picker).
+// MAP Hold UP > AIRPORT DATA: choose NEAREST (10 airports -> INFO) or AIRPORT (VT + 2-letter ICAO -> INFO).
+function anfAirportDataMenu(v) as Void {
+    var m = new WatchUi.Menu2({ :title => "AIRPORT DATA" });
+    m.addItem(new WatchUi.MenuItem("NEAREST", "10 airports", :near, {}));
+    m.addItem(new WatchUi.MenuItem("AIRPORT", "enter ICAO", :icao, {}));
+    WatchUi.pushView(m, new AnfAirportDataDelegate(v), WatchUi.SLIDE_UP);
+}
+
+class AnfAirportDataDelegate extends WatchUi.Menu2InputDelegate {
+    var mV;
+
+    function initialize(v) {
+        Menu2InputDelegate.initialize();
+        mV = v;
+    }
+
+    function onSelect(item) {
+        var id = item.getId();
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        if (id == :near) {
+            mV.showNearest();
+        } else if (id == :icao) {
+            anfDirectIcaoPicker(mV, true);
+        }
+    }
+}
+
+// TRACK / HSI Hold UP > DIRECT TO: choose NEAREST (10 airports), WAYPOINT (imported route), or AIRPORT (VT + 2-letter ICAO).
 function anfDirectMenu(v) as Void {
     var m = new WatchUi.Menu2({ :title => "DIRECT TO" });
     m.addItem(new WatchUi.MenuItem("NEAREST", "10 airports", :near, {}));
@@ -30,7 +58,7 @@ class AnfDirectCategoryDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :wpt) {
             anfDirectWaypoints(mV);
         } else if (id == :icao) {
-            anfDirectIcaoPicker(mV);
+            anfDirectIcaoPicker(mV, false);
         }
     }
 }
@@ -70,7 +98,32 @@ function anfDirectWaypoints(v) as Void {
 
 function anfDirectSub(trk, kind, w) {
     if (trk.mLat == null) { return kind; }
-    return kind + " " + trk.nm(trk.mLat, trk.mLon, w[1], w[2]).format("%.1f") + " NM";
+    var d = trk.nm(trk.mLat, trk.mLon, w[1], w[2]).format("%.1f");
+    var b = trk.brg(trk.mLat, trk.mLon, w[1], w[2]).toNumber().format("%03d");
+    return d + " NM  " + b + "T";
+}
+
+function anfApplyDirect(v, target, routeIdx) as Void {
+    var trk = v.mTrk;
+    if (v.mMode == 3) {
+        trk.mTrackAirport = target;
+        trk.mPage = TRACK_AIRPORT;
+        WatchUi.requestUpdate();
+        return;
+    }
+    if (trk.mLat == null) {
+        if (WatchUi has :showToast) { WatchUi.showToast("WAIT FOR GPS", {}); }
+        return;
+    }
+    trk.mHsiRouteIdx = null;
+    if (routeIdx != null) {
+        trk.mNext = routeIdx;       // the route carries on from this Wpt once it is reached
+        trk.mHsiRouteIdx = routeIdx;
+        trk.updateNext(trk.mLat, trk.mLon);
+    }
+    trk.mHsiAirport = target;
+    trk.mHsiOrigin = [trk.mLat, trk.mLon];
+    WatchUi.requestUpdate();
 }
 
 class AnfDirectDelegate extends WatchUi.Menu2InputDelegate {
@@ -85,12 +138,8 @@ class AnfDirectDelegate extends WatchUi.Menu2InputDelegate {
         var id = item.getId() as Number;
         WatchUi.popView(WatchUi.SLIDE_DOWN);
         var trk = mV.mTrk;
-        if (trk.mLat == null) {
-            if (WatchUi has :showToast) { WatchUi.showToast("WAIT FOR GPS", {}); }
-            return;
-        }
         var target;
-        trk.mHsiRouteIdx = null;
+        var routeIdx = null;
         if (id >= 30000) {
             var o = trk.mOff[id - 30000];
             target = [o[0], o[0], o[1], o[2]];
@@ -98,19 +147,15 @@ class AnfDirectDelegate extends WatchUi.Menu2InputDelegate {
             var n = id - 20000;
             var w = trk.mWpts[n];
             target = [w[0], w[0], w[1], w[2]];
-            trk.mNext = n;              // the route carries on from this Wpt once it is reached
-            trk.mHsiRouteIdx = n;
-            trk.updateNext(trk.mLat, trk.mLon);
+            routeIdx = n;
         } else {
             target = mV.mAps[id - 10000];
         }
-        trk.mHsiAirport = target;
-        trk.mHsiOrigin = [trk.mLat, trk.mLon];
-        WatchUi.requestUpdate();
+        anfApplyDirect(mV, target, routeIdx);
     }
 }
 
-// ---------- DIRECT TO > AIRPORT: VT + 2-letter ICAO picker ----------
+// ---------- AIRPORT: VT + 2-letter ICAO picker ----------
 class AnfLetterFactory extends WatchUi.PickerFactory {
     function initialize() {
         PickerFactory.initialize();
@@ -135,7 +180,7 @@ class AnfLetterFactory extends WatchUi.PickerFactory {
     }
 }
 
-function anfDirectIcaoPicker(v) as Void {
+function anfDirectIcaoPicker(v, forInfo as Boolean) as Void {
     var f = new AnfLetterFactory();
     var vt = new WatchUi.Text({
         :text => "VT",
@@ -145,7 +190,7 @@ function anfDirectIcaoPicker(v) as Void {
         :locY => WatchUi.LAYOUT_VALIGN_CENTER
     });
     var last = Application.Storage.getValue("directIcao");
-    var defs = [0, 1, 3];   // VT + BD
+    var defs = [0, ICAO_CHARS.find("B"), ICAO_CHARS.find("D")];   // VT + BD
     if (last instanceof String && last.length() == 4) {
         var i1 = ICAO_CHARS.find(last.substring(2, 3));
         var i2 = ICAO_CHARS.find(last.substring(3, 4));
@@ -158,15 +203,17 @@ function anfDirectIcaoPicker(v) as Void {
         :pattern => [vt, f, f],
         :defaults => defs
     });
-    WatchUi.pushView(p, new AnfIcaoDelegate(v), WatchUi.SLIDE_UP);
+    WatchUi.pushView(p, new AnfIcaoDelegate(v, forInfo), WatchUi.SLIDE_UP);
 }
 
 class AnfIcaoDelegate extends WatchUi.PickerDelegate {
     var mV;
+    var mForInfo as Boolean;
 
-    function initialize(v) {
+    function initialize(v, forInfo as Boolean) {
         PickerDelegate.initialize();
         mV = v;
+        mForInfo = forInfo;
     }
 
     function onAccept(values as Array) as Boolean {
@@ -187,15 +234,11 @@ class AnfIcaoDelegate extends WatchUi.PickerDelegate {
             return true;
         }
         WatchUi.popView(WatchUi.SLIDE_DOWN);
-        var trk = mV.mTrk;
-        if (trk.mLat == null) {
-            if (WatchUi has :showToast) { WatchUi.showToast("WAIT FOR GPS", {}); }
+        if (mForInfo) {
+            mV.openAirportByIcao(icao);
             return true;
         }
-        trk.mHsiRouteIdx = null;
-        trk.mHsiAirport = found;
-        trk.mHsiOrigin = [trk.mLat, trk.mLon];
-        WatchUi.requestUpdate();
+        anfApplyDirect(mV, found, null);
         if (WatchUi has :showToast) { WatchUi.showToast("DIRECT " + icao, {}); }
         return true;
     }

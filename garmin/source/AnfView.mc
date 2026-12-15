@@ -52,6 +52,7 @@ class AnfView extends WatchUi.View {
     var mGRange = 8;    // index in GMAP_RANGES (20 NM)
     var mSel = 0;       // selected row in NEAREST
     var mInfoIcao = null; // pin the selected airport even as GPS changes the nearest list
+    var mInfoFromNear = true;
     var mScroll = 0.0;  // first row in INFO (float for drag scrolling)
     var mInfoCount = 0; // total rows in INFO
     var mNearFrom = 0;
@@ -438,6 +439,7 @@ class AnfView extends WatchUi.View {
             return leaveNearest();
         }
         mInfoIcao = mAps[mNear[row][0]][0];
+        mInfoFromNear = true;
         mScroll = 0.0;
         mInfoCount = 0;
         mMode = 2;
@@ -445,8 +447,24 @@ class AnfView extends WatchUi.View {
         return true;
     }
 
+    function openAirportByIcao(icao) {
+        var previous = activePage();
+        mInfoIcao = icao;
+        mInfoFromNear = false;
+        mScroll = 0.0;
+        mInfoCount = 0;
+        mMode = 2;
+        changePage(previous);
+        WatchUi.requestUpdate();
+    }
+
     function closeAirport() {
         if (mMode != 2) { return false; }
+        if (!mInfoFromNear) {
+            mInfoIcao = null;
+            showMap();
+            return true;
+        }
         for (var i = 0; i < mNear.size(); i++) {
             if (mAps[mNear[i][0]][0].equals(mInfoIcao)) { mSel = i; break; }
         }

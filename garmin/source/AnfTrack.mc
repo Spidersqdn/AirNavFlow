@@ -668,6 +668,9 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
             mV.mTrk.mHsiAirport = null;
             mV.mTrk.mHsiOrigin = null;
             mV.mTrk.mHsiRouteIdx = null;
+        } else if (id == :airportData) {
+            anfAirportDataMenu(mV);
+            return;
         } else if (id == :nearest) {
             mV.showNearest();
             return;
@@ -728,18 +731,16 @@ function anfMenu(v) {
     if (v.mMode == 3) {
         m.addItem(new WatchUi.MenuItem(v.mTrk.mOn ? "PAUSE REC" : "START REC", "track log", :toggleRec, {}));
         m.addItem(new WatchUi.ToggleMenuItem("BACK TRACK", "reverse route", :backTrack, v.mTrk.mBack, {}));
-    }
-    if (v.mMode == 3 || v.mMode == 4) {
-        m.addItem(new WatchUi.MenuItem("ALTIMETER SET", gQnh == null ? "AUTO" : "QNH " + gQnh, :qnh, {}));
+        m.addItem(new WatchUi.MenuItem("BAROMETER SET", gQnh == null ? "AUTO" : "QNH " + gQnh, :qnh, {}));
     }
     if (v.mMode == 4) {
         m.addItem(new WatchUi.MenuItem("HSI VIEW", v.mHsiDataPage ? "NAV DATA" : "Compass", :toggleHsiView, {}));
-        m.addItem(new WatchUi.MenuItem("NEXT WAYPOINT", null, :nextWpt, {}));
+        m.addItem(new WatchUi.MenuItem("FLIGHT PLAN", null, :nextWpt, {}));
     }
-    if (v.mMode == 4) {
+    if (v.mMode == 3 || v.mMode == 4) {
         m.addItem(new WatchUi.MenuItem("DIRECT TO", "NEAREST / WPT / ICAO", :directTo, {}));
-    } else if (v.mMode == 0 || v.mMode == 3) {
-        m.addItem(new WatchUi.MenuItem("NEAREST", null, :nearest, {}));
+    } else if (v.mMode == 0) {
+        m.addItem(new WatchUi.MenuItem("AIRPORT DATA", "NEAREST / ICAO", :airportData, {}));
     }
     var navPage = v.mMode == 3 || v.mMode == 4;   // SPD 14 DEC: no IMPORT ROUTE / SYNC DATA on TRACK and HSI
     if (!navPage) {

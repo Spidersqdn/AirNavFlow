@@ -46,11 +46,11 @@ function qnhAltAt(pa, q) {
     return 145366.45 * (1.0 - Math.pow(pa / 100.0 / q, 0.190284));
 }
 
-// Hold UP > ALTIMETER SET > AUTO | MANUAL. MANUAL opens the QNH page:
+// Hold UP on TRACK > BAROMETER SET > AUTO | MANUAL. MANUAL opens the QNH page:
 //   QNH hPa / <1009> / ---- / ALT FT / live altitude (every second)
 // UP / swipe down / tap right = +1 hPa, DOWN / swipe up / tap left = -1 hPa, START = set, BACK = exit.
 function anfAltimeterMenu() as Void {
-    var m = new WatchUi.Menu2({ :title => "ALTIMETER SET" });
+    var m = new WatchUi.Menu2({ :title => "BAROMETER SET" });
     m.addItem(new WatchUi.MenuItem("AUTO", gQnh == null ? "ON" : "watch altitude", :auto, {}));
     m.addItem(new WatchUi.MenuItem("MANUAL", gQnh == null ? "QNH" : "QNH " + gQnh, :manual, {}));
     WatchUi.pushView(m, new AnfAltimeterMenuDelegate(), WatchUi.SLIDE_UP);
@@ -67,7 +67,7 @@ class AnfAltimeterMenuDelegate extends WatchUi.Menu2InputDelegate {
         if (id == :auto) {
             gQnh = null;
             Application.Storage.deleteValue("qnh");
-            if (WatchUi has :showToast) { WatchUi.showToast("ALTIMETER AUTO", {}); }
+            if (WatchUi has :showToast) { WatchUi.showToast("BAROMETER AUTO", {}); }
         } else if (id == :manual) {
             var v = new AnfQnhView();
             WatchUi.pushView(v, new AnfQnhDelegate(v), WatchUi.SLIDE_UP);
