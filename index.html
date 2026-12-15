@@ -5935,12 +5935,24 @@ function buildRouteGpx(offSel){
 /* GARMIN: GPX course for Garmin Connect (Courses > Import): <trk> line densified ~1 NM + <wpt> course points (route Wpts, then off-route) [Unverified: point limit/behaviour on fenix] */
 /* Route text for the AirNavFlow watch app: Garmin Connect > Connect IQ app AirNavFlow > Settings > ROUTE.
    "NAME lat lon;NAME lat lon" (ASCII names, spaces -> _) */
+function garminDedupOff(offSel){
+  return (offSel||[]).filter(function(o){
+    if(!o||!isFinite(o.lat)||!isFinite(o.lng))return false;
+    var on=(o.name||'').trim().toUpperCase();
+    return !pts.some(function(p){
+      if(!p||!isFinite(p.lat)||!isFinite(p.lng))return false;
+      if(Math.abs(o.lat-p.lat)<1e-4&&Math.abs(o.lng-p.lng)<1e-4)return true;
+      var pn=(p.name||'').trim().toUpperCase();
+      return !!(on&&pn&&on===pn);
+    });
+  });
+}
 function garminRouteText(offSel){
   function one(p,i,pre){
     var n=(p.name||'').replace(/[^\x21-\x7E]+/g,'_').replace(/^_+|_+$/g,'').replace(/[;|]/g,'_').slice(0,10)||(pre+(i+1));
     return n+' '+p.lat.toFixed(5)+' '+p.lng.toFixed(5);
   }
-  var offs=(offSel||[]).filter(function(p){return isFinite(p.lat)&&isFinite(p.lng);});
+  var offs=garminDedupOff(offSel);
   /* "route Wpts | off-route Wpts" */
   return pts.map(function(p,i){return one(p,i,'WP');}).join(';')+(offs.length?'|'+offs.map(function(p,i){return one(p,i,'OFF');}).join(';'):'');
 }
@@ -5957,7 +5969,7 @@ function buildRouteGarmin(offSel){
   function nm(p,j,pre){var t=(p.name||'').replace(/[^\x20-\x7E]/g,'').trim();return (t||pre+(j+1)).slice(0,15);}
   function w(p,j,pre,sym){return '<wpt lat="'+p.lat.toFixed(7)+'" lon="'+p.lng.toFixed(7)+'"><name>'+xmlEsc(nm(p,j,pre))+'</name>'+
     (p.remark?'<desc>'+xmlEsc(p.remark)+'</desc>':'')+'<sym>'+sym+'</sym></wpt>';}
-  var offs=(offSel||[]).filter(function(p){return isFinite(p.lat)&&isFinite(p.lng);});
+  var offs=garminDedupOff(offSel);
   var title=(pts[0].name||'WP1')+' - '+(pts[pts.length-1].name||('WP'+pts.length));
   return '<?xml version="1.0" encoding="UTF-8"?>\n'+
     '<gpx version="1.1" creator="AirNavFlow" xmlns="http://www.topografix.com/GPX/1/1">\n'+
@@ -5989,15 +6001,17 @@ function routeFileBlob(offSel,fmt){
 /* GARMIN: also posts the watch route text to the Apps Script web app, get a 4-digit code (kept 7 days).
    Watch: Hold UP > IMPORT ROUTE > enter code; the watch fetches ?route=<code> through the paired phone. */
 function sendWatchCode(offSel){
-  var txt=garminRouteText(offSel);
+  var offs=garminDedupOff(offSel);
+  var txt=garminRouteText(offs);
   if(!navigator.onLine){alert('ต้องต่ออินเทอร์เน็ตเพื่อขอรหัส');return;}
   fetch(WX_NOAA_PROXY,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({t:txt})})
     .then(function(r){return r.json();})
     .then(function(j){
       if(!j||!j.code)throw new Error(j&&j.error||'no code');
-      var nOff=(offSel||[]).length;
-      alert('รหัสนาฬิกา: '+j.code+'\n\n('+pts.length+' จุด'+(nOff?' + Off-Route '+nOff+' จุด':'')+', ใช้ได้ '+(j.days||7)+' วัน)\n'+
-        'นาฬิกา: กด UP ค้าง > IMPORT ROUTE > ใส่ '+j.code+'\n(iPhone ต้องเปิด Garmin Connect และจับคู่กับนาฬิกา)');
+      var nOff=offs.length;
+      alert('IMPORT ROUTE CODE : '+j.code+'\n'+
+        'หน้า MAP (กดปุ่ม UP ค้าง) -> IMPORT ROUTE -> กรอกรหัส 4 ตัว\n\n'+
+        '('+pts.length+' จุด'+(nOff?' + Off-Route '+nOff+' จุด':'')+', ใช้ได้ '+(j.days||7)+' วัน · เปิด Garmin Connect)');
     })
     .catch(function(e){alert('ขอรหัสไม่สำเร็จ'+(e&&e.message?'\n'+e.message:''));});
 }

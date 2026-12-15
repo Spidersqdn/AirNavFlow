@@ -135,7 +135,7 @@ function buildSandbox() {
     'notamCorridor', 'notamCoordToLL', 'notamField', 'notamEndMs', 'notamExpired',
     'parseOneNotam', 'splitNotams',
     'dist', 'course', 'pDistToSegment',
-    'xmlEsc', 'buildRouteGpx', 'garminRouteText', 'buildRouteGarmin',
+    'xmlEsc', 'buildRouteGpx', 'garminDedupOff', 'garminRouteText', 'buildRouteGarmin',
     'csvCell', 'buildRouteCsv', 'garminSetFile',
     'thinTrack', 'resolveImport', 'parseCsvRoute',
     'chartB64', 'chartOpen', 'chartSha',
@@ -393,6 +393,16 @@ test('GPX, Garmin GPX, Garmin route text, and .SET binary export', () => {
 
   const rtxt = app.garminRouteText(off);
   assert.equal(rtxt, 'VTBD_&_Co 13.91250 100.60675;VTBL 14.87444 100.66333|OFF1 14.20000 100.50000');
+
+  const dupOff = [
+    { lat: 13.91251, lng: 100.60674, name: 'SAME_POS', remark: '' },
+    { lat: 14.5, lng: 100.6, name: 'vtbl', remark: '' },
+    { lat: 14.2, lng: 100.5, name: 'ALT1', remark: '' },
+  ];
+  assert.equal(app.garminRouteText(dupOff), 'VTBD_&_Co 13.91250 100.60675;VTBL 14.87444 100.66333|ALT1 14.20000 100.50000');
+  const gDedup = app.buildRouteGarmin(dupOff);
+  assert.doesNotMatch(gDedup, /SAME_POS/);
+  assert.match(gDedup, /ALT1/);
 
   const setBytes = app.garminSetFile(rtxt);
   const dv = new DataView(setBytes.buffer, setBytes.byteOffset, setBytes.byteLength);
