@@ -349,7 +349,6 @@ class AnfTrack {
             dc.drawText(ox + 9, oy - 10, Graphics.FONT_XTINY, o[0], Graphics.TEXT_JUSTIFY_LEFT);
         }
         if (mWpts.size() == 0) { return; }
-        dc.setPenWidth(3);
         var px = null;
         var py = null;
         for (var i = 0; i < mWpts.size(); i++) {
@@ -359,12 +358,14 @@ class AnfTrack {
             var qx = cx + mapRight(nextEast, nextNorth);
             var qy = cy - mapUp(nextEast, nextNorth);
             if (px != null) {
+                dc.setPenWidth(5);
                 dc.setColor(nc(Graphics.COLOR_PURPLE), Graphics.COLOR_TRANSPARENT);
                 dc.drawLine(px, py, qx, qy);
             }
             var onScreen = qx >= -12 && qx <= sw + 12 && qy >= -12 && qy <= sh + 12;
             dc.setColor(nc(Graphics.COLOR_PURPLE), Graphics.COLOR_TRANSPARENT);
             if (onScreen) {
+                dc.setPenWidth(2);
                 dc.drawRectangle(qx - 4, qy - 4, 9, 9);
                 dc.drawText(qx + 7, qy - 10, Graphics.FONT_XTINY, w[0], Graphics.TEXT_JUSTIFY_LEFT);
             }
@@ -378,7 +379,7 @@ class AnfTrack {
     function drawPath(dc, cx, cy, kx, ky, lat0, lon0) {
         if (!mRoute || mPath.size() < 2) { return; }
         dc.setColor(nc(Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);   // flown path (SPD 14 DEC: green)
-        dc.setPenWidth(3);
+        dc.setPenWidth(5);
         var p = mPath[0];
         var east = (p[1] - lon0) * kx;
         var north = (p[0] - lat0) * ky;
