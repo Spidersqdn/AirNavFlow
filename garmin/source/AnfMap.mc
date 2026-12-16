@@ -3,6 +3,7 @@ import Toybox.Lang;
 import Toybox.Math;
 import Toybox.Position;
 import Toybox.System;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 // Garmin draws the installed map and projects the aviation markers onto it.
@@ -12,7 +13,13 @@ class AnfMap extends WatchUi.MapTrackView {
     var mWantBrowse = false;
     private var mAsLat = null;      // where the airspace dots were last built
     private var mAsLon = null;
-    private const AS_MAX_DOTS = 600;   // memory budget for airspace boundary dots
+    private var mAreaTimer = null;  // coalesce rapid zoom/pan presses so MapTrackView does not hang
+    private var mLastAreaMs = 0;
+    private var mAreaLat = null;
+    private var mAreaLon = null;
+    private const AREA_MIN_MS = 350;
+    private const POS_RECENTER_MS = 3000;
+    private const AS_MAX_DOTS = 200;   // memory/render budget for airspace boundary dots (safe with ActivityRecording)
     private const AS_NEAR_NM = 40.0;   // only airspace within this distance of own ship
 
     function initialize(flight as AnfView) {
@@ -32,24 +39,54 @@ class AnfMap extends WatchUi.MapTrackView {
         mWantBrowse = false;
         mFlight.mMapMoved = false;
         refreshOverlays();
-        setRange();
+        applyArea();
     }
 
     function onHide() as Void {
         mShown = false;
+        if (mAreaTimer != null) { mAreaTimer.stop(); }
     }
 
     function onPosition() as Void {
-        if (!mFlight.mMapMoved) { setRange(); }
+        if (!mShown || mFlight.mLat == null) { return; }
+        if (!mFlight.mMapMoved && !mFlight.isTopoPanning()) {
+            var now = System.getTimer();
+            var moved = mAreaLat == null
+                || nmBetween(mAreaLat, mAreaLon, mFlight.mLat, mFlight.mLon) > GMAP_RANGES[mFlight.mGRange] * 0.08;
+            if (mAreaLat == null || (moved && (now - mLastAreaMs >= POS_RECENTER_MS || now < mLastAreaMs))) {
+                setRange();
+            }
+        }
         // rebuild airspace dots after flying 8 NM from where they were built
-        if (mShown && mFlight.mLat != null && (mAsLat == null
-            || nmBetween(mAsLat, mAsLon, mFlight.mLat, mFlight.mLon) > 8.0)) { refreshOverlays(); }
+        if (mAsLat == null || nmBetween(mAsLat, mAsLon, mFlight.mLat, mFlight.mLon) > 8.0) {
+            refreshOverlays();
+        }
     }
 
     function setRange() as Void {
         if (!mShown || mFlight.mLat == null) { return; }
+        var now = System.getTimer();
+        var elapsed = now - mLastAreaMs;
+        if (elapsed >= AREA_MIN_MS || elapsed < 0) {
+            applyArea();
+            return;
+        }
+        if (mAreaTimer == null) {
+            mAreaTimer = new Timer.Timer();
+        }
+        mAreaTimer.stop();
+        var wait = AREA_MIN_MS - elapsed;
+        if (wait < 50) { wait = 50; }
+        mAreaTimer.start(method(:applyArea), wait, false);
+    }
 
-        updateArea(mFlight.mLat + mFlight.mPanLat, mFlight.mLon + mFlight.mPanLon);
+    function applyArea() as Void {
+        if (!mShown || mFlight.mLat == null) { return; }
+        mLastAreaMs = System.getTimer();
+        mAreaLat = mFlight.mLat + mFlight.mPanLat;
+        mAreaLon = mFlight.mLon + mFlight.mPanLon;
+        updateArea(mAreaLat, mAreaLon);
+        WatchUi.requestUpdate();
     }
 
     private function updateArea(lat as Numeric, lon as Numeric) as Void {
@@ -120,7 +157,7 @@ class AnfMap extends WatchUi.MapTrackView {
         }
         if (near.size() == 0) { return; }
         var step = total / AS_MAX_DOTS;
-        if (step < 0.4) { step = 0.4; }
+        if (step < 0.8) { step = 0.8; }
         for (var a = 0; a < near.size(); a++) {
             var z = near[a][0];
             var pts = near[a][1] as Array<Array>;
