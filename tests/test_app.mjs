@@ -774,6 +774,7 @@ test('PPOS moving map toggle and flight resume backup / restore', () => {
     navPposFollow: false,
     navPposTimer: null,
     navPposWatch: null,
+    navMapZooming: false,
     navTrackPts: [],
     navTrackNm: 0,
     navTrackMs: 0,
@@ -812,11 +813,15 @@ test('PPOS moving map toggle and flight resume backup / restore', () => {
   assert.equal(views.length, 2);
   assert.deepEqual(Array.from(views[1].ll), [13.92, 100.61]);
 
-  // While dragging -> skips centering until finger lifts
+  // While dragging or zooming -> skips centering until gesture ends
   dragging = true;
   intervals[0].fn();
   assert.equal(views.length, 2);
   dragging = false;
+  ctx.navMapZooming = true;
+  intervals[0].fn();
+  assert.equal(views.length, 2);
+  ctx.navMapZooming = false;
 
   // Toggle PPOS off -> clears timer, watch, active class, wake lock
   ctx.setNavPposFollow(false);

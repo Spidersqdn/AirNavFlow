@@ -5235,9 +5235,11 @@ function drawGpsPosition(pos){
    - TRACK watches GPS, records flown track / NM / GS / ALT / time, redraws every 1 s, keeps screen awake.
    - PPOS toggles moving map: keeps centering the map on the present position every 1 s until toggled off. */
 var gpsTrackWatch=null,gpsTrackTimer=null,gpsTrackFix=null,gpsTrackFirst=false;
-var navPposFollow=false,navPposTimer=null,navPposWatch=null;
+var navPposFollow=false,navPposTimer=null,navPposWatch=null,navMapZooming=false;
+map.on('zoomstart',function(){navMapZooming=true;});
+map.on('zoomend',function(){navMapZooming=false;});
 function navCenterOnFix(pos,minZoom){
-  if(!pos||!pos.coords)return;
+  if(!pos||!pos.coords||navMapZooming||map._animatingZoom)return;
   var el=map.getContainer();
   if(el&&el.classList.contains('map-dragging'))return;
   var z=minZoom?Math.max(map.getZoom(),minZoom):map.getZoom();
