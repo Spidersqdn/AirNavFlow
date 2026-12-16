@@ -3,99 +3,63 @@ import Toybox.Lang;
 import Toybox.Math;
 import Toybox.Position;
 import Toybox.System;
-import Toybox.Timer;
 import Toybox.WatchUi;
 
-// Garmin draws the installed map and projects the aviation markers onto it.
+// Sub-view delegate for GARMIN MAP in native MAP_MODE_BROWSE:
+// leaves all keys & touch events to Garmin's native Pan/Zoom (START 3 modes, UP/DOWN zoom/pan,
+// touch drag, BACK steps back L/R -> UP/DN -> ZOOM -> pops back to TOPO MAP).
+class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
+    function initialize() {
+        BehaviorDelegate.initialize();
+    }
+}
+
+// Garmin draws the installed map in native Pan/Zoom (MAP_MODE_BROWSE) with aviation overlays.
 class AnfMap extends WatchUi.MapTrackView {
     private var mFlight as AnfView;
     private var mShown = false;
-    var mWantBrowse = false;
     private var mAsLat = null;      // where the airspace dots were last built
     private var mAsLon = null;
-    private var mAreaTimer = null;  // coalesce rapid zoom/pan presses so MapTrackView does not hang
-    private var mLastAreaMs = 0;
-    private var mAreaLat = null;
-    private var mAreaLon = null;
-    private const AREA_MIN_MS = 350;
-    private const POS_RECENTER_MS = 3000;
     private const AS_MAX_DOTS = 200;   // memory/render budget for airspace boundary dots (safe with ActivityRecording)
     private const AS_NEAR_NM = 40.0;   // only airspace within this distance of own ship
 
     function initialize(flight as AnfView) {
         MapTrackView.initialize();
         mFlight = flight;
-        setMapMode(WatchUi.MAP_MODE_PREVIEW);
         var screen = System.getDeviceSettings();
         setScreenVisibleArea(0, 0, screen.screenWidth, screen.screenHeight);
-        // Center the preview over Thailand until the first GPS fix is available.
+        // Center over Thailand until GPS fix is available.
         updateArea(13.75, 100.50);
     }
 
     function onShow() as Void {
         mShown = true;
-        // Start in PREVIEW so START / swipe / hold UP / BACK all work; menu PAN/ZOOM enters BROWSE.
-        setMapMode(mWantBrowse ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
-        mWantBrowse = false;
-        mFlight.mMapMoved = false;
+        setMapMode(WatchUi.MAP_MODE_BROWSE);
         refreshOverlays();
-        applyArea();
+        if (mFlight.mLat != null) {
+            updateArea(mFlight.mLat, mFlight.mLon);
+        }
     }
 
     function onHide() as Void {
         mShown = false;
-        if (mAreaTimer != null) { mAreaTimer.stop(); }
     }
 
     function onPosition() as Void {
         if (!mShown || mFlight.mLat == null) { return; }
-        if (!mFlight.mMapMoved && !mFlight.isTopoPanning()) {
-            var now = System.getTimer();
-            var moved = mAreaLat == null
-                || nmBetween(mAreaLat, mAreaLon, mFlight.mLat, mFlight.mLon) > GMAP_RANGES[mFlight.mGRange] * 0.08;
-            if (mAreaLat == null || (moved && (now - mLastAreaMs >= POS_RECENTER_MS || now < mLastAreaMs))) {
-                setRange();
-            }
-        }
-        // rebuild airspace dots after flying 8 NM from where they were built
+        // Do not call setMapVisibleArea while browsing (prevents fighting native pan/zoom & freezes).
+        // Rebuild airspace dots after flying 8 NM from where they were built.
         if (mAsLat == null || nmBetween(mAsLat, mAsLon, mFlight.mLat, mFlight.mLon) > 8.0) {
             refreshOverlays();
         }
     }
 
-    function setRange() as Void {
-        if (!mShown || mFlight.mLat == null) { return; }
-        var now = System.getTimer();
-        var elapsed = now - mLastAreaMs;
-        if (elapsed >= AREA_MIN_MS || elapsed < 0) {
-            applyArea();
-            return;
-        }
-        if (mAreaTimer == null) {
-            mAreaTimer = new Timer.Timer();
-        }
-        mAreaTimer.stop();
-        var wait = AREA_MIN_MS - elapsed;
-        if (wait < 50) { wait = 50; }
-        mAreaTimer.start(method(:applyArea), wait, false);
-    }
-
-    function applyArea() as Void {
-        if (!mShown || mFlight.mLat == null) { return; }
-        mLastAreaMs = System.getTimer();
-        mAreaLat = mFlight.mLat + mFlight.mPanLat;
-        mAreaLon = mFlight.mLon + mFlight.mPanLon;
-        updateArea(mAreaLat, mAreaLon);
-        WatchUi.requestUpdate();
-    }
-
     private function updateArea(lat as Numeric, lon as Numeric) as Void {
-        var span = GMAP_RANGES[mFlight.mGRange] / 60.0;
+        var span = RANGES[mFlight.mRange] / 60.0;
         var cosLat = Math.cos(Math.toRadians(lat));
         var lonSpan = span / (cosLat < 0.1 ? 0.1 : cosLat);
-        var centerLat = lat + span * (2 * MAP_SHIP_Y - 1);
-        var north = centerLat + span;
-        var south = centerLat - span;
+        var north = lat + span;
+        var south = lat - span;
         setMapVisibleArea(location(north > 90.0 ? 90.0 : north, wrapLongitude(lon - lonSpan)),
                           location(south < -90.0 ? -90.0 : south, wrapLongitude(lon + lonSpan)));
     }
@@ -259,52 +223,9 @@ class AnfMap extends WatchUi.MapTrackView {
         return pin;
     }
 
-    // SPD 14 DEC: no status text; scale bar at the bottom like the Garmin map's own (map height = 2 x range NM)
+    // Native MAP_MODE_BROWSE draws its own +/-, ^/v, </>, 3 START dots, and scale bar.
     function onUpdate(dc as Graphics.Dc) as Void {
         MapView.onUpdate(dc);
-        var w = dc.getWidth();
-        var h = dc.getHeight();
-        var nmPerPx = 2.0 * GMAP_RANGES[mFlight.mGRange] / h;
-        // short bars in metres, longer in NM
-        var steps = [10 / 1852.0, 20 / 1852.0, 50 / 1852.0, 100 / 1852.0, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
-        var labels = ["10 m", "20 m", "50 m", "100 m", "0.1 NM", "0.2 NM", "0.5 NM", "1 NM", "2 NM", "5 NM",
-                      "10 NM", "20 NM", "50 NM"];
-        var nm = steps[0];
-        var lbl = labels[0];
-        for (var i = 0; i < steps.size(); i++) {
-            if (steps[i] / nmPerPx <= w * 0.3) { nm = steps[i]; lbl = labels[i]; }
-        }
-        var len = (nm / nmPerPx).toNumber();
-        var cx = w / 2;
-        var y = h - 22;
-        var x0 = cx - len / 2;
-        var x1 = cx + len / 2;
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(3);
-        dc.drawLine(x0, y, x1, y);
-        dc.drawLine(x0, y - 6, x0, y + 1);
-        dc.drawLine(x1, y - 6, x1, y + 1);
-        dc.setPenWidth(1);
-        dc.drawText(cx, y - 26, Graphics.FONT_XTINY, lbl, Graphics.TEXT_JUSTIFY_CENTER);
-        if (mFlight.mTopoPanMode) {
-            var cy = h / 2;
-            dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
-            dc.drawLine(cx - 6, cy, cx + 6, cy);
-            dc.drawLine(cx, cy - 6, cx, cy + 6);
-            drawPanHud(dc, mFlight.mTopoPanTool);
-        } else {
-            // menu icon at START button (top-right, like native Garmin Map)
-            var mx = (w * 0.78).toNumber();
-            var my = (h * 0.25).toNumber();
-            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.fillRectangle(mx, my, 20, 18);
-            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-            dc.setPenWidth(2);
-            dc.drawRectangle(mx, my, 20, 18);
-            dc.drawLine(mx + 3, my + 6, mx + 17, my + 6);
-            dc.drawLine(mx + 3, my + 12, mx + 17, my + 12);
-            dc.setPenWidth(1);
-        }
         mFlight.drawAlerts(dc);
     }
 }

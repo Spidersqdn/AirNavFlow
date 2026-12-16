@@ -28,19 +28,19 @@
 
 | หน้า | ปุ่ม UP/DOWN หรือปัดขึ้น/ลง | กด UP ค้าง |
 |---|---|---|
-| MAP | ซูม 5–80 NM | สลับ `MAP` (TOPO/GARMIN), `PAN MAP` (TOPO + GARMIN), `ORIENTATION`, `FLOWN TRACK`, `AIRPORT DATA` (`NEAREST` 10 แห่ง / `AIRPORT` คีย์ `VT` + 2 ตัว) |
+| MAP | ซูม 5–80 NM | `GARMIN MAP` (หน้าย่อย Pan/Zoom), `PAN MAP` (TOPO), `ORIENTATION`, `FOREST / WATER`, `FLOWN TRACK`, `AIRPORT DATA` (`NEAREST` 10 แห่ง / `AIRPORT` คีย์ `VT` + 2 ตัว) |
 | TRACK | วน Parameters → Next Waypoint → Nearest Airport | `START/PAUSE REC`, `BACK TRACK` (กลับลำดับเส้นทาง กดซ้ำ = กลับเดิม), `BAROMETER SET`, `DIRECT TO` (ตั้งเป้าหน้า 3), `EXPORT`, `RESET` |
 | HSI | ปัดขึ้น/ลงสลับวงเข็มกับ NAV DATA; UP/DOWN เลื่อน Wpt | `HSI VIEW`, `FLIGHT PLAN`, `DIRECT TO` (`NEAREST` 10 แห่ง / `WAYPOINT` จาก ROUTE / `AIRPORT` คีย์ `VT` + 2 ตัวอักษร) |
 
-เมนูร่วมมี `IMPORT ROUTE` (รหัสจาก EXPORT > GARMIN), `NIGHT MODE` และ `SYNC DATA` ใช้ BACK จาก TRACK หรือ HSI เพื่อกลับ MAP
+เมนูร่วมมี `IMPORT ROUTE` (รหัสจาก EXPORT > GARMIN), `NIGHT MODE` และ `SYNC DATA` | กดปุ่ม **BACK** จริงเพื่อย้อนขั้น **HSI → TRACK → MAP → `EXIT APP?`** (การปัดนิ้วใช้วนเปลี่ยนหน้าอย่างเดียว ไม่ออกแอป)
 
 ### MAP
 
 - **TOPO MAP** ใช้แผนที่ของแอป พื้นครีมในโหมดกลางวัน แสดงภูมิประเทศ แม่น้ำ ถนน สนามบิน Airspace (ลงสีอ่อน 64-color MIP: VTD เหลืองอ่อน, VTR ส้ม, VTP ชมพู พร้อมเส้นขอบและชื่อ) เส้น ROUTE สีม่วงพร้อมชื่อ Wpt ทุกจุดในจอ และลูกศรทิศเหนือสีแดง จุดตำแหน่งเครื่องอยู่ประมาณหนึ่งในสามจากขอบล่าง กด UP ค้างเพื่อเลือก `ORIENTATION` (**North Up** / **Track Up**) แอปจำค่าที่เลือกไว้
 - กด UP/DOWN เลือกระยะ 5–80 NM แตะสนามบินหรือ waypoint เพื่อดูรายละเอียด เส้นชั้นความสูงห่าง 500 ft ที่ระยะไม่เกิน 20 NM และ 1000 ft ที่ระยะ 40 NM ข้อมูลอยู่ใน `resources/basemap/` สร้างด้วย `tools/garmin_basemap.py`
 - **ป่า/พื้นที่สีเขียว + แหล่งน้ำ + ทะเล**: ลงสีเขียวอ่อน = ป่า/ต้นไม้ ≥50% (5–40 NM), สีฟ้า = อ่าง เขื่อน ทะเลสาบ และทะเล (อ่าวไทย อันดามัน) ที่ระยะ 5–40 NM กริด 30″ ที่ 5 NM, 1′ ที่ 10–20 NM, 3′ ที่ 40 NM ปิด/เปิดที่ Hold UP > `FOREST / WATER` (ไม่แสดงใน NIGHT MODE) ข้อมูล ESA WorldCover 2021 (CC BY 4.0) ใน `resources-cover/landcover/` สร้างด้วย `tools/garmin_landcover.py` (fenix 5 Plus / 5X / 6 Pro ไม่มีชุดนี้และไม่มีเส้นชั้นความสูง `resources-cover/contours/` เพราะรุ่นเก่ารับจำนวนไฟล์ข้อมูลได้น้อย ตั้งใน monkey.jungle)
-- **โหมด PAN (`PAN MAP` — ใช้ได้ทั้ง TOPO MAP และ GARMIN MAP):** กด UP ค้าง > `PAN MAP` เพื่อเลื่อนแผนที่ (ขึ้นกากบาทแดง + แถบโค้งซ้ายที่ปุ่ม UP/DOWN แสดง `+ −` / `^ v` / `< >` + วงกลมเล็ก 3 วงที่ปุ่ม START) ลากด้วยนิ้วได้ หรือกด **START** วนฟังก์ชันปุ่ม UP/DOWN 3 แบบ: 1) `+ −` ซูมเข้า/ออก (ค่าเริ่มต้น) 2) `^ v` เลื่อนขึ้น/ลง 3) `< >` เลื่อนซ้าย/ขวา กด **BACK** ย้อนกลับทีละขั้น (`< > → ^ v → + −`) และกด **BACK** ที่หน้า `+ −` (หรือ Hold UP > `EXIT PAN`) เพื่อออกจากโหมด PAN กลับตำแหน่ง GPS
-- **GARMIN MAP** เปิดในโหมด preview ซ้อนสนามบิน ขอบเขต Airspace แบบจุด และเส้น ROUTE สีม่วง ซูมด้วย UP/DOWN (`+ / −`) R0.05–R80 พร้อม scale bar NM และไอคอนเมนู `≡` ที่ปุ่ม **START** — กด **START** เปิดเมนู (`PAN / ZOOM` อยู่บนสุด, `NEXT PAGE` ไป TRACK/HSI, `MAP` สลับกลับ TOPO) เมื่อเข้า `PAN / ZOOM` แล้วกด START วน 3 โหมดและกด BACK ย้อนขั้น/ออกเหมือน TOPO MAP (ตั้ง Orientation ในเมนู Map ของนาฬิกา)
+- **โหมด PAN (`PAN MAP` บน TOPO MAP):** กด UP ค้าง > `PAN MAP` เพื่อเลื่อนแผนที่ (ขึ้นกากบาทแดง + แถบโค้งซ้ายที่ปุ่ม UP/DOWN แสดง `+ −` / `^ v` / `< >` + วงกลมเล็ก 3 วงที่ปุ่ม START) ลากด้วยนิ้วได้ หรือกด **START** วนฟังก์ชันปุ่ม UP/DOWN 3 แบบ: 1) `+ −` ซูมเข้า/ออก (ค่าเริ่มต้น) 2) `^ v` เลื่อนขึ้น/ลง 3) `< >` เลื่อนซ้าย/ขวา กด **BACK** ย้อนกลับทีละขั้น (`< > → ^ v → + −`) และกด **BACK** ที่หน้า `+ −` (หรือ Hold UP > `EXIT PAN`) เพื่อออกจากโหมด PAN กลับตำแหน่ง GPS
+- **GARMIN MAP (หน้าย่อยของ MAP):** กด UP ค้างบน MAP > **`GARMIN MAP`** จะเปิดแผนที่ในเครื่องในโหมด **Pan/Zoom ของนาฬิกา (`MAP_MODE_BROWSE`)** ทันที พร้อมซ้อนสนามบิน ขอบเขต Airspace แบบจุด และเส้น ROUTE สีม่วง — ใช้ปุ่ม START วน 3 โหมด (`+ −` / `^ v` / `< >`), UP/DOWN ซูม/เลื่อน, และลากนิ้วได้เต็มรูปแบบ กด **BACK** ที่หน้า Zoom เพื่อปิดหน้าย่อยกลับ TOPO MAP
 
 ### TRACK
 

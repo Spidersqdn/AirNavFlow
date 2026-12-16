@@ -13,7 +13,6 @@ import Toybox.WatchUi;
 const ANF_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin-airports.json";
 const NM_R = 3440.065;
 const RANGES = [5, 10, 20, 40, 80];
-const GMAP_RANGES = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 40, 80];  // min 0.05 NM (~93m) avoids MapTrackView zoom hang
 const N_NEAR = 10;
 
 const NEAR_VISIBLE = 3;
@@ -49,7 +48,6 @@ class AnfView extends WatchUi.View {
     var mTimer = null;
     var mBlink = true;  // own-ship dot on MAP
     var mRange = 2;     // index in RANGES
-    var mGRange = 8;    // index in GMAP_RANGES (20 NM)
     var mSel = 0;       // selected row in NEAREST
     var mInfoIcao = null; // pin the selected airport even as GPS changes the nearest list
     var mInfoFromNear = true;
@@ -65,14 +63,12 @@ class AnfView extends WatchUi.View {
     var mTopoPanMode = false;  // explicit PAN mode entered from Hold UP menu
     var mTopoPanTool = 0;      // in PAN mode, START cycles UP/DOWN: 0 ZOOM, 1 UP/DN, 2 L/R
     var mTopoDragging = false; // true while finger is dragging: skip heavy basemap until lift
-    var mAirspaceMap = true;   // MAP opens with the app's own map (base map + airspace); menu GARMIN MAP = device map
     var mFixMs = null;         // System.getTimer() of the last usable GPS fix
     var mResumeAsked = false;
     var mBattShowUntil = 0;    // show top battery banner for 5 s on start + every 10% drop
     var mBattStep = null;      // battery / 10
     var mGpsOkUntil = 0;       // show green GPS banner for 3 s when GPS locks
     var mHadGps = false;
-    var mTopWasOn = false;
     private var mBase = null;  // AnfBase vector base map
     private var mGarminMap as AnfMap or Null;
 
@@ -101,12 +97,9 @@ class AnfView extends WatchUi.View {
             }
             mBattStep = step;
         }
-        var topOn = (now < mGpsOkUntil) || (now < mBattShowUntil) || gpsLost();
-        if ((mMode == 0 && !usesGarminMap()) || mMode == 3 || mMode == 4
-            || (usesGarminMap() && (topOn || mTopWasOn))) {
+        if (mMode == 0 || mMode == 3 || mMode == 4) {
             WatchUi.requestUpdate();
         }
-        mTopWasOn = topOn;
     }
 
     // first tick after start: offer to continue the last flight
@@ -363,22 +356,11 @@ class AnfView extends WatchUi.View {
     }
 
     // ---------- buttons ----------
-    function usesGarminMap() as Boolean {
-        return mMode == 0 && !mAirspaceMap && !gNight;
-    }
-
     function activePage() as WatchUi.View {
-        if (!usesGarminMap()) { return self; }
-        if (mGarminMap == null) { mGarminMap = new AnfMap(self); }
-        return mGarminMap;
+        return self;
     }
 
     function changePage(previous as WatchUi.View) as Void {
-        var page = activePage();
-        if (page != previous) {
-            mPick = null;
-            WatchUi.switchToView(page, new AnfDelegate(self), WatchUi.SLIDE_IMMEDIATE);
-        }
         WatchUi.requestUpdate();
     }
 
@@ -386,20 +368,12 @@ class AnfView extends WatchUi.View {
         if (mGarminMap != null) { mGarminMap.refreshOverlays(); }
     }
 
-    function isBrowsingMap() as Boolean {
-        return usesGarminMap() && mGarminMap != null && mGarminMap.getMapMode() == WatchUi.MAP_MODE_BROWSE;
-    }
-
-    var mMapMoved = false;
-
-    // leave native Garmin map pan-zoom mode (touch may still enter it on some devices)
-    function exitMapBrowse() as Boolean {
-        var gm = mGarminMap;
-        if (gm == null || !isBrowsingMap()) { return false; }
-        gm.mWantBrowse = false;
-        gm.setMapMode(WatchUi.MAP_MODE_PREVIEW);
-        centerMap();
-        return true;
+    // Open GARMIN MAP as a sub-view directly in native Pan/Zoom (MAP_MODE_BROWSE);
+    // BACK at ZOOM pops back to TOPO MAP.
+    function openGarminMap() as Void {
+        exitTopoPan();
+        if (mGarminMap == null) { mGarminMap = new AnfMap(self); }
+        WatchUi.pushView(mGarminMap, new AnfGarminMapDelegate(), WatchUi.SLIDE_UP);
     }
 
     function isTopoPanned() as Boolean {
@@ -419,7 +393,6 @@ class AnfView extends WatchUi.View {
             mTopoPanMode = true;
             mTopoPanTool = 0;
             mPick = null;
-            if (mGarminMap != null && usesGarminMap()) { mGarminMap.setRange(); }
             WatchUi.requestUpdate();
         }
     }
@@ -442,21 +415,8 @@ class AnfView extends WatchUi.View {
     }
 
     function panTopo(dx, dy) as Void {
-        if (!isTopoPanning() || mLat == null) { return; }
+        if (!isTopoPanning() || mLat == null || mProj == null) { return; }
         mPick = null;
-        if (usesGarminMap()) {
-            var h = System.getDeviceSettings().screenHeight;
-            var span = GMAP_RANGES[mGRange] / 60.0;
-            if (h <= 0 || span <= 0) { return; }
-            var ky = h / (2.0 * span);
-            var cosLat = Math.cos(Math.toRadians(mLat + mPanLat));
-            var kx = ky * (cosLat < 0.1 ? 0.1 : cosLat);
-            mPanLon += -dx / kx;
-            mPanLat += dy / ky;
-            if (mGarminMap != null) { mGarminMap.setRange(); }
-            return;
-        }
-        if (mProj == null) { return; }
         var kx = mProj[2];
         var ky = mProj[3];
         if (kx == 0 || ky == 0) { return; }
@@ -479,20 +439,11 @@ class AnfView extends WatchUi.View {
         mPanLat = 0.0;
         mPanLon = 0.0;
         mPick = null;
-        if (mGarminMap != null && usesGarminMap()) { mGarminMap.setRange(); }
         WatchUi.requestUpdate();
         return true;
     }
 
-    // back to own position after panning by touch
-    function centerMap() as Void {
-        mMapMoved = false;
-        if (mGarminMap != null) { mGarminMap.setRange(); }
-        WatchUi.requestUpdate();
-    }
-
     function movePage(dir) {
-        var previous = activePage();
         mPick = null;
         mTopoPanMode = false;
         mPanLat = 0.0;
@@ -500,13 +451,17 @@ class AnfView extends WatchUi.View {
         if (mMode == 0) { mMode = dir > 0 ? 3 : 4; }
         else if (mMode == 3) { mMode = dir > 0 ? 4 : 0; }
         else if (mMode == 4) { mMode = dir > 0 ? 0 : 3; }
-        changePage(previous);
+        WatchUi.requestUpdate();
     }
 
     function showMap() {
-        var previous = activePage();
         mMode = 0;
-        changePage(previous);
+        WatchUi.requestUpdate();
+    }
+
+    function showTrack() {
+        mMode = 3;
+        WatchUi.requestUpdate();
     }
 
     function showNearest() {
@@ -606,17 +561,10 @@ class AnfView extends WatchUi.View {
             panTopo(-dir * 40, 0);
             return;
         }
-        if (usesGarminMap()) {
-            mGRange = mGRange + dir;
-            if (mGRange < 0) { mGRange = 0; }
-            if (mGRange >= GMAP_RANGES.size()) { mGRange = GMAP_RANGES.size() - 1; }
-            if (mGarminMap != null) { mGarminMap.setRange(); }
-            return;
-        } else if (mMode == 0) {
+        if (mMode == 0) {
             mRange = mRange + dir;
             if (mRange < 0) { mRange = 0; }
             if (mRange >= RANGES.size()) { mRange = RANGES.size() - 1; }
-            if (mGarminMap != null) { mGarminMap.setRange(); }
         } else if (mMode == 1) {
             mSel = mSel + dir;
             if (mSel < 0) { mSel = 0; }

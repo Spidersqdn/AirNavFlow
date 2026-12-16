@@ -99,9 +99,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onSelect() {
-        if (mV.isBrowsingMap()) { return false; }
         if (mV.isTopoPanning()) { mV.cycleTopoPan(); return true; }
-        if (mV.usesGarminMap()) { anfMenu(mV); return true; }
         if (mV.mMode == 1) { mV.openAirport(mV.mSel); return true; }
         if (mV.mMode == 2) { return true; }
         mV.movePage(1);
@@ -111,8 +109,6 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     // touch: PAN mode is entered from Hold UP; outside PAN mode swipe/START switch pages normally.
     // On TOPO MAP a tap on an airport / Wpt opens the info box in the lower third.
     function onTap(evt) {
-        if (mV.isBrowsingMap()) { mV.mMapMoved = true; return false; }
-        if (mV.usesGarminMap()) { return true; }
         if (mV.isTopoPanning()) { return true; }
         var c = evt.getCoordinates();
         return mV.onTapAt(c[0], c[1]);
@@ -121,11 +117,12 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     var mDragX = null;
     var mDragY = null;
     var mTouchMs = -1000;
+    var mSwipeMs = -1000;
     function onDrag(evt) {
+        mTouchMs = System.getTimer();
         var c = evt.getCoordinates();
         var t = evt.getType();
         if (mV.isTopoPanning()) {
-            mTouchMs = System.getTimer();
             if (mV.mLat != null) {
                 if (t == WatchUi.DRAG_TYPE_START) {
                     mV.setTopoDragging(true);
@@ -161,12 +158,11 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             mDragY = t == WatchUi.DRAG_TYPE_STOP ? null : y;
             return true;
         }
-        if (mV.isBrowsingMap()) { mV.mMapMoved = true; }
         return false;
     }
 
     function onSwipe(evt) {
-        if (mV.isBrowsingMap()) { mV.mMapMoved = true; return false; }
+        mSwipeMs = System.getTimer();
         if (mV.isTopoPanning()) { return true; }
         var dir = evt.getDirection();
         if (mV.mMode == 1) {
@@ -199,21 +195,18 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Return false on custom views so SWIPE_RIGHT is NOT swallowed as Back and reaches onSwipe();
-    // on MapTrackView (GARMIN MAP), returning false lets the native view pop/exit the app, so handle it here.
+    // Return false so SWIPE_RIGHT is NOT swallowed as Back and reaches onSwipe() instead;
+    // the physical BACK button (KEY_ESC / KEY_LAP) is handled in onKey() -> handleBack().
     function onBack() {
-        if (mV.usesGarminMap()) {
-            if (mV.isTopoPanning() && System.getTimer() - mTouchMs < 250) { return true; }
-            return handleBack();
-        }
         return false;
     }
 
-    // Physical BACK key only: close overlays -> return to MAP -> step back / exit PAN -> EXIT APP? on MAP
+    // Physical BACK key only:
+    // close INFO/NEAREST -> HSI goes to TRACK -> TRACK goes to MAP -> close pick / step back PAN -> EXIT APP? on MAP
     function handleBack() {
         if (mV.closeAirport() || mV.leaveNearest()) { return true; }
+        if (mV.mMode == 4) { mV.showTrack(); return true; }
         if (mV.mMode != 0) { mV.showMap(); return true; }
-        if (mV.exitMapBrowse()) { return true; }
         if (mV.closePick()) { return true; }
         if (mV.backTopoPan()) { return true; }
         // last BACK on MAP: confirm so a stray press does not stop GPS and REC
@@ -224,10 +217,6 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     // Handle physical keys here so mapped swipes can reach onSwipe.
     function onKey(evt) {
         var key = evt.getKey();
-        if (mV.isBrowsingMap()) {
-            if (key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP) { return mV.exitMapBrowse(); }
-            return false;
-        }
         if (key == WatchUi.KEY_MENU) {
             anfMenu(mV);
             return true;
@@ -237,8 +226,16 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             return true;
         }
         if (key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP) {
-            // Ignore synthetic KEY_ESC right after a touch drag in PAN mode
-            if (mV.isTopoPanning() && System.getTimer() - mTouchMs < 250) { return true; }
+            // On fenix 7, SWIPE_RIGHT can arrive as a synthetic KEY_ESC right after onDrag:
+            // never exit PAN or trigger EXIT APP? from a touch swipe; cycle page instead.
+            var now = System.getTimer();
+            if (now - mTouchMs < 350) {
+                if (now - mSwipeMs >= 350 && !mV.isTopoPanning()
+                    && (mV.mMode == 0 || mV.mMode == 3 || mV.mMode == 4)) {
+                    mV.movePage(-1);
+                }
+                return true;
+            }
             return handleBack();
         }
         return false;
