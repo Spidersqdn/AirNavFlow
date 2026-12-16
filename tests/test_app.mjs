@@ -714,3 +714,174 @@ test('eAIP SHOW jumps from a text / table page to the next page that can sit on 
   assert.equal(app.cbMapPage({ ...x, geo: [], ntsIdx: [] }, 2), 2);
   assert.equal(app.cbMapPage({ key: 'k', pages: 3 }, 2), 2);
 });
+
+test('PPOS moving map toggle and flight resume backup / restore', () => {
+  const store = new Map();
+  const views = [];
+  const intervals = [];
+  let dragging = false;
+  let watchId = 0;
+  const activeWatches = new Set();
+  const btnClasses = new Set();
+  const btnAttrs = {};
+  const wakeCalls = [];
+  let lineLatLngs = [];
+
+  const ctx = {
+    Math, Date, Number, String, Array, Object, JSON, isFinite,
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+    },
+    document: {
+      getElementById: (id) => (id === 'navPrstPosBtn' ? {
+        classList: {
+          add: (c) => btnClasses.add(c),
+          remove: (c) => btnClasses.delete(c),
+        },
+        setAttribute: (k, v) => { btnAttrs[k] = v; },
+      } : null),
+    },
+    navigator: {
+      geolocation: {
+        watchPosition: () => { const id = ++watchId; activeWatches.add(id); return id; },
+        clearWatch: (id) => activeWatches.delete(id),
+      },
+    },
+    map: {
+      getZoom: () => 11,
+      setView: (ll, z, opts) => views.push({ ll, z, opts }),
+      getContainer: () => ({ classList: { contains: (c) => c === 'map-dragging' && dragging } }),
+    },
+    setInterval: (fn, ms) => { const h = { fn, ms, cleared: false }; intervals.push(h); return h; },
+    clearInterval: (h) => { if (h) h.cleared = true; },
+    alert: () => {},
+    drawGpsPosition: () => {},
+    gpsWakeLockOn: () => wakeCalls.push('on'),
+    gpsWakeLockOff: () => wakeCalls.push('off'),
+    navTrackRender: () => {},
+    navToggleRoute: () => { ctx.navRouteShown = !ctx.navRouteShown; },
+    setGpsTrack: (on) => { ctx.gpsTrackTimer = on ? {} : null; },
+    normalizeBearing: (d) => d,
+    applyMapBearing: () => {},
+    mapTrackUp: false,
+    gpsTrackHeading: NaN,
+    gpsTrackWatch: null,
+    gpsTrackTimer: null,
+    gpsTrackFix: null,
+    gpsTrackFirst: false,
+    navPposFollow: false,
+    navPposTimer: null,
+    navPposWatch: null,
+    navMapZooming: false,
+    navTrackPts: [],
+    navTrackNm: 0,
+    navTrackMs: 0,
+    navTrackSince: null,
+    navTrackGs: null,
+    navTrackAlt: null,
+    navRouteShown: false,
+    navTrackLine: { setLatLngs: (arr) => { lineLatLngs = arr; } },
+  };
+  vm.createContext(ctx);
+
+  const bundle = [
+    extractVarLine(APP_JS, 'NAV_RESUME_KEY'),
+    'navCenterOnFix', 'navPposStopWatch', 'navPposStartWatch', 'setNavPposFollow',
+    'navTrackCompactPts', 'navTrackHasFlight', 'navTrackBuildResume',
+    'navTrackSaveResume', 'navTrackClearResume', 'navTrackReadResume', 'navTrackApplyResume',
+  ].map((x, i) => (i === 0 ? x : extractFunction(APP_JS, x))).join('\n\n');
+  vm.runInContext(bundle, ctx);
+
+  // 1. PPOS toggles on, centers immediately & every 1 s, skips while dragging, and toggles off cleanly
+  ctx.gpsTrackFix = { coords: { latitude: 13.9125, longitude: 100.6067, accuracy: 10, altitude: 30, speed: 50, heading: 180 }, timestamp: 1000 };
+  ctx.setNavPposFollow(true);
+  assert.equal(ctx.navPposFollow, true);
+  assert.equal(btnClasses.has('active'), true);
+  assert.equal(btnAttrs['aria-pressed'], 'true');
+  assert.equal(activeWatches.size, 1);
+  assert.equal(intervals.length, 1);
+  assert.equal(intervals[0].ms, 1000);
+  assert.equal(views.length, 1);
+  assert.deepEqual(Array.from(views[0].ll), [13.9125, 100.6067]);
+  assert.equal(views[0].z, 11);
+
+  // Tick 1 s with updated position -> re-centers at current zoom
+  ctx.gpsTrackFix = { coords: { latitude: 13.92, longitude: 100.61, accuracy: 8 }, timestamp: 2000 };
+  intervals[0].fn();
+  assert.equal(views.length, 2);
+  assert.deepEqual(Array.from(views[1].ll), [13.92, 100.61]);
+
+  // While dragging or zooming -> skips centering until gesture ends
+  dragging = true;
+  intervals[0].fn();
+  assert.equal(views.length, 2);
+  dragging = false;
+  ctx.navMapZooming = true;
+  intervals[0].fn();
+  assert.equal(views.length, 2);
+  ctx.navMapZooming = false;
+
+  // Toggle PPOS off -> clears timer, watch, active class, wake lock
+  ctx.setNavPposFollow(false);
+  assert.equal(ctx.navPposFollow, false);
+  assert.equal(btnClasses.has('active'), false);
+  assert.equal(intervals[0].cleared, true);
+  assert.equal(activeWatches.size, 0);
+  assert.equal(wakeCalls[wakeCalls.length - 1], 'off');
+
+  // 2. Compact points preserves endpoints when over cap
+  const big = Array.from({ length: 100 }, (_, i) => ({ lat: 13 + i * 0.01, lng: 100 + i * 0.01, t: 1000 + i * 1000, alt: 100, gs: 90 }));
+  const slim = ctx.navTrackCompactPts(big, 10);
+  assert.equal(slim.length, 10);
+  assert.equal(slim[0].lat, 13);
+  assert.equal(slim[9].lat, 13.99);
+
+  // 3. Save & read flight resume snapshot, 6 h expiry, and apply restore
+  const t0 = 1765850000000;
+  ctx.navTrackPts = [
+    { lat: 13.91, lng: 100.60, t: t0 - 60000, alt: 100, gs: 95 },
+    { lat: 13.95, lng: 100.62, t: t0, alt: 300, gs: 100 },
+  ];
+  ctx.navTrackNm = 4.25;
+  ctx.navTrackMs = 125000;
+  ctx.navTrackGs = 100;
+  ctx.navTrackAlt = 984;
+  ctx.navRouteShown = true;
+  ctx.gpsTrackTimer = {};
+  ctx.navPposFollow = true;
+  const snap = ctx.navTrackBuildResume(t0, 2000);
+  store.set(ctx.NAV_RESUME_KEY, JSON.stringify(snap));
+
+  const readOk = ctx.navTrackReadResume(t0 + 3600 * 1000);
+  assert.ok(readOk);
+  assert.equal(readOk.nm, 4.25);
+  assert.equal(readOk.ms, 125000);
+  assert.equal(readOk.tracking, true);
+  assert.equal(readOk.ppos, true);
+  assert.equal(readOk.pts.length, 2);
+
+  // Expired after 6 h -> cleared and returns null
+  assert.equal(ctx.navTrackReadResume(t0 + 6 * 3600 * 1000 + 1), null);
+  assert.equal(store.has(ctx.NAV_RESUME_KEY), false);
+
+  // Apply restore repopulates track, line, GPS fix, TRACK and PPOS
+  ctx.navTrackPts = [];
+  ctx.navTrackNm = 0;
+  ctx.navTrackMs = 0;
+  ctx.navRouteShown = false;
+  ctx.gpsTrackTimer = null;
+  ctx.navPposFollow = false;
+  ctx.gpsTrackFix = null;
+  ctx.navTrackApplyResume(readOk);
+  assert.equal(ctx.navTrackPts.length, 2);
+  assert.equal(lineLatLngs.length, 2);
+  assert.equal(ctx.navTrackNm, 4.25);
+  assert.equal(ctx.navTrackMs, 125000);
+  assert.equal(ctx.navRouteShown, true);
+  assert.ok(ctx.gpsTrackTimer !== null);
+  assert.equal(ctx.navPposFollow, true);
+  assert.equal(ctx.gpsTrackFix.coords.latitude, 13.92);
+});
+

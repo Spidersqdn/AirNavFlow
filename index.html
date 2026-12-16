@@ -1627,7 +1627,7 @@ html.night-mode .app-dlg-box button.app-dlg-pri{background:#8f1d14!important;bor
   <div class="nav-track-head">NAVIGATION TRACKING</div>
   <div class="actions">
     <button id="navTrackBtn" type="button" title="Toggle GPS tracking (position updates every 1 s; screen kept awake)">TRACK</button>
-    <button id="navPrstPosBtn" type="button" title="Center the map on the present position">PPOS</button>
+    <button id="navPrstPosBtn" type="button" aria-pressed="false" title="Toggle moving map: keep centering on present position every 1 s">PPOS</button>
     <button id="navRouteBtn" type="button" title="Show / hide the track flown so far">ROUTE</button>
     <button id="navResetBtn" type="button" title="Clear the flown track, distance and flight time">RESET</button>
     <button id="navExportBtn" type="button" title="Export the flown track as KMZ / KML / GPX / CSV or an image">EXPORT</button>
@@ -5181,6 +5181,7 @@ function locateCurrentPosition(centerMap){
   }
 
   navigator.geolocation.getCurrentPosition(function(pos){
+    gpsTrackFix=pos;
     drawGpsPosition(pos);
     if(centerMap)map.flyTo([pos.coords.latitude,pos.coords.longitude],Math.max(map.getZoom(),13));
   },function(err){
@@ -5230,13 +5231,76 @@ function drawGpsPosition(pos){
     );
 }
 
-/* GPS TRACK mode: watch position and redraw every 1 s until toggled off; centers once on the first fix, then the map stays free to pan */
+/* GPS TRACK mode & PPOS moving map:
+   - TRACK watches GPS, records flown track / NM / GS / ALT / time, redraws every 1 s, keeps screen awake.
+   - PPOS toggles moving map: keeps centering the map on the present position every 1 s until toggled off. */
 var gpsTrackWatch=null,gpsTrackTimer=null,gpsTrackFix=null,gpsTrackFirst=false;
+var navPposFollow=false,navPposTimer=null,navPposWatch=null,navMapZooming=false;
+map.on('zoomstart',function(){navMapZooming=true;});
+map.on('zoomend',function(){navMapZooming=false;});
+function navCenterOnFix(pos,minZoom){
+  if(!pos||!pos.coords||navMapZooming||map._animatingZoom)return;
+  var el=map.getContainer();
+  if(el&&el.classList.contains('map-dragging'))return;
+  var z=minZoom?Math.max(map.getZoom(),minZoom):map.getZoom();
+  map.setView([pos.coords.latitude,pos.coords.longitude],z,{animate:false});
+}
+function navPposStopWatch(){
+  if(navPposWatch!==null){navigator.geolocation.clearWatch(navPposWatch);navPposWatch=null;}
+}
+function navPposStartWatch(){
+  if(navPposWatch!==null||gpsTrackWatch!==null||!navigator.geolocation)return;
+  var needFirstCenter=!gpsTrackFix;
+  navPposWatch=navigator.geolocation.watchPosition(function(pos){
+    gpsTrackFix=pos;
+    if(pos.coords.heading!=null&&isFinite(pos.coords.heading)&&pos.coords.heading>=0){
+      gpsTrackHeading=normalizeBearing(pos.coords.heading);
+      if(mapTrackUp)applyMapBearing(gpsTrackHeading,false);
+    }
+    if(needFirstCenter&&navPposFollow){
+      needFirstCenter=false;
+      drawGpsPosition(pos);
+      navCenterOnFix(pos,0);
+    }
+    navTrackSaveResume(false);
+  },function(err){
+    if(err && err.code===1){
+      setNavPposFollow(false);
+      alert('Unable to get current GPS position. Location permission was denied.');
+    }
+  },{enableHighAccuracy:true,timeout:10000,maximumAge:0});
+}
+function setNavPposFollow(on){
+  var btn=document.getElementById('navPrstPosBtn');
+  if(on){
+    if(!navigator.geolocation&&!gpsTrackFix){alert('Geolocation is not supported by this browser.');return;}
+    navPposFollow=true;
+    if(btn){btn.classList.add('active');btn.setAttribute('aria-pressed','true');}
+    if(gpsTrackFix){drawGpsPosition(gpsTrackFix);navCenterOnFix(gpsTrackFix,0);}
+    if(gpsTrackWatch===null)navPposStartWatch();
+    if(navPposTimer)clearInterval(navPposTimer);
+    navPposTimer=setInterval(function(){
+      if(!gpsTrackFix)return;
+      drawGpsPosition(gpsTrackFix);
+      navCenterOnFix(gpsTrackFix,0);
+    },1000);
+    gpsWakeLockOn();
+    if(navTrackHasFlight())navTrackSaveResume(true);
+  }else{
+    navPposFollow=false;
+    if(navPposTimer){clearInterval(navPposTimer);navPposTimer=null;}
+    navPposStopWatch();
+    if(btn){btn.classList.remove('active');btn.setAttribute('aria-pressed','false');}
+    if(gpsTrackTimer===null)gpsWakeLockOff();
+    if(navTrackHasFlight())navTrackSaveResume(true);
+  }
+}
 function setGpsTrack(on){
   var btn=document.getElementById('navTrackBtn');
   if(on){
     if(!navigator.geolocation){alert('Geolocation is not supported by this browser.');return;}
-    gpsTrackFix=null;gpsTrackFirst=true;
+    navPposStopWatch();
+    gpsTrackFirst=!navPposFollow;
     gpsTrackWatch=navigator.geolocation.watchPosition(function(pos){
       gpsTrackFix=pos;
       navTrackAddFix(pos);
@@ -5250,7 +5314,7 @@ function setGpsTrack(on){
       if(!gpsTrackFix)return;
       var ll=[gpsTrackFix.coords.latitude,gpsTrackFix.coords.longitude];
       drawGpsPosition(gpsTrackFix);
-      if(gpsTrackFirst){gpsTrackFirst=false;map.setView(ll,Math.max(map.getZoom(),13));}
+      if(gpsTrackFirst){gpsTrackFirst=false;if(!navPposFollow)map.setView(ll,Math.max(map.getZoom(),13));}
     },1000);
     btn.classList.add('active');
     navTrackStart();
@@ -5261,18 +5325,165 @@ function setGpsTrack(on){
     gpsTrackWatch=gpsTrackTimer=null;
     btn.classList.remove('active');
     navTrackStop();
-    gpsWakeLockOff();
+    if(navPposFollow)navPposStartWatch();
+    else gpsWakeLockOff();
   }
 }
 
 /* NAVIGATION TRACKING: flown track, distance, ground speed and flight time while tracking is on.
-   The track keeps growing across TRACKING off/on and is cleared when the app is reloaded. */
+   Backed up to localStorage every 15 s & on app hide/close so reopening within 6 h offers RESUME FLIGHT?. */
 var navTrackPts=[],navTrackNm=0,navTrackMs=0,navTrackSince=null,navTrackGs=null,navTrackAlt=null,navTrackTick=null,navRouteShown=false;
 var navTrackLine=L.polyline([],{color:'#ff3fb4',weight:3,opacity:.9,interactive:false});
+var NAV_RESUME_KEY='fp-track-resume-v1',NAV_RESUME_MAX_MS=6*3600*1000,NAV_RESUME_EVERY_MS=15000,NAV_RESUME_MAX_PTS=2000,navResumeLastSave=0;
+function navTrackCompactPts(arr,maxPts){
+  if(!Array.isArray(arr)||!arr.length)return [];
+  var pick=function(p){
+    var o={lat:+Number(p.lat).toFixed(6),lng:+Number(p.lng).toFixed(6),t:p.t||0};
+    if(p.alt!=null&&isFinite(p.alt))o.alt=+Number(p.alt).toFixed(1);
+    if(p.gs!=null&&isFinite(p.gs))o.gs=+Number(p.gs).toFixed(1);
+    return o;
+  };
+  if(!maxPts||arr.length<=maxPts)return arr.map(pick);
+  var out=[],last=arr.length-1,step=last/(maxPts-1);
+  for(var i=0;i<maxPts-1;i++)out.push(pick(arr[Math.round(i*step)]));
+  out.push(pick(arr[last]));
+  return out;
+}
+function navTrackHasFlight(){
+  return gpsTrackTimer!==null||navTrackPts.length>0||navTrackMs>0||navTrackNm>0||(navPposFollow&&!!gpsTrackFix);
+}
+function navTrackBuildResume(nowMs,maxPts){
+  var tNow=nowMs||Date.now();
+  var ms=navTrackMs+(navTrackSince!==null?Math.max(0,tNow-navTrackSince):0);
+  var lp=gpsTrackFix&&gpsTrackFix.coords?{
+    lat:+Number(gpsTrackFix.coords.latitude).toFixed(6),
+    lng:+Number(gpsTrackFix.coords.longitude).toFixed(6),
+    acc:gpsTrackFix.coords.accuracy||0,
+    alt:gpsTrackFix.coords.altitude!=null&&isFinite(gpsTrackFix.coords.altitude)?+Number(gpsTrackFix.coords.altitude).toFixed(1):null,
+    spd:gpsTrackFix.coords.speed!=null&&isFinite(gpsTrackFix.coords.speed)?+Number(gpsTrackFix.coords.speed).toFixed(2):null,
+    hdg:gpsTrackFix.coords.heading!=null&&isFinite(gpsTrackFix.coords.heading)?+Number(gpsTrackFix.coords.heading).toFixed(1):null,
+    t:gpsTrackFix.timestamp||tNow
+  }:null;
+  return {
+    v:1,
+    savedAt:tNow,
+    pts:navTrackCompactPts(navTrackPts,maxPts||NAV_RESUME_MAX_PTS),
+    nm:+navTrackNm.toFixed(3),
+    ms:Math.max(0,Math.round(ms)),
+    gs:navTrackGs!=null&&isFinite(navTrackGs)?+navTrackGs.toFixed(1):null,
+    alt:navTrackAlt!=null&&isFinite(navTrackAlt)?+navTrackAlt.toFixed(1):null,
+    tracking:gpsTrackTimer!==null,
+    ppos:!!navPposFollow,
+    routeShown:!!navRouteShown,
+    lastPos:lp
+  };
+}
+function navTrackSaveResume(force){
+  if(!navTrackHasFlight())return;
+  var now=Date.now();
+  if(!force&&now-navResumeLastSave<NAV_RESUME_EVERY_MS)return;
+  navResumeLastSave=now;
+  try{
+    localStorage.setItem(NAV_RESUME_KEY,JSON.stringify(navTrackBuildResume(now,NAV_RESUME_MAX_PTS)));
+  }catch(e){
+    try{localStorage.setItem(NAV_RESUME_KEY,JSON.stringify(navTrackBuildResume(now,300)));}catch(e2){}
+  }
+}
+function navTrackClearResume(){
+  navResumeLastSave=0;
+  try{localStorage.removeItem(NAV_RESUME_KEY);}catch(e){}
+}
+function navTrackReadResume(nowMs){
+  var tNow=nowMs||Date.now();
+  try{
+    var raw=localStorage.getItem(NAV_RESUME_KEY);
+    if(!raw)return null;
+    var r=JSON.parse(raw);
+    if(!r||typeof r!=='object'||typeof r.savedAt!=='number'||!Array.isArray(r.pts))throw 0;
+    var age=tNow-r.savedAt;
+    if(age<0||age>=NAV_RESUME_MAX_MS)throw 0;
+    if(!(r.tracking||r.pts.length>0||r.ms>0||r.nm>0||(r.ppos&&r.lastPos)))throw 0;
+    return r;
+  }catch(e){
+    navTrackClearResume();
+    return null;
+  }
+}
+function navTrackApplyResume(r){
+  if(!r)return;
+  navTrackPts=Array.isArray(r.pts)?r.pts.filter(function(p){return p&&isFinite(p.lat)&&isFinite(p.lng);}).map(function(p){
+    return {lat:+p.lat,lng:+p.lng,t:p.t||r.savedAt,alt:p.alt!=null?+p.alt:null,gs:p.gs!=null?+p.gs:null};
+  }):[];
+  navTrackNm=typeof r.nm==='number'&&isFinite(r.nm)&&r.nm>=0?r.nm:0;
+  navTrackMs=typeof r.ms==='number'&&isFinite(r.ms)&&r.ms>=0?r.ms:0;
+  navTrackGs=typeof r.gs==='number'&&isFinite(r.gs)?r.gs:null;
+  navTrackAlt=typeof r.alt==='number'&&isFinite(r.alt)?r.alt:null;
+  navTrackLine.setLatLngs(navTrackPts.map(function(p){return [p.lat,p.lng];}));
+  if(r.routeShown&&!navRouteShown)navToggleRoute();
+  if(r.lastPos&&isFinite(r.lastPos.lat)&&isFinite(r.lastPos.lng)){
+    gpsTrackFix={
+      coords:{
+        latitude:+r.lastPos.lat,
+        longitude:+r.lastPos.lng,
+        accuracy:r.lastPos.acc||0,
+        altitude:r.lastPos.alt!=null?+r.lastPos.alt:null,
+        speed:r.lastPos.spd!=null?+r.lastPos.spd:null,
+        heading:r.lastPos.hdg!=null?+r.lastPos.hdg:null
+      },
+      timestamp:r.lastPos.t||r.savedAt
+    };
+    drawGpsPosition(gpsTrackFix);
+    map.setView([gpsTrackFix.coords.latitude,gpsTrackFix.coords.longitude],Math.max(map.getZoom(),13));
+  }else if(navTrackPts.length){
+    var lp=navTrackPts[navTrackPts.length-1];
+    map.setView([lp.lat,lp.lng],Math.max(map.getZoom(),13));
+  }
+  navTrackRender();
+  if(r.tracking&&gpsTrackTimer===null)setGpsTrack(true);
+  if(r.ppos&&!navPposFollow)setNavPposFollow(true);
+  navTrackSaveResume(true);
+}
+function navTrackAskResume(){
+  var r=navTrackReadResume(Date.now());
+  if(!r)return;
+  var pad=function(n){return(n<10?'0':'')+n;};
+  var sec=Math.floor((r.ms||0)/1000);
+  var ft=pad(Math.floor(sec/3600))+':'+pad(Math.floor(sec/60)%60)+':'+pad(sec%60);
+  var sd=new Date(r.savedAt),st=pad(sd.getHours())+':'+pad(sd.getMinutes());
+  var bg=document.createElement('div');
+  bg.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+  var box=document.createElement('div');
+  box.className='app-dlg-box';
+  box.style.cssText='background:#3a3f46;color:#fff;border:1px solid #666d76;border-radius:10px;padding:16px;max-width:340px;width:100%;font:14px/1.45 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)';
+  bg.appendChild(box);
+  function close(){if(bg.parentNode)document.body.removeChild(bg);}
+  function btn(label,fn,primary){
+    var b=document.createElement('button');b.type='button';b.textContent=label;
+    if(primary)b.className='app-dlg-pri';
+    b.style.cssText='display:block;width:100%;margin:0;padding:10px;border-radius:8px;border:1px solid '+(primary?'#f5b335':'#666d76')+';background:'+(primary?'#f5b335':'transparent')+';color:'+(primary?'#1a1200':'#fff')+';font:600 14px system-ui,sans-serif;cursor:pointer';
+    b.onclick=fn;return b;
+  }
+  var t=document.createElement('div');t.style.cssText='margin-bottom:6px;font-weight:700;font-size:16px';
+  t.textContent='RESUME FLIGHT?';
+  box.appendChild(t);
+  var info=document.createElement('div');info.style.cssText='margin-bottom:12px;color:#cfd4dc;font-size:13px';
+  var parts=[];
+  if(r.nm>0)parts.push(Number(r.nm).toFixed(1)+' NM');
+  if(sec>0)parts.push(ft);
+  if(r.pts&&r.pts.length)parts.push(r.pts.length+' จุด');
+  info.textContent=(parts.length?parts.join(' · ')+' · ':'')+'บันทึกล่าสุด '+st;
+  box.appendChild(info);
+  var row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px';
+  row.appendChild(btn('RESUME FLIGHT',function(){close();navTrackApplyResume(r);},true));
+  row.appendChild(btn('เริ่มใหม่',function(){close();navTrackClearResume();}));
+  box.appendChild(row);
+  document.body.appendChild(bg);
+}
 function navTrackStart(){
   navTrackSince=Date.now();navTrackGs=null;
   navTrackTick=setInterval(navTrackRender,1000);
   navTrackRender();
+  navTrackSaveResume(true);
 }
 function navTrackStop(){
   if(navTrackSince!==null)navTrackMs+=Date.now()-navTrackSince;
@@ -5280,6 +5491,7 @@ function navTrackStop(){
   if(navTrackTick)clearInterval(navTrackTick);
   navTrackTick=null;
   navTrackRender();
+  if(navTrackHasFlight())navTrackSaveResume(true);
 }
 function navTrackAddFix(pos){
   var p={lat:pos.coords.latitude,lng:pos.coords.longitude,t:pos.timestamp||Date.now(),alt:pos.coords.altitude};
@@ -5302,6 +5514,7 @@ function navTrackAddFix(pos){
   p.gs=navTrackGs; /* kt at this fix (GPS speed, else derived) for the speed profile */
   navTrackPts.push(p);
   navTrackLine.addLatLng([p.lat,p.lng]);
+  navTrackSaveResume(false);
 }
 function navTrackRender(){
   var ms=navTrackMs+(navTrackSince!==null?Date.now()-navTrackSince:0);
@@ -5310,10 +5523,10 @@ function navTrackRender(){
   document.getElementById('navGs').textContent=navTrackGs==null?'--- KT':Math.round(navTrackGs)+' KT';
   document.getElementById('navAlt').textContent=navTrackAlt==null?'--- FT':Math.round(navTrackAlt)+' FT';
   document.getElementById('navTime').textContent=pad(Math.floor(sec/3600))+':'+pad(Math.floor(sec/60)%60)+':'+pad(sec%60);
+  if(gpsTrackTimer!==null)navTrackSaveResume(false);
 }
 function navPresentPosition(){
-  if(gpsTrackFix){map.setView([gpsTrackFix.coords.latitude,gpsTrackFix.coords.longitude],map.getZoom());return;}
-  locateCurrentPosition(true);
+  setNavPposFollow(!navPposFollow);
 }
 function navTrackReset(){
   if(!confirm('Reset flown track, distance and flight time?'))return;
@@ -5321,6 +5534,7 @@ function navTrackReset(){
   if(navTrackSince!==null)navTrackSince=Date.now();
   navTrackLine.setLatLngs([]);
   navTrackRender();
+  navTrackClearResume();
 }
 /* ---- NAVIGATION TRACKING > EXPORT: flown track as KMZ / KML / GPX / CSV, or an A4 image like MINI MAP ---- */
 function navTrackStamp(t){
@@ -5541,14 +5755,15 @@ function navToggleRoute(){
   navRouteShown=!navRouteShown;
   if(navRouteShown)navTrackLine.addTo(map);else map.removeLayer(navTrackLine);
   document.getElementById('navRouteBtn').classList.toggle('active',navRouteShown);
+  if(navTrackHasFlight())navTrackSaveResume(true);
 }
 
-/* Keep the screen awake while GPS TRACK is on (Screen Wake Lock API; silently skipped where unsupported) */
+/* Keep the screen awake while GPS TRACK or PPOS moving map is on (Screen Wake Lock API; silently skipped where unsupported) */
 var gpsWakeLock=null;
 function gpsWakeLockOn(){
   if(gpsWakeLock||!('wakeLock' in navigator)||document.visibilityState!=='visible')return;
   navigator.wakeLock.request('screen').then(function(l){
-    if(gpsTrackTimer===null){l.release();return;}
+    if(gpsTrackTimer===null&&!navPposFollow){l.release();return;}
     gpsWakeLock=l;
     l.addEventListener('release',function(){if(gpsWakeLock===l)gpsWakeLock=null;});
   }).catch(function(){});
@@ -5556,10 +5771,15 @@ function gpsWakeLockOn(){
 function gpsWakeLockOff(){
   if(gpsWakeLock){var l=gpsWakeLock;gpsWakeLock=null;l.release().catch(function(){});}
 }
-/* The browser drops the lock when the app is hidden; take it again on return if tracking is still on */
+/* Save flight backup when backgrounded/closed; re-acquire wake lock on return */
 document.addEventListener('visibilitychange',function(){
-  if(document.visibilityState==='visible'&&gpsTrackTimer!==null)gpsWakeLockOn();
+  if(document.visibilityState==='hidden'){
+    navTrackSaveResume(true);
+  }else if(document.visibilityState==='visible'&&(gpsTrackTimer!==null||navPposFollow)){
+    gpsWakeLockOn();
+  }
 });
+window.addEventListener('pagehide',function(){navTrackSaveResume(true);});
 
 function clearMeasurement(){
   if(measureRAF){
@@ -12019,6 +12239,7 @@ document.addEventListener('visibilitychange',function(){
   if(document.visibilityState==='visible'&&Date.now()-notamAutoAt>3*3600e3)loadAutoNotam();
 });
 refresh();
+navTrackAskResume();
 setTimeout(function(){locateCurrentPosition(false);},500);
 })();
 </script>
