@@ -68,6 +68,11 @@ class AnfView extends WatchUi.View {
     var mAirspaceMap = true;   // MAP opens with the app's own map (base map + airspace); menu GARMIN MAP = device map
     var mFixMs = null;         // System.getTimer() of the last usable GPS fix
     var mResumeAsked = false;
+    var mBattShowUntil = 0;    // show top battery banner for 5 s on start + every 10% drop
+    var mBattStep = null;      // battery / 10
+    var mGpsOkUntil = 0;       // show green GPS banner for 3 s when GPS locks
+    var mHadGps = false;
+    var mTopWasOn = false;
     private var mBase = null;  // AnfBase vector base map
     private var mGarminMap as AnfMap or Null;
 
@@ -76,6 +81,9 @@ class AnfView extends WatchUi.View {
         mTrackUp = Application.Storage.getValue("trackUp") == true;
         mTrk = new AnfTrack();
         loadStore();
+        mBattShowUntil = System.getTimer() + 5000;
+        var b = System.getSystemStats().battery;
+        if (b != null) { mBattStep = b.toNumber() / 10; }
         mTimer = new Timer.Timer();
         mTimer.start(method(:onTick), 1000, true);   // FLIGHT TIME ticks even without new GPS fixes
     }
@@ -84,7 +92,21 @@ class AnfView extends WatchUi.View {
         if (!mResumeAsked) { mResumeAsked = true; askResume(); }
         mTrk.tick();
         mBlink = !mBlink;
-        if ((mMode == 0 && !usesGarminMap()) || mMode == 3 || mMode == 4) { WatchUi.requestUpdate(); }
+        var now = System.getTimer();
+        var b = System.getSystemStats().battery;
+        if (b != null) {
+            var step = b.toNumber() / 10;
+            if (mBattStep != null && step < mBattStep) {
+                mBattShowUntil = now + 5000;
+            }
+            mBattStep = step;
+        }
+        var topOn = (now < mGpsOkUntil) || (now < mBattShowUntil);
+        if ((mMode == 0 && !usesGarminMap()) || mMode == 3 || mMode == 4
+            || (usesGarminMap() && (topOn || mTopWasOn))) {
+            WatchUi.requestUpdate();
+        }
+        mTopWasOn = topOn;
     }
 
     // first tick after start: offer to continue the last flight
@@ -116,28 +138,85 @@ class AnfView extends WatchUi.View {
         return d != null && d > DATA_OLD_DAYS;
     }
 
-    // alerts on MAP/TRACK/HSI: NO GPS (top), low battery (below)
+    // alerts on MAP (TOPO & GARMIN) / TRACK / HSI:
+    // top curved dome: green GPS ready (3 s) or battery (5 s on start + every 10% drop); NO GPS stays as before
     function drawAlerts(dc) {
-        drawNoGps(dc);
-        var b = System.getSystemStats().battery;
-        if (b != null && b < BATT_LOW) {
-            var w = dc.getWidth();
-            dc.setColor(nc(Graphics.COLOR_ORANGE), Graphics.COLOR_TRANSPARENT);
-            dc.fillRectangle(w / 2 - 45, 56, 90, 22);
-            dc.setColor(nc(Graphics.COLOR_BLACK), Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, 54, Graphics.FONT_XTINY, "BATT " + b.toNumber() + "%", Graphics.TEXT_JUSTIFY_CENTER);
+        var now = System.getTimer();
+        var topShown = false;
+        if (now < mGpsOkUntil) {
+            drawTopGps(dc);
+            topShown = true;
+        } else if (now < mBattShowUntil) {
+            drawTopBatt(dc);
+            topShown = true;
         }
+        drawNoGps(dc, topShown);
     }
 
-    function drawNoGps(dc) {
+    function drawTopDome(dc, arcColor) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var cx = w / 2;
+        var capH = (h * 0.21).toNumber();
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(0, 0, w, capH);
+        dc.setColor(gNight ? 0xAA0000 : arcColor, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(5);
+        dc.drawArc(cx, h / 2, cx - 6, Graphics.ARC_COUNTER_CLOCKWISE, 54, 126);
+        dc.setPenWidth(1);
+    }
+
+    function drawTopGps(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        drawTopDome(dc, Graphics.COLOR_GREEN);
+        dc.setColor(gNight ? 0xFF0000 : Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, (h * 0.12).toNumber(), Graphics.FONT_SMALL, "GPS",
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    function drawTopBatt(dc) {
+        var b = System.getSystemStats().battery;
+        if (b == null) { return; }
+        var pct = b.toNumber();
+        if (pct < 0) { pct = 0; }
+        if (pct > 100) { pct = 100; }
+        var col = pct <= 10 ? Graphics.COLOR_RED : (pct < 30 ? Graphics.COLOR_ORANGE : Graphics.COLOR_GREEN);
+        drawTopDome(dc, col);
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var cx = w / 2;
+        var cy = (h * 0.125).toNumber();
+        var fg = gNight ? 0xFF0000 : Graphics.COLOR_WHITE;
+        var fill = gNight ? 0xAA0000 : col;
+        // battery icon left of percentage (matches native fenix 7 top status bar)
+        var bx = cx - 42;
+        var by = cy - 7;
+        var bw = 24;
+        var bh = 14;
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+        dc.drawRectangle(bx, by, bw, bh);
+        dc.fillRectangle(bx + bw, by + 4, 3, bh - 8);
+        var fw = ((bw - 4) * pct / 100).toNumber();
+        if (fw > 0) {
+            dc.setColor(fill, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(bx + 2, by + 2, fw, bh - 4);
+        }
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(bx + bw + 8, cy, Graphics.FONT_SMALL, pct.toString() + "%",
+                    Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    function drawNoGps(dc, shifted) {
         if (!gpsLost()) { return; }
         var w = dc.getWidth();
+        var y = shifted ? (dc.getHeight() * 0.22).toNumber() : 28;
         var txt = "NO GPS";
         if (mFixMs != null) { txt += " " + ((System.getTimer() - mFixMs) / 1000) + "s"; }
         dc.setColor(nc(Graphics.COLOR_RED), Graphics.COLOR_TRANSPARENT);
-        dc.fillRectangle(w / 2 - 55, 28, 110, 26);
-        dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, 28, Graphics.FONT_XTINY, txt, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.fillRectangle(w / 2 - 55, y, 110, 26);
+        dc.setColor(gNight ? 0xFF0000 : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, y, Graphics.FONT_XTINY, txt, Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     // ---------- data ----------
@@ -221,7 +300,11 @@ class AnfView extends WatchUi.View {
     // ---------- position ----------
     function setPos(info as Position.Info) as Void {
         if (info.position != null && info.accuracy != null && info.accuracy >= Position.QUALITY_POOR) {
-            mFixMs = System.getTimer();
+            var now = System.getTimer();
+            var wasLost = !mHadGps || (mFixMs != null && now - mFixMs > 10000);
+            mFixMs = now;
+            mHadGps = true;
+            if (wasLost) { mGpsOkUntil = now + 3000; }
         }
         if (info.position != null) {
             var d = info.position.toDegrees();
