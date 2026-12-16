@@ -326,11 +326,11 @@ class AnfView extends WatchUi.View {
     }
 
     function isTopoPanning() as Boolean {
-        return mMode == 0 && !usesGarminMap() && mTopoPanMode;
+        return mMode == 0 && mTopoPanMode;
     }
 
     function enterTopoPan() as Void {
-        if (mMode == 0 && !usesGarminMap()) {
+        if (mMode == 0) {
             if (mLat == null) {
                 if (WatchUi has :showToast) { WatchUi.showToast("WAIT FOR GPS", {}); }
                 return;
@@ -338,6 +338,7 @@ class AnfView extends WatchUi.View {
             mTopoPanMode = true;
             mTopoPanTool = 0;
             mPick = null;
+            if (mGarminMap != null && usesGarminMap()) { mGarminMap.setRange(); }
             WatchUi.requestUpdate();
         }
     }
@@ -348,12 +349,37 @@ class AnfView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
+    // BACK in PAN mode: step back L/R -> UP/DN -> ZOOM -> exit PAN
+    function backTopoPan() as Boolean {
+        if (!isTopoPanning()) { return exitTopoPan(); }
+        if (mTopoPanTool > 0) {
+            mTopoPanTool -= 1;
+            WatchUi.requestUpdate();
+            return true;
+        }
+        return exitTopoPan();
+    }
+
     function panTopo(dx, dy) as Void {
-        if (!isTopoPanning() || mProj == null || mLat == null) { return; }
+        if (!isTopoPanning() || mLat == null) { return; }
+        mPick = null;
+        if (usesGarminMap()) {
+            var h = System.getDeviceSettings().screenHeight;
+            var span = GMAP_RANGES[mGRange] / 60.0;
+            if (h <= 0 || span <= 0) { return; }
+            var ky = h / (2.0 * span);
+            var cosLat = Math.cos(Math.toRadians(mLat + mPanLat));
+            var kx = ky * (cosLat < 0.1 ? 0.1 : cosLat);
+            mPanLon += -dx / kx;
+            mPanLat += dy / ky;
+            if (mGarminMap != null) { mGarminMap.setRange(); }
+            WatchUi.requestUpdate();
+            return;
+        }
+        if (mProj == null) { return; }
         var kx = mProj[2];
         var ky = mProj[3];
         if (kx == 0 || ky == 0) { return; }
-        mPick = null;
         mPanLon += (-dx * gMapCos + dy * gMapSin) / kx;
         mPanLat += (dx * gMapSin + dy * gMapCos) / ky;
         WatchUi.requestUpdate();
@@ -366,6 +392,7 @@ class AnfView extends WatchUi.View {
         mPanLat = 0.0;
         mPanLon = 0.0;
         mPick = null;
+        if (mGarminMap != null && usesGarminMap()) { mGarminMap.setRange(); }
         WatchUi.requestUpdate();
         return true;
     }
@@ -484,20 +511,20 @@ class AnfView extends WatchUi.View {
     }
 
     function step(dir) {
+        if (mMode == 0 && mTopoPanMode && mTopoPanTool == 1) {
+            panTopo(0, -dir * 40);
+            return;
+        }
+        if (mMode == 0 && mTopoPanMode && mTopoPanTool == 2) {
+            panTopo(-dir * 40, 0);
+            return;
+        }
         if (usesGarminMap()) {
             mGRange = mGRange + dir;
             if (mGRange < 0) { mGRange = 0; }
             if (mGRange >= GMAP_RANGES.size()) { mGRange = GMAP_RANGES.size() - 1; }
             if (mGarminMap != null) { mGarminMap.setRange(); }
         } else if (mMode == 0) {
-            if (mTopoPanMode && mTopoPanTool == 1) {
-                panTopo(0, -dir * 40);
-                return;
-            }
-            if (mTopoPanMode && mTopoPanTool == 2) {
-                panTopo(-dir * 40, 0);
-                return;
-            }
             mRange = mRange + dir;
             if (mRange < 0) { mRange = 0; }
             if (mRange >= RANGES.size()) { mRange = RANGES.size() - 1; }

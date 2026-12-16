@@ -712,14 +712,16 @@ function anfMenu(v) {
     if (v.mMode == 0 && !gNight) {
         m.addItem(new WatchUi.MenuItem("MAP", v.mAirspaceMap ? "TOPO MAP" : "GARMIN MAP", :toggleMap, {}));
     }
-    if (v.usesGarminMap()) {
-        m.addItem(new WatchUi.MenuItem("ORIENTATION", "Watch settings > Map", :nativeOrientation, {}));
-    } else if (v.mMode == 0) {
+    if (v.mMode == 0) {
         if (v.isTopoPanning()) {
             m.addItem(new WatchUi.MenuItem("EXIT PAN", "back to GPS", :exitTopoPan, {}));
         } else {
             m.addItem(new WatchUi.MenuItem("PAN MAP", "BACK to exit", :panTopo, {}));
         }
+    }
+    if (v.usesGarminMap()) {
+        m.addItem(new WatchUi.MenuItem("ORIENTATION", "Watch settings > Map", :nativeOrientation, {}));
+    } else if (v.mMode == 0) {
         m.addItem(new WatchUi.MenuItem("ORIENTATION", v.mTrackUp ? "Track Up" : "North Up", :toggleOrient, {}));
         if (LC_ON) {
             m.addItem(new WatchUi.ToggleMenuItem("FOREST / WATER", "green + blue fill", :cover, gCover, {}));

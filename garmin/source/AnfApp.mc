@@ -192,7 +192,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         if (mV.mMode != 0) { mV.showMap(); return true; }
         if (mV.exitMapBrowse()) { return true; }
         if (mV.closePick()) { return true; }
-        if (mV.exitTopoPan()) { return true; }
+        if (mV.backTopoPan()) { return true; }
         // last BACK: confirm so a stray press does not stop GPS and REC
         WatchUi.pushView(new WatchUi.Confirmation("EXIT APP?"), new AnfExitDelegate(), WatchUi.SLIDE_IMMEDIATE);
         return true;
