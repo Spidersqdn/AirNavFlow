@@ -64,6 +64,7 @@ class AnfView extends WatchUi.View {
     var mPanLon = 0.0;
     var mTopoPanMode = false;  // explicit PAN mode entered from Hold UP menu
     var mTopoPanTool = 0;      // in PAN mode, START cycles UP/DOWN: 0 ZOOM, 1 UP/DN, 2 L/R
+    var mTopoDragging = false; // true while finger is dragging: skip heavy basemap until lift
     var mAirspaceMap = true;   // MAP opens with the app's own map (base map + airspace); menu GARMIN MAP = device map
     var mFixMs = null;         // System.getTimer() of the last usable GPS fix
     var mResumeAsked = false;
@@ -384,10 +385,17 @@ class AnfView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
+    function setTopoDragging(on as Boolean) as Void {
+        if (mTopoDragging == on) { return; }
+        mTopoDragging = on;
+        if (!on) { WatchUi.requestUpdate(); }
+    }
+
     function exitTopoPan() as Boolean {
         if (!mTopoPanMode && !isTopoPanned()) { return false; }
         mTopoPanMode = false;
         mTopoPanTool = 0;
+        mTopoDragging = false;
         mPanLat = 0.0;
         mPanLon = 0.0;
         mPick = null;
@@ -641,9 +649,11 @@ class AnfView extends WatchUi.View {
         var shipX = cx + shipEast * gMapCos - shipNorth * gMapSin;
         var shipY = cy - (shipEast * gMapSin + shipNorth * gMapCos);
 
-        mBase.drawCover(dc, cx, screenCy, kx, ky, centerLat, centerLon, rng);
-        if (gPaper) {
-            drawAirspaceFills(dc, cx, cy, s, kx, ky, rng, viewLat, viewLon);
+        if (!mTopoDragging) {
+            mBase.drawCover(dc, cx, screenCy, kx, ky, centerLat, centerLon, rng);
+            if (gPaper) {
+                drawAirspaceFills(dc, cx, cy, s, kx, ky, rng, viewLat, viewLon);
+            }
         }
         dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
         dc.drawCircle(shipX, shipY, rad);
@@ -651,7 +661,9 @@ class AnfView extends WatchUi.View {
         dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
         dc.drawText(shipX + rad / 2 + 2, shipY, Graphics.FONT_XTINY, (rng / 2.0).format("%.1f"), Graphics.TEXT_JUSTIFY_LEFT);
 
-        mBase.draw(dc, cx, screenCy, kx, ky, centerLat, centerLon, rng);
+        if (!mTopoDragging) {
+            mBase.draw(dc, cx, screenCy, kx, ky, centerLat, centerLon, rng);
+        }
         drawAirspace(dc, cx, cy, s, kx, ky, rng, viewLat, viewLon);
         mTrk.drawWpts(dc, cx, cy, kx, ky, viewLat, viewLon, shipX, shipY);
         mTrk.drawPath(dc, cx, cy, kx, ky, viewLat, viewLon);
