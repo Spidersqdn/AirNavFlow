@@ -690,9 +690,7 @@ class AnfView extends WatchUi.View {
             dc.setColor(nc(Graphics.COLOR_RED), Graphics.COLOR_TRANSPARENT);
             dc.drawLine(cx - 6, screenCy, cx + 6, screenCy);
             dc.drawLine(cx, screenCy - 6, cx, screenCy + 6);
-            var panLabel = mTopoPanTool == 0 ? "ZOOM" : (mTopoPanTool == 1 ? "UP/DN" : "L/R");
-            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-            dc.drawText(cx, h - 24, Graphics.FONT_XTINY, "PAN:" + panLabel + "  BACK", Graphics.TEXT_JUSTIFY_CENTER);
+            drawPanHud(dc, mTopoPanTool);
         }
 
         drawNorth(dc, cx, screenCy);
@@ -1064,6 +1062,68 @@ class AnfView extends WatchUi.View {
         dc.setColor(nc(old ? Graphics.COLOR_ORANGE : Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
         dc.drawText(dc.getWidth() / 2, dc.getHeight() - 30, Graphics.FONT_XTINY, t, Graphics.TEXT_JUSTIFY_CENTER);
     }
+}
+
+// Native-style PAN/ZOOM HUD (shared by TOPO MAP and GARMIN MAP):
+// Left dark arc at UP/DOWN buttons with +/- (ZOOM), ^/v (UP/DN), </> (L/R);
+// 3 small circles at START button (top-right) highlighting the active mode.
+function drawPanHud(dc as Graphics.Dc, tool as Number) as Void {
+    var w = dc.getWidth();
+    var h = dc.getHeight();
+    var cx = w / 2;
+    var cy = h / 2;
+    var bandW = (w * 0.095).toNumber();
+    if (bandW < 18) { bandW = 18; }
+    var bandR = cx - bandW / 2;
+
+    var fg = gNight ? 0xFF0000 : Graphics.COLOR_WHITE;
+    var dim = gNight ? 0x550000 : Graphics.COLOR_DK_GRAY;
+
+    // Left dark curved band at UP/DOWN buttons
+    dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+    dc.setPenWidth(bandW);
+    dc.drawArc(cx, cy, bandR, Graphics.ARC_COUNTER_CLOCKWISE, 166, 228);
+
+    // White icons at UP (~180 deg) and DOWN (~213 deg)
+    var x1 = cx - bandR;
+    var y1 = cy;
+    var a2 = Math.toRadians(213);
+    var x2 = (cx + bandR * Math.cos(a2)).toNumber();
+    var y2 = (cy - bandR * Math.sin(a2)).toNumber();
+    var s = 5;
+    dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+    dc.setPenWidth(2);
+    if (tool == 0) {
+        dc.drawLine(x1 - s, y1, x1 + s, y1);
+        dc.drawLine(x1, y1 - s, x1, y1 + s);
+        dc.drawLine(x2 - s, y2, x2 + s, y2);
+    } else if (tool == 1) {
+        dc.drawLine(x1 - s, y1 + 3, x1, y1 - 3);
+        dc.drawLine(x1, y1 - 3, x1 + s, y1 + 3);
+        dc.drawLine(x2 - s, y2 - 3, x2, y2 + 3);
+        dc.drawLine(x2, y2 + 3, x2 + s, y2 - 3);
+    } else {
+        dc.drawLine(x1 + 3, y1 - s, x1 - 3, y1);
+        dc.drawLine(x1 - 3, y1, x1 + 3, y1 + s);
+        dc.drawLine(x2 - 3, y2 - s, x2 + 3, y2);
+        dc.drawLine(x2 + 3, y2, x2 - 3, y2 + s);
+    }
+
+    // 3 small circles at START button (top-right, ~2 o'clock)
+    var dotR = cx - 13;
+    var angles = [44, 32, 20];
+    for (var i = 0; i < 3; i++) {
+        var a = Math.toRadians(angles[i]);
+        var dx = (cx + dotR * Math.cos(a)).toNumber();
+        var dy = (cy - dotR * Math.sin(a)).toNumber();
+        var cr = (i == tool) ? 6 : 5;
+        dc.setColor(i == tool ? fg : dim, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(dx, dy, cr);
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        dc.drawCircle(dx, dy, cr);
+    }
+    dc.setPenWidth(1);
 }
 
 // RESUME FLIGHT? YES = restore the saved flight, NO = start fresh (snapshot deleted)

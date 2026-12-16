@@ -239,7 +239,7 @@ class AnfMap extends WatchUi.MapTrackView {
         }
         var len = (nm / nmPerPx).toNumber();
         var cx = w / 2;
-        var y = mFlight.mTopoPanMode ? h - 44 : h - 22;
+        var y = h - 22;
         var x0 = cx - len / 2;
         var x1 = cx + len / 2;
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
@@ -254,9 +254,7 @@ class AnfMap extends WatchUi.MapTrackView {
             dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
             dc.drawLine(cx - 6, cy, cx + 6, cy);
             dc.drawLine(cx, cy - 6, cx, cy + 6);
-            var panLabel = mFlight.mTopoPanTool == 0 ? "ZOOM" : (mFlight.mTopoPanTool == 1 ? "UP/DN" : "L/R");
-            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-            dc.drawText(cx, h - 24, Graphics.FONT_XTINY, "PAN:" + panLabel + "  BACK", Graphics.TEXT_JUSTIFY_CENTER);
+            drawPanHud(dc, mFlight.mTopoPanTool);
         }
     }
 }
