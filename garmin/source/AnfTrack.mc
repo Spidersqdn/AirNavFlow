@@ -92,6 +92,23 @@ class AnfTrack {
             if (!parseInto(routeText, route) || route.size() == 0) { return false; }
             if (sep != null && !parseInto(txt.substring(sep + 1, txt.length()), off)) { return false; }
         }
+        // Strip any off-route waypoint that duplicates a route waypoint (by name or location)
+        if (route.size() > 0 && off.size() > 0) {
+            var cleanOff = [];
+            for (var i = 0; i < off.size(); i++) {
+                var o = off[i];
+                var dup = false;
+                for (var j = 0; j < route.size(); j++) {
+                    var w = route[j];
+                    if (o[0].equals(w[0]) || ((o[1] - w[1]).abs() < 0.001 && (o[2] - w[2]).abs() < 0.001)) {
+                        dup = true;
+                        break;
+                    }
+                }
+                if (!dup) { cleanOff.add(o); }
+            }
+            off = cleanOff;
+        }
         // BACK TRACK (SPD 14 DEC) is kept for the same route text only; a new route starts forward
         var bt = Application.Storage.getValue("backTrack");
         mBack = bt != null && txt instanceof String && bt.equals(txt);
@@ -685,6 +702,9 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :importCode) {
             anfCodePicker(mV);
             return;
+        } else if (id == :nextPage) {
+            mV.movePage(1);
+            return;
         } else if (id == :panTopo) {
             mV.enterTopoPan();
         } else if (id == :exitTopoPan) {
@@ -708,12 +728,22 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
 
 function anfMenu(v) {
     var m = new WatchUi.Menu2({ :title => "AirNavFlow" });
-    // SPD 14 DEC: NIGHT MODE first on every page
-    m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
-    if (v.mMode == 0 && !gNight) {
-        m.addItem(new WatchUi.MenuItem("MAP", v.mAirspaceMap ? "TOPO MAP" : "GARMIN MAP", :toggleMap, {}));
+    if (v.usesGarminMap()) {
+        // Opened via START on GARMIN MAP (like Garmin's native Map menu): Pan/Zoom first
+        if (v.isTopoPanning()) {
+            m.addItem(new WatchUi.MenuItem("EXIT PAN", "back to GPS", :exitTopoPan, {}));
+        } else {
+            m.addItem(new WatchUi.MenuItem("PAN / ZOOM", "START: mode, BACK: exit", :panTopo, {}));
+        }
+        m.addItem(new WatchUi.MenuItem("NEXT PAGE", "TRACK / HSI", :nextPage, {}));
+        m.addItem(new WatchUi.MenuItem("MAP", "GARMIN MAP", :toggleMap, {}));
     }
-    if (v.mMode == 0) {
+    // SPD 14 DEC: NIGHT MODE first on TOPO / TRACK / HSI
+    m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
+    if (v.mMode == 0 && !gNight && !v.usesGarminMap()) {
+        m.addItem(new WatchUi.MenuItem("MAP", "TOPO MAP", :toggleMap, {}));
+    }
+    if (v.mMode == 0 && !v.usesGarminMap()) {
         if (v.isTopoPanning()) {
             m.addItem(new WatchUi.MenuItem("EXIT PAN", "back to GPS", :exitTopoPan, {}));
         } else {

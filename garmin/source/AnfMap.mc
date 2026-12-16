@@ -292,6 +292,19 @@ class AnfMap extends WatchUi.MapTrackView {
             dc.drawLine(cx - 6, cy, cx + 6, cy);
             dc.drawLine(cx, cy - 6, cx, cy + 6);
             drawPanHud(dc, mFlight.mTopoPanTool);
+        } else {
+            // menu icon at START button (top-right, like native Garmin Map)
+            var mx = (w * 0.78).toNumber();
+            var my = (h * 0.25).toNumber();
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(mx, my, 20, 18);
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(2);
+            dc.drawRectangle(mx, my, 20, 18);
+            dc.drawLine(mx + 3, my + 6, mx + 17, my + 6);
+            dc.drawLine(mx + 3, my + 12, mx + 17, my + 12);
+            dc.setPenWidth(1);
         }
+        mFlight.drawAlerts(dc);
     }
 }
