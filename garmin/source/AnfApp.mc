@@ -5,6 +5,7 @@ import Toybox.System;
 import Toybox.Application;
 import Toybox.Lang;
 import Toybox.Position;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 // ---------- night mode (whole app): every colour becomes a dim red, black stays black ----------
@@ -220,6 +221,44 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
+    var mUpHeld = false;
+    var mMenuTimer = null;
+
+    function cancelUpHold() as Void {
+        mUpHeld = false;
+        if (mMenuTimer != null) { mMenuTimer.stop(); }
+    }
+
+    function onUpHold() as Void {
+        if (!mUpHeld) { return; }
+        mUpHeld = false;
+        anfMenu(mV);
+    }
+
+    // On GARMIN MAP (MapTrackView), native + zoom can swallow Hold UP before onMenu() fires;
+    // detect Hold UP (>= 650 ms) directly vs short-press UP (zoom / pan).
+    function onKeyPressed(evt) {
+        if (mV.usesGarminMap() && evt.getKey() == WatchUi.KEY_UP) {
+            mUpHeld = true;
+            if (mMenuTimer == null) { mMenuTimer = new Timer.Timer(); }
+            mMenuTimer.stop();
+            mMenuTimer.start(method(:onUpHold), 650, false);
+            return true;
+        }
+        return false;
+    }
+
+    function onKeyReleased(evt) {
+        if (mV.usesGarminMap() && evt.getKey() == WatchUi.KEY_UP) {
+            if (mUpHeld) {
+                cancelUpHold();
+                mV.step(-1);
+            }
+            return true;
+        }
+        return false;
+    }
+
     // Handle physical keys here so mapped swipes can reach onSwipe.
     function onKey(evt) {
         var key = evt.getKey();
@@ -228,8 +267,12 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             return false;
         }
         if (key == WatchUi.KEY_MENU) {
+            cancelUpHold();
             anfMenu(mV);
             return true;
+        }
+        if (key == WatchUi.KEY_UP && mV.usesGarminMap()) {
+            return true;   // handled by onKeyPressed / onKeyReleased
         }
         if (key == WatchUi.KEY_DOWN || key == WatchUi.KEY_UP) {
             mV.step(key == WatchUi.KEY_DOWN ? 1 : -1);
@@ -245,6 +288,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     // hold UP (MENU) on any page: NIGHT MODE, SYNC DATA (+ EXPORT / RESET on the TRACK page)
     function onMenu() {
+        cancelUpHold();
         anfMenu(mV);
         return true;
     }
