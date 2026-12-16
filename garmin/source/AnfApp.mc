@@ -119,10 +119,12 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     var mDragX = null;
     var mDragY = null;
+    var mTouchMs = -1000;
     function onDrag(evt) {
         var c = evt.getCoordinates();
         var t = evt.getType();
         if (mV.isTopoPanning()) {
+            mTouchMs = System.getTimer();
             if (mV.mLat != null) {
                 if (t == WatchUi.DRAG_TYPE_START) {
                     mV.setTopoDragging(true);
@@ -193,22 +195,28 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             mV.movePage(dir == WatchUi.SWIPE_LEFT ? 1 : -1);
             return true;
         }
+        return true;
+    }
+
+    // Return false here so SWIPE_RIGHT is NOT swallowed as Back and reaches onSwipe() instead;
+    // the physical BACK button (KEY_ESC / KEY_LAP) is handled in onKey() -> handleBack().
+    function onBack() {
         return false;
     }
 
-    // BACK: leave browse/pan mode -> close info box -> otherwise leave the app
-    function onBack() {
+    // Physical BACK key only: close overlays -> return to MAP -> step back / exit PAN -> EXIT APP? on MAP
+    function handleBack() {
         if (mV.closeAirport() || mV.leaveNearest()) { return true; }
         if (mV.mMode != 0) { mV.showMap(); return true; }
         if (mV.exitMapBrowse()) { return true; }
         if (mV.closePick()) { return true; }
         if (mV.backTopoPan()) { return true; }
-        // last BACK: confirm so a stray press does not stop GPS and REC
+        // last BACK on MAP: confirm so a stray press does not stop GPS and REC
         WatchUi.pushView(new WatchUi.Confirmation("EXIT APP?"), new AnfExitDelegate(), WatchUi.SLIDE_IMMEDIATE);
         return true;
     }
 
-    // Handle physical keys here so a mapped swipe can reach onSwipe.
+    // Handle physical keys here so mapped swipes can reach onSwipe.
     function onKey(evt) {
         var key = evt.getKey();
         if (mV.isBrowsingMap()) {
@@ -219,8 +227,10 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             mV.step(key == WatchUi.KEY_DOWN ? 1 : -1);
             return true;
         }
-        if ((key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP) && (mV.mMode != 0 || mV.isTopoPanning())) {
-            return onBack();
+        if (key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP) {
+            // Ignore synthetic KEY_ESC right after a touch drag in PAN mode
+            if (mV.isTopoPanning() && System.getTimer() - mTouchMs < 250) { return true; }
+            return handleBack();
         }
         return false;
     }
