@@ -13,7 +13,7 @@ import Toybox.WatchUi;
 const ANF_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin-airports.json";
 const NM_R = 3440.065;
 const RANGES = [5, 10, 20, 40, 80];
-const GMAP_RANGES = [0.01, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 40, 80];   // GARMIN MAP also zooms in close (SPD 14 DEC)
+const GMAP_RANGES = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 40, 80];  // min 0.05 NM (~93m) avoids MapTrackView zoom hang
 const N_NEAR = 10;
 
 const NEAR_VISIBLE = 3;
@@ -373,7 +373,6 @@ class AnfView extends WatchUi.View {
             mPanLon += -dx / kx;
             mPanLat += dy / ky;
             if (mGarminMap != null) { mGarminMap.setRange(); }
-            WatchUi.requestUpdate();
             return;
         }
         if (mProj == null) { return; }
@@ -524,6 +523,7 @@ class AnfView extends WatchUi.View {
             if (mGRange < 0) { mGRange = 0; }
             if (mGRange >= GMAP_RANGES.size()) { mGRange = GMAP_RANGES.size() - 1; }
             if (mGarminMap != null) { mGarminMap.setRange(); }
+            return;
         } else if (mMode == 0) {
             mRange = mRange + dir;
             if (mRange < 0) { mRange = 0; }
