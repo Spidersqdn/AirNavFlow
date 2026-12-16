@@ -101,7 +101,7 @@ class AnfView extends WatchUi.View {
             }
             mBattStep = step;
         }
-        var topOn = (now < mGpsOkUntil) || (now < mBattShowUntil);
+        var topOn = (now < mGpsOkUntil) || (now < mBattShowUntil) || gpsLost();
         if ((mMode == 0 && !usesGarminMap()) || mMode == 3 || mMode == 4
             || (usesGarminMap() && (topOn || mTopWasOn))) {
             WatchUi.requestUpdate();
@@ -139,18 +139,16 @@ class AnfView extends WatchUi.View {
     }
 
     // alerts on MAP (TOPO & GARMIN) / TRACK / HSI:
-    // top curved dome: green GPS ready (3 s) or battery (5 s on start + every 10% drop); NO GPS stays as before
+    // top curved dome: green GPS ready (3 s) -> battery (5 s on start + every 10% drop) -> red NO GPS
     function drawAlerts(dc) {
         var now = System.getTimer();
-        var topShown = false;
         if (now < mGpsOkUntil) {
             drawTopGps(dc);
-            topShown = true;
         } else if (now < mBattShowUntil) {
             drawTopBatt(dc);
-            topShown = true;
+        } else if (gpsLost()) {
+            drawNoGps(dc);
         }
-        drawNoGps(dc, topShown);
     }
 
     function drawTopDome(dc, arcColor) {
@@ -207,16 +205,15 @@ class AnfView extends WatchUi.View {
                     Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    function drawNoGps(dc, shifted) {
-        if (!gpsLost()) { return; }
+    function drawNoGps(dc) {
         var w = dc.getWidth();
-        var y = shifted ? (dc.getHeight() * 0.22).toNumber() : 28;
+        var h = dc.getHeight();
         var txt = "NO GPS";
         if (mFixMs != null) { txt += " " + ((System.getTimer() - mFixMs) / 1000) + "s"; }
-        dc.setColor(nc(Graphics.COLOR_RED), Graphics.COLOR_TRANSPARENT);
-        dc.fillRectangle(w / 2 - 55, y, 110, 26);
-        dc.setColor(gNight ? 0xFF0000 : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, y, Graphics.FONT_XTINY, txt, Graphics.TEXT_JUSTIFY_CENTER);
+        drawTopDome(dc, Graphics.COLOR_RED);
+        dc.setColor(gNight ? 0xFF0000 : Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, (h * 0.125).toNumber(), Graphics.FONT_XTINY, txt,
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     // ---------- data ----------
