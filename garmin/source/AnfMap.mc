@@ -49,7 +49,7 @@ class AnfMap extends WatchUi.MapTrackView {
     function setRange() as Void {
         if (!mShown || mFlight.mLat == null) { return; }
 
-        updateArea(mFlight.mLat, mFlight.mLon);
+        updateArea(mFlight.mLat + mFlight.mPanLat, mFlight.mLon + mFlight.mPanLon);
     }
 
     private function updateArea(lat as Numeric, lon as Numeric) as Void {
@@ -249,5 +249,12 @@ class AnfMap extends WatchUi.MapTrackView {
         dc.drawLine(x1, y - 6, x1, y + 1);
         dc.setPenWidth(1);
         dc.drawText(cx, y - 26, Graphics.FONT_XTINY, lbl, Graphics.TEXT_JUSTIFY_CENTER);
+        if (mFlight.mTopoPanMode) {
+            var cy = h / 2;
+            dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(cx - 6, cy, cx + 6, cy);
+            dc.drawLine(cx, cy - 6, cx, cy + 6);
+            drawPanHud(dc, mFlight.mTopoPanTool);
+        }
     }
 }
