@@ -124,15 +124,25 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         var t = evt.getType();
         if (mV.isTopoPanning()) {
             if (mV.mLat != null) {
-                if (t != WatchUi.DRAG_TYPE_START && mDragX != null && mDragY != null) {
-                    mV.panTopo(c[0] - mDragX, c[1] - mDragY);
-                }
-                if (t == WatchUi.DRAG_TYPE_STOP) {
-                    mDragX = null;
-                    mDragY = null;
-                } else {
+                if (t == WatchUi.DRAG_TYPE_START) {
+                    mV.setTopoDragging(true);
                     mDragX = c[0];
                     mDragY = c[1];
+                } else if (t == WatchUi.DRAG_TYPE_STOP) {
+                    if (mDragX != null && mDragY != null) {
+                        mV.panTopo(c[0] - mDragX, c[1] - mDragY);
+                    }
+                    mDragX = null;
+                    mDragY = null;
+                    mV.setTopoDragging(false);
+                } else if (mDragX != null && mDragY != null) {
+                    var dx = c[0] - mDragX;
+                    var dy = c[1] - mDragY;
+                    if (dx.abs() >= 3 || dy.abs() >= 3) {
+                        mDragX = c[0];
+                        mDragY = c[1];
+                        mV.panTopo(dx, dy);
+                    }
                 }
             }
             return true;
