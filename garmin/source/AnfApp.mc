@@ -198,9 +198,13 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Return false here so SWIPE_RIGHT is NOT swallowed as Back and reaches onSwipe() instead;
-    // the physical BACK button (KEY_ESC / KEY_LAP) is handled in onKey() -> handleBack().
+    // Return false on custom views so SWIPE_RIGHT is NOT swallowed as Back and reaches onSwipe();
+    // on MapTrackView (GARMIN MAP), returning false lets the native view pop/exit the app, so handle it here.
     function onBack() {
+        if (mV.usesGarminMap()) {
+            if (mV.isTopoPanning() && System.getTimer() - mTouchMs < 250) { return true; }
+            return handleBack();
+        }
         return false;
     }
 
@@ -222,6 +226,10 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         if (mV.isBrowsingMap()) {
             if (key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP) { return mV.exitMapBrowse(); }
             return false;
+        }
+        if (key == WatchUi.KEY_MENU) {
+            anfMenu(mV);
+            return true;
         }
         if (key == WatchUi.KEY_DOWN || key == WatchUi.KEY_UP) {
             mV.step(key == WatchUi.KEY_DOWN ? 1 : -1);
