@@ -1925,8 +1925,20 @@ var topo=L.tileLayer('https://tile.opentopomap.org/{z}/{x}/{y}.png',{
   maxZoom:17,attribution:'© OpenTopoMap, OpenStreetMap contributors'
 });
 
-/* ---- Offline basemap: OpenStreetMap vector tiles in one PMTiles file (map/thailand.pmtiles) ---- */
-var OFFLINE_MAP_URL='map/thailand.pmtiles', OFFLINE_CACHE='fp-offline-map-v1';
+/* Country data for the web app. Readers resolve embedded aviation data after it is declared. */
+var COUNTRY_PACKS={
+  TH:{
+    center:[13.5,101],zoom:6,
+    basemap:'thailand.pmtiles',terrain:'elevation.pmtiles',
+    places:'https://spidersqdn.github.io/DataBase/CoWork/places.json',
+    get airports(){return AP;},
+    get airspaces(){return AIRSPACES_DB;},
+    get lightReportingPoints(){return VTBD_LIGHT_REPORTING_POINTS;},
+    get helicopterReportingPoints(){return VTBD_HELI_REPORTING_POINTS;}
+  }
+};
+var countryPack=COUNTRY_PACKS.TH;
+var OFFLINE_MAP_URL='map/'+countryPack.basemap, OFFLINE_CACHE='fp-offline-map-v1';
 /* Big map files live in a separate repo/site (Spidersqdn/DataBase, folder AirNavFlow/) so each app deploy stays small.
    OFFLINE_MAP_URL / ELEV_URL stay as the Cache Storage keys (already-downloaded maps keep working).
    mapSrc() tries the map site first, then the old map/ folder of this site. */
@@ -2113,7 +2125,7 @@ function setOfflineSource(source){
   });
 }
 
-var map=L.map('map',{center:[13.5,101],zoom:6,layers:[sat],worldCopyJump:true});
+var map=L.map('map',{center:countryPack.center,zoom:countryPack.zoom,layers:[sat],worldCopyJump:true});
 /* Night Mode toggle beside zoom control (top-left): red-on-black cockpit tone across the whole app */
 var nightModeBtn=null;
 var NIGHT_KEY='fp-night-mode-v1';
@@ -2574,7 +2586,7 @@ var AP=[
 ];
 
 var APX={};
-AP.forEach(function(a){ APX[a[0]]=a; });
+countryPack.airports.forEach(function(a){ APX[a[0]]=a; });
 var aptMarkers=[];
 var AD_NAV_RE=/^(NDB|VOR|DVOR|ILS|LOC|DME|TAC|TACAN|VORTAC|VOR\/DME|DVOR\/DME|NDB\/DME|GP)$/;
 var AD_COMM_RE=/^(TWR|GND|APP|DEP|DEL|ATIS|CTAF|RADIO|AFIS|INFO|UNICOM|FSS|ACC|CTR|OPS|RAMP|GROUND|TOWER|APPROACH)$/;
@@ -2840,7 +2852,7 @@ function wxNmDist(la1,lo1,la2,lo2){
 function fetchNearestWx(a){
   var c=wxNearMem[a[0]];
   if(c&&(Date.now()-c.ts<WX_TTL||!navigator.onLine))return Promise.resolve(c.v);
-  var list=AP.filter(function(b){return b[0]!==a[0]&&/^[A-Z]{4}$/.test(b[0]);})
+  var list=countryPack.airports.filter(function(b){return b[0]!==a[0]&&/^[A-Z]{4}$/.test(b[0]);})
     .map(function(b){return {b:b,nm:wxNmDist(a[4],a[5],b[4],b[5])};})
     .filter(function(x){return x.nm<=120;})
     .sort(function(x,y){return x.nm-y.nm;}).slice(0,6);
@@ -2939,7 +2951,7 @@ function refreshOpenAirportPopups(){
   });
 }
 
-AP.forEach(function(a){
+countryPack.airports.forEach(function(a){
   var m=L.marker([a[4],a[5]],{
     icon:L.divIcon({className:'',html:'<span class="apt">✈ '+esc(a[0])+'</span>',iconSize:[0,0]})
   }).addTo(aptLayer);
@@ -3064,7 +3076,7 @@ function sectorPoints(a){
   out.push([a.lat,a.lng]);
   return out;
 }
-AIRSPACES_DB.forEach(function(a){
+countryPack.airspaces.forEach(function(a){
   var opts={color:a.color,weight:2,fillColor:a.color,fillOpacity:.18};
   var layer=null;
   if(a.shape==='circle') layer=L.circle([a.lat,a.lng],Object.assign({},opts,{radius:a.radiusNM*1852}));
@@ -3212,8 +3224,8 @@ function addReportingPointLayer(data,layer,kind){
   });
 }
 
-addReportingPointLayer(VTBD_LIGHT_REPORTING_POINTS,lightRptLayer,'light');
-addReportingPointLayer(VTBD_HELI_REPORTING_POINTS,heliRptLayer,'heli');
+addReportingPointLayer(countryPack.lightReportingPoints,lightRptLayer,'light');
+addReportingPointLayer(countryPack.helicopterReportingPoints,heliRptLayer,'heli');
 
 
 /* VTTRA + NKP training areas — AIP ENR 5.1 (AIRAC 01 OCT 2026) */
@@ -3592,7 +3604,7 @@ function cancelOffRouteMapEdit(){
 
 function nearestAirportForPoint(p){
   var best=null,bestD=Infinity;
-  AP.forEach(function(a){
+  countryPack.airports.forEach(function(a){
     var d=dist({lat:a[4],lng:a[5]},p);
     if(d<bestD){bestD=d;best=a;}
   });
@@ -3945,7 +3957,7 @@ function addPt(lat,lng,name,refIcao,remark){
 }
 
 /* ---- Offline elevation: Terrarium PNG tiles in one PMTiles file (map/elevation.pmtiles) ---- */
-var ELEV_URL='map/elevation.pmtiles', ELEV_CACHE='fp-offline-elev-v1';
+var ELEV_URL='map/'+countryPack.terrain, ELEV_CACHE='fp-offline-elev-v1';
 var elevPM=null, elevMaxZ=10, elevTiles=new Map();
 var elevState={stored:false,bytes:0,savedAt:0,onServer:null,busy:false};
 
@@ -7152,7 +7164,7 @@ function buildMiniMap(opt){
   });
   /* SPD 14 NOV: airports within the same radius also set the frame (before, only route + off-route points did, so nearby airports could fall outside) */
   var rteAD={};allRte.forEach(function(p){rteAD[(p.name||'').toUpperCase()]=1;});
-  var airportChoices=AP.filter(function(a){
+  var airportChoices=countryPack.airports.filter(function(a){
     return !rteAD[a[0]]&&isFinite(a[4])&&isFinite(a[5])&&!allRte.some(function(p){return dist(p,{lat:a[4],lng:a[5]})<0.05;});
   }).map(function(a){
     var p={lat:a[4],lng:a[5],name:a[0],airportName:a[2],mmAirport:true};
@@ -7315,7 +7327,7 @@ function buildMiniMap(opt){
     /* every airport symbol on the sheet (runway drawing + its numbers): AD boxes keep clear of it */
     var adSym=[];
     Object.keys(adIdx).forEach(function(id){adSym.push(P[adIdx[id]]);});
-    AP.forEach(function(a){if(a[0] in adIdx)return;var q=px({lat:a[4],lng:a[5]});if(q.x>0&&q.x<W&&q.y>HEAD&&q.y<H)adSym.push(q);});
+    countryPack.airports.forEach(function(a){if(a[0] in adIdx)return;var q=px({lat:a[4],lng:a[5]});if(q.x>0&&q.x<W&&q.y>HEAD&&q.y<H)adSym.push(q);});
     function clearOfAD(b){
       var r=85*S;   /* runway drawing (~64 px) plus its runway numbers */
       return !adSym.some(function(q){var dx=Math.max(b.x-q.x,0,q.x-b.x-b.w),dy=Math.max(b.y-q.y,0,q.y-b.y-b.h);return Math.hypot(dx,dy)<r;});
@@ -7393,7 +7405,7 @@ function buildMiniMap(opt){
        spots along the leg, on both sides and at growing distance; dropped only if nothing is free */
     var symR=P.map(function(q,i){var id=(pts[i].name||'').toUpperCase();return {q:q,r:(RWY_INFO[id]&&APX[id])?46*S:18*S};});
     offs.forEach(function(o){symR.push({q:o.q,r:16*S});});
-    AP.forEach(function(a){if(a[0] in adIdx)return;var q=px({lat:a[4],lng:a[5]});
+    countryPack.airports.forEach(function(a){if(a[0] in adIdx)return;var q=px({lat:a[4],lng:a[5]});
       if(q.x>0&&q.x<W&&q.y>HEAD&&q.y<H)symR.push({q:q,r:RWY_INFO[a[0]]?46*S:16*S});});
     function barHits(cx,cy,ang,hw,hh){
       var c=Math.cos(ang),sn=Math.sin(ang),m=5*S;
@@ -9279,7 +9291,7 @@ function flAdDefaults(){
   pts.forEach(function(p){var id=(p.name||'').toUpperCase();if(APX[id]&&ads.indexOf(id)<0)ads.push(id);});
   var onR=[];
   [(dep.name||'').toUpperCase(),(arr.name||'').toUpperCase()].concat(ads).forEach(function(id){if(APX[id]&&onR.indexOf(id)<0)onR.push(id);});
-  var near=AP.filter(function(a){return ads.indexOf(a[0])<0;}).map(function(a){
+  var near=countryPack.airports.filter(function(a){return ads.indexOf(a[0])<0;}).map(function(a){
     var q={lat:a[4],lng:a[5]},m=Infinity;
     for(var i=1;i<pts.length;i++)m=Math.min(m,pDistToSegment(q,pts[i-1],pts[i]));
     return [a[0],m];
@@ -11513,7 +11525,7 @@ document.getElementById('wpTabRadial').onclick=function(){setWpMode('radial');};
 (function populateAirportList(){
   var dl=document.getElementById('airportList');
   if(!dl)return;
-  dl.innerHTML=AP.map(function(a){
+  dl.innerHTML=countryPack.airports.map(function(a){
     var label=a[0]+' — '+a[2]+(a[3]?' ('+a[3]+')':'');
     return '<option value="'+esc(label)+'"></option>';
   }).join('');
@@ -11531,7 +11543,7 @@ function findAirportByQuery(q){
   if(codeMatch && APX[codeMatch[1]])return APX[codeMatch[1]];
 
   // Exact/partial airport name or province
-  var hits=AP.filter(function(a){
+  var hits=countryPack.airports.filter(function(a){
     var hay=(a[0]+' '+(a[1]||'')+' '+(a[2]||'')+' '+(a[3]||'')).toUpperCase();
     return hay.indexOf(s)!==-1;
   });
@@ -11752,13 +11764,13 @@ function useStoredOfflineMap(){
     offlineState.savedAt=Number(r.headers.get('x-saved-at'))||0;
     return r.blob().then(function(blob){
       offlineState.stored=true;offlineState.bytes=blob.size;
-      return setOfflineSource(new pmtiles.FileSource(new File([blob],'thailand.pmtiles'))).then(function(){return true;});
+      return setOfflineSource(new pmtiles.FileSource(new File([blob],countryPack.basemap))).then(function(){return true;});
     });
   }).catch(function(){return false;});
 }
 /* ---- Offline place search index: DataBase/CoWork/places.json (towns, villages, airfields, temples, peaks ...),
    built by the DataBase workflow from the same OSM map; shared with FalCon2CP. Saved with Download Map. ---- */
-var PLACES_URL='https://spidersqdn.github.io/DataBase/CoWork/places.json', PLACES_CACHE='fp-places-v1', PLACES_MAX=30;
+var PLACES_URL=countryPack.places, PLACES_CACHE='fp-places-v1', PLACES_MAX=30;
 var placesIdx=null, placesLoading=null, placesState={stored:false,count:0};
 var PLACE_KIND_TH={region:'จังหวัด',county:'อำเภอ',city:'เมือง',town:'เมือง/อำเภอ',locality:'ชุมชน',suburb:'ย่าน',village:'หมู่บ้าน',
   neighbourhood:'ย่าน',hamlet:'หมู่บ้าน',aerodrome:'สนามบิน',airfield:'สนามบิน',airport:'สนามบิน',helipad:'ลานจอด ฮ.',heliport:'ลานจอด ฮ.',
@@ -11818,7 +11830,7 @@ function downloadOfflineMap(){
   var bar=document.getElementById('offlineBar'),fill=bar.firstElementChild;
   bar.classList.add('on');fill.style.width='0';
   renderOfflineInfo('กำลังดาวน์โหลด…');
-  mapSrc('thailand.pmtiles').then(function(u){return fetch(u,{cache:'no-store'});}).then(function(res){
+  mapSrc(countryPack.basemap).then(function(u){return fetch(u,{cache:'no-store'});}).then(function(res){
     if(!res.ok)throw new Error('HTTP '+res.status);
     var total=Number(res.headers.get('content-length'))||0,got=0,chunks=[];
     var reader=res.body.getReader();
@@ -11860,7 +11872,7 @@ function deleteOfflineMap(){
   placesState.stored=false;placesIdx=null;
   caches.delete(OFFLINE_CACHE).then(function(){
     offlineState.stored=false;offlineState.bytes=0;offlineState.savedAt=0;
-    if(navigator.onLine)return mapSrc('thailand.pmtiles').then(setOfflineSource).catch(function(){});
+    if(navigator.onLine)return mapSrc(countryPack.basemap).then(setOfflineSource).catch(function(){});
   }).then(function(){renderOfflineInfo();});
 }
 function initOfflineMap(){
@@ -11876,7 +11888,7 @@ function initOfflineMap(){
       if(navigator.onLine)setTimeout(umapBuiltinSaveAll,3000); /* map downloaded before ENROUTE was saved with it */
       return;
     }
-    return mapSrc('thailand.pmtiles').then(setOfflineSource).then(function(){offlineState.onServer=true;})
+    return mapSrc(countryPack.basemap).then(setOfflineSource).then(function(){offlineState.onServer=true;})
       .catch(function(){offlineState.onServer=navigator.onLine?false:null;});
   }).then(function(){renderOfflineInfo();});
 }
@@ -11915,7 +11927,7 @@ function useStoredElev(){
     elevState.savedAt=Number(r.headers.get('x-saved-at'))||0;
     return r.blob().then(function(blob){
       elevState.stored=true;elevState.bytes=blob.size;
-      return setElevSource(new pmtiles.FileSource(new File([blob],'elevation.pmtiles'))).then(function(){return true;});
+      return setElevSource(new pmtiles.FileSource(new File([blob],countryPack.terrain))).then(function(){return true;});
     });
   }).catch(function(){return false;});
 }
@@ -11925,7 +11937,7 @@ function downloadElev(){
   var bar=document.getElementById('elevBar'),fill=bar.firstElementChild;
   bar.classList.add('on');fill.style.width='0';
   renderElevInfo('กำลังดาวน์โหลด…');
-  mapSrc('elevation.pmtiles').then(function(u){return fetch(u,{cache:'no-store'});}).then(function(res){
+  mapSrc(countryPack.terrain).then(function(u){return fetch(u,{cache:'no-store'});}).then(function(res){
     if(!res.ok)throw new Error('HTTP '+res.status);
     var total=Number(res.headers.get('content-length'))||0,got=0,chunks=[],reader=res.body.getReader();
     function pump(){
@@ -11957,14 +11969,14 @@ function deleteElev(){
   caches.delete(ELEV_CACHE).then(function(){
     elevState.stored=false;elevState.bytes=0;elevState.savedAt=0;
     elevPM=null;elevTiles.clear();contourTiles.clear();contourLayer.redraw();
-    if(navigator.onLine)return mapSrc('elevation.pmtiles').then(setElevSource).catch(function(){});
+    if(navigator.onLine)return mapSrc(countryPack.terrain).then(setElevSource).catch(function(){});
   }).then(function(){renderElevInfo();});
 }
 function initElev(){
   renderElevInfo();
   useStoredElev().then(function(stored){
     if(stored)return;
-    return mapSrc('elevation.pmtiles').then(setElevSource).then(function(){elevState.onServer=true;})
+    return mapSrc(countryPack.terrain).then(setElevSource).then(function(){elevState.onServer=true;})
       .catch(function(){elevState.onServer=navigator.onLine?false:null;});
   }).then(function(){renderElevInfo();});
 }
