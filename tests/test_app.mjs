@@ -887,7 +887,7 @@ test('PPOS moving map toggle and flight resume backup / restore', () => {
 
 
 
-test('the PWA excludes restricted Thailand datasets and protected charts', () => {
+test('country downloads exclude encrypted entries and confidential charts require a key', () => {
   const publicChartIndex = vm.runInNewContext(
     '(' + extractFunction(APP_JS, 'publicChartIndex') + ')'
   );
@@ -895,6 +895,16 @@ test('the PWA excludes restricted Thailand datasets and protected charts', () =>
     {f:'public.pdf'}, {f:'restricted.pdf',u:'restricted.enc'}, null
   ]});
   assert.equal(JSON.stringify(index), '{"charts":[{"f":"public.pdf"}]}');
-  assert.doesNotMatch(APP_JS, /fetchPocTxt|loadRtafPoc|loadMtbFile|loadRtaAirfields/);
+  const ctx = { chartDbIdx: { charts: [{f:'a.pdf'}, {f:'b.pdf',u:'b.enc'}] },
+    chartKey: null, localPack: false, localCharts: [{f:'local.pdf'}], publicChartIndex };
+  vm.runInNewContext(['chartDbEntries', 'confidentialCharts'].map(name => extractFunction(APP_JS, name)).join('\n'), ctx);
+  assert.equal(ctx.confidentialCharts().length, 0);
+  ctx.chartKey = {};
+  assert.equal(ctx.confidentialCharts()[0].f, 'b.pdf');
+  assert.equal(ctx.chartDbEntries().length, 1);
+  ctx.localPack = true;
+  assert.equal(ctx.chartDbEntries()[0].f, 'local.pdf');
+  assert.equal(ctx.confidentialCharts()[0].f, 'b.pdf');
+  assert.doesNotMatch(APP_JS, /loadRtaAirfields/);
   assert.equal(fs.existsSync(path.join(ROOT, 'data', 'สนามบิน ทบ.txt')), false);
 });
