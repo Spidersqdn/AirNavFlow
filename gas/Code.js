@@ -180,6 +180,7 @@ function routeOldest(props) {
 function doPost(e) {
   let body = {};
   try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) {}
+  if (body && body.action === 'unlockMilitaryPack') return unlockMilitaryPack(body.password);
   const t = String(body.t || '');
   if (!routeValid(t)) return routeJson({ error: 'invalid_route' });
   const lock = LockService.getScriptLock();
@@ -202,6 +203,15 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function unlockMilitaryPack(password) {
+  const expected = PropertiesService.getScriptProperties().getProperty('AIRNAVFLOW_MILITARY_PACK_PASSWORD');
+  if (!expected) return routeJson({ error: 'pack_unavailable' });
+  if (typeof password !== 'string' || password.length > 128 || password !== expected) {
+    return routeJson({ error: 'invalid_password' });
+  }
+  return routeJson({ unlocked: true });
 }
 
 function routeGet(code) {
