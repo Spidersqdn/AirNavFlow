@@ -11080,7 +11080,7 @@ function chartDbFile(c){
 }
 /* Offline copies stay separate from the login state. Public downloads keep any cached encrypted charts. */
 function chartDownloadGroup(entry){
-  const match=entry.f.match(/(?:^|\/)([A-Z]{4})(?=[ ._/-])/i);
+  const match=entry.f.match(/(?:^|\/)(V[A-Z]{3})(?=[ ._/-])/i);
   return match?match[1].toUpperCase():'other';
 }
 function selectedOfflineCharts(entries, group){
