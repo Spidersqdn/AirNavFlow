@@ -411,8 +411,8 @@ test('GPX, Garmin GPX, Garmin route text, and .SET binary export', () => {
   assert.equal(dv.getUint32(8 + strBlockSize), 0xda7ada7a);
 });
 
-test('parseDataTxt parses data/AD.txt, RWY.txt, and สนามบิน ทบ.txt', () => {
-  for (const name of ['AD.txt', 'RWY.txt', 'สนามบิน ทบ.txt']) {
+test('parseDataTxt parses the public CoWork backups', () => {
+  for (const name of ['AD.txt', 'RWY.txt']) {
     const raw = fs.readFileSync(path.join(ROOT, 'data', name), 'utf8');
     const rows = app.parseDataTxt(raw);
     assert.ok(rows.length > 10, `expected >10 rows in data/${name}, got ${rows.length}`);
@@ -885,3 +885,16 @@ test('PPOS moving map toggle and flight resume backup / restore', () => {
   assert.equal(ctx.gpsTrackFix.coords.latitude, 13.92);
 });
 
+
+
+test('the PWA excludes restricted Thailand datasets and protected charts', () => {
+  const publicChartIndex = vm.runInNewContext(
+    '(' + extractFunction(APP_JS, 'publicChartIndex') + ')'
+  );
+  const index = publicChartIndex({enc:{},charts:[
+    {f:'public.pdf'}, {f:'restricted.pdf',u:'restricted.enc'}, null
+  ]});
+  assert.equal(JSON.stringify(index), '{"charts":[{"f":"public.pdf"}]}');
+  assert.doesNotMatch(APP_JS, /fetchPocTxt|loadRtafPoc|loadMtbFile|loadRtaAirfields/);
+  assert.equal(fs.existsSync(path.join(ROOT, 'data', 'สนามบิน ทบ.txt')), false);
+});

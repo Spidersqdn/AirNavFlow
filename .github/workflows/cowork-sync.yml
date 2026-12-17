@@ -1,6 +1,6 @@
 # Keeps a backup copy of the shared data in this repo. The master files live in
 # Spidersqdn/DataBase/CoWork/ (edit them there). Every 6 hours, or by hand, this copies
-# CoWork/AD.txt, RWY.txt and สนามบิน ทบ.txt into data/, commits if anything changed and
+# CoWork/AD.txt, and RWY.txt into data/, commits if anything changed and
 # redeploys the app. The app reads CoWork first and uses data/ only as a fallback.
 name: CoWork sync
 
@@ -25,7 +25,7 @@ jobs:
 
       - name: Copy CoWork files into data/
         run: |
-          for f in "AD.txt" "RWY.txt" "สนามบิน ทบ.txt"; do
+          for f in "AD.txt" "RWY.txt"; do
             enc=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$f")
             if curl -sfL "https://raw.githubusercontent.com/Spidersqdn/DataBase/main/CoWork/$enc" -o /tmp/cw.txt && [ -s /tmp/cw.txt ]; then
               cp /tmp/cw.txt "data/$f"
