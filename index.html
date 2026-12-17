@@ -757,6 +757,15 @@ td button{padding:0 7px;line-height:22px;color:var(--red);background:none;border
 .off-name{flex:none;width:62px;font:600 11px var(--mono);color:var(--text)}
 .off-row .offline-info{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
 .off-row button{flex:none;width:auto;min-height:0;margin:0;padding:4px 8px;font-size:11px;line-height:1.2}
+#chartAirport[hidden]{display:none}
+#chartAirportDialog{width:min(320px,calc(100vw - 32px));box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:16px;background:#2d3036;color:var(--text);font:14px system-ui,sans-serif}
+#chartAirportDialog::backdrop{background:#000a}
+#chartAirportDialog h2{font-size:16px;margin:0 0 8px}
+#chartAirportDialog button{display:block;margin-top:10px;width:100%}
+.chart-airport-list{max-height:min(50vh,320px);overflow-y:auto}
+.chart-airport-list label{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 8px}
+.chart-airport-all{position:sticky;top:0;background:#2d3036;border-bottom:1px solid var(--line)}
+html.night-mode :is(#chartAirportDialog,.chart-airport-all){background:#120404}
 .off-row button:disabled{opacity:.5;cursor:not-allowed}
 .offline-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
 .offline-head b{font-size:12px}
@@ -1739,11 +1748,23 @@ html.night-mode .app-dlg-box button.app-dlg-pri{background:#8f1d14!important;bor
   <div class="off-row"><span class="off-name">TERRAIN</span><span class="offline-info" id="elevInfo">…</span><button type="button" id="elevDl">Download</button><button type="button" id="elevDel">ลบ</button></div>
   <div class="offline-bar" id="elevBar"><div></div></div>
   <div class="off-row"><span class="off-name">ENROUTE</span><span class="offline-info" id="enrInfo">…</span><button type="button" id="umapEnrBtn" title="Download the ENROUTE (AIP) chart for offline use">Download</button><button type="button" id="umapEnrDel">ลบ</button></div>
-  <div class="country-row" id="chartAirportRow" hidden>
-    <label for="chartAirport">CHART</label>
-    <select id="chartAirport"></select>
+  <div class="off-row">
+    <span class="off-name">CHART</span>
+    <span class="offline-info" id="chartDbInfo" role="status">…</span>
+    <button type="button" id="chartAirport" aria-haspopup="dialog" aria-controls="chartAirportDialog" hidden>สนามบิน</button>
+    <button type="button" id="chartDbBtn" title="Download the selected charts for offline use">Download</button>
+    <button type="button" id="chartDbDel">ลบ</button>
   </div>
-  <div class="off-row"><span class="off-name">CHART</span><span class="offline-info" id="chartDbInfo">…</span><button type="button" id="chartDbBtn" title="Download the charts built into the app for offline use">Download</button><button type="button" id="chartDbDel">ลบ</button></div>
+  <dialog id="chartAirportDialog" aria-labelledby="chartAirportTitle">
+    <form method="dialog">
+      <h2 id="chartAirportTitle">เลือกสนามบิน</h2>
+      <div class="chart-airport-list">
+        <label class="chart-airport-all"><input type="checkbox" id="chartAirportAll"> ALL</label>
+        <div id="chartAirportOptions"></div>
+      </div>
+      <button type="submit" value="done">เสร็จ</button>
+    </form>
+  </dialog>
 </section>
 
 
@@ -11083,24 +11104,62 @@ function chartDownloadGroup(entry){
   const match=entry.f.match(/(?:^|\/)(V[A-Z]{3})(?=[ ._/-])/i);
   return match?match[1].toUpperCase():'other';
 }
-function selectedOfflineCharts(entries, group){
-  if(group==='all')return entries;
-  return group?entries.filter(entry=>chartDownloadGroup(entry)===group):[];
+const selectedChartAirports=new Set();
+const chartAirportPicker=document.getElementById('chartAirport');
+const chartAirportDialog=document.getElementById('chartAirportDialog');
+const chartAirportOptions=document.getElementById('chartAirportOptions');
+const chartAirportAll=document.getElementById('chartAirportAll');
+let chartAirportGroups=[];
+
+function selectedOfflineCharts(entries){
+  return entries.filter(entry=>selectedChartAirports.has(chartDownloadGroup(entry)));
+}
+function syncChartAirportPicker(){
+  const count=selectedChartAirports.size;
+  chartAirportAll.checked=count>0&&count===chartAirportGroups.length;
+  chartAirportAll.indeterminate=count>0&&!chartAirportAll.checked;
+  for(const input of chartAirportOptions.querySelectorAll('input')){
+    input.checked=selectedChartAirports.has(input.value);
+  }
+  const label=chartAirportAll.checked?'ALL':count===1?[...selectedChartAirports][0]:'สนามบิน';
+  chartAirportPicker.textContent=count>1&&!chartAirportAll.checked?count+' สนามบิน':label==='other'?'ชาร์ตอื่น ๆ':label;
+  chartAirportPicker.setAttribute('aria-label','เลือกสนามบิน · '+chartAirportPicker.textContent);
 }
 function refreshChartAirports(entries){
-  const picker=document.getElementById('chartAirport');
-  document.getElementById('chartAirportRow').hidden=!entries.length;
-  const groups=Array.from(new Set(entries.map(chartDownloadGroup))).sort();
-  if(picker.options.length!==groups.length+2||groups.some((group,i)=>picker.options[i+1].value!==group)){
-    const previous=picker.value;
-    picker.replaceChildren(new Option('เลือกสนามบิน',''),
-      ...groups.map(group=>new Option(group==='other'?'ชาร์ตอื่น ๆ':group,group)),
-      new Option('ทุกสนามบิน','all'));
-    picker.value=groups.includes(previous)||previous==='all'?previous:'';
+  chartAirportPicker.hidden=!entries.length;
+  chartAirportPicker.disabled=chartDownloading;
+  const groups=[...new Set(entries.map(chartDownloadGroup))].sort();
+  if(groups.join('|')===chartAirportGroups.join('|'))return;
+  chartAirportGroups=groups;
+  for(const group of selectedChartAirports){
+    if(!groups.includes(group))selectedChartAirports.delete(group);
   }
-  picker.disabled=chartDownloading;
-  return picker;
+  chartAirportOptions.replaceChildren();
+  for(const group of groups){
+    const label=document.createElement('label');
+    const input=document.createElement('input');
+    input.type='checkbox';
+    input.value=group;
+    label.append(input,group==='other'?'ชาร์ตอื่น ๆ':group);
+    chartAirportOptions.append(label);
+  }
+  syncChartAirportPicker();
 }
+
+chartAirportPicker.onclick=()=>chartAirportDialog.showModal();
+chartAirportAll.onchange=function(){
+  selectedChartAirports.clear();
+  if(chartAirportAll.checked)chartAirportGroups.forEach(group=>selectedChartAirports.add(group));
+  syncChartAirportPicker();
+  chartDbOfflineState();
+};
+chartAirportOptions.onchange=function(event){
+  const input=event.target;
+  if(input.checked)selectedChartAirports.add(input.value);
+  else selectedChartAirports.delete(input.value);
+  syncChartAirportPicker();
+  chartDbOfflineState();
+};
 function chartDbOfflineState(){
   if(localPack){
     document.getElementById('chartDbInfo').textContent=localCharts.length+' PDF';
@@ -11110,8 +11169,8 @@ function chartDbOfflineState(){
   var btn=document.getElementById('chartDbBtn');if(!btn)return;
   if(chartDownloading)return;
   const entries=chartDbEntries();
-  const picker=refreshChartAirports(entries);
-  const list=selectedOfflineCharts(entries,picker.value);
+  refreshChartAirports(entries);
+  const list=selectedOfflineCharts(entries);
   const inf=document.getElementById('chartDbInfo'),del=document.getElementById('chartDbDel');
   btn.disabled=!list.length||!navigator.onLine;del.disabled=true;
   if(!list.length){
@@ -11119,9 +11178,9 @@ function chartDbOfflineState(){
   }
   if(!('caches' in window)){btn.disabled=true;return;}
   var tot=list.reduce(function(s,e){return s+(e.bytes||0);},0),mb=(tot/1048576).toFixed(0)+' MB';
-  const group=picker.value;
+  const selection=[...selectedChartAirports].join("|");
   caches.open(CHART_DB_CACHE).then(function(k){return k.keys();}).then(function(ks){
-    if(picker.value!==group||chartDownloading||!list.length)return;
+    if([...selectedChartAirports].join("|")!==selection||chartDownloading||!list.length)return;
     var urls=new Set(ks.map(function(req){return req.url;}));
     var count=list.filter(function(e){return urls.has(chartDbUrl(e.u||e.f));}).length;
     del.disabled=count===0;
@@ -11132,10 +11191,9 @@ function chartDbOfflineState(){
 }
 function chartDbOffline(){
   if(chartDownloading)return;
-  const picker=document.getElementById('chartAirport');
-  const list=selectedOfflineCharts(chartDbEntries(),picker.value),btn=document.getElementById('chartDbBtn');
+  const list=selectedOfflineCharts(chartDbEntries()),btn=document.getElementById('chartDbBtn');
   if(!list.length||!('caches' in window))return;
-  chartDownloading=true;btn.disabled=true;picker.disabled=true;document.getElementById('chartDbDel').disabled=true;
+  chartDownloading=true;btn.disabled=true;chartAirportPicker.disabled=true;document.getElementById('chartDbDel').disabled=true;
   const inf=document.getElementById('chartDbInfo');
   caches.open(CHART_DB_CACHE).then(async function(cache){
     for(const [index,entry] of list.entries()){
@@ -11153,14 +11211,14 @@ function chartDbOffline(){
   .finally(function(){chartDownloading=false;chartDbOfflineState();});
 }
 document.getElementById('chartDbBtn').onclick=chartDbOffline;
-document.getElementById('chartAirport').onchange=chartDbOfflineState;
 document.getElementById('chartDbDel').onclick=function(){
+  const selection=selectedOfflineCharts(chartDbEntries());
   if(!('caches' in window)||chartDownloading||!confirm(localPack?'ลบชาร์ตออฟไลน์ของ '+packCode+' ทั้งหมด?':'ลบชาร์ตออฟไลน์ของสนามบินที่เลือก?'))return;
   if(localPack){
     caches.delete(CHART_DB_CACHE).then(loadCountryCharts).catch(()=>alert('ลบชาร์ตไม่ได้'));
     return;
   }
-  caches.open(CHART_DB_CACHE).then(cache=>Promise.all(selectedOfflineCharts(chartDbEntries(),document.getElementById('chartAirport').value).map(e=>cache.delete(chartDbUrl(e.f))))).then(chartDbOfflineState);
+  caches.open(CHART_DB_CACHE).then(cache=>Promise.all(selection.map(e=>cache.delete(chartDbUrl(e.f))))).then(chartDbOfflineState);
 };
 /* ---- CHART login: only entries with an encrypted URL ('u') need a key.
    enc.check verifies the PBKDF2-derived AES-GCM key. Login is offered only when protected entries exist. */
