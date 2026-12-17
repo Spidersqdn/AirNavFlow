@@ -745,6 +745,7 @@ td button{padding:0 7px;line-height:22px;color:var(--red);background:none;border
 /* Dataset pack selector */
 .pack-panel{padding:8px 18px;border-top:1px solid var(--line)}
 .country-row{display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:700;font-size:12px}
+.country-row[hidden]{display:none}
 .country-row select{flex:1;min-width:0}
 .country-row button,.country-row select,#chartLoginBtn{min-height:38px;padding:5px 8px;border-radius:6px}
 #chartLoginBtn{width:100%}
@@ -1724,7 +1725,6 @@ html.night-mode .app-dlg-box button.app-dlg-pri{background:#8f1d14!important;bor
 
 <section class="pack-panel">
   <button type="button" id="chartLoginBtn" class="chart-btn chart-loginbtn">🔒 Confidential Data</button>
-  <select id="privateCharts" hidden aria-label="Jepp Chart" style="width:100%;margin-top:6px"></select>
   <p id="privateStatus" role="status">Jepp Chart · มทบ. · RTAF POC</p>
 </section>
 <section class="offline-panel">
@@ -1739,6 +1739,10 @@ html.night-mode .app-dlg-box button.app-dlg-pri{background:#8f1d14!important;bor
   <div class="off-row"><span class="off-name">TERRAIN</span><span class="offline-info" id="elevInfo">…</span><button type="button" id="elevDl">Download</button><button type="button" id="elevDel">ลบ</button></div>
   <div class="offline-bar" id="elevBar"><div></div></div>
   <div class="off-row"><span class="off-name">ENROUTE</span><span class="offline-info" id="enrInfo">…</span><button type="button" id="umapEnrBtn" title="Download the ENROUTE (AIP) chart for offline use">Download</button><button type="button" id="umapEnrDel">ลบ</button></div>
+  <div class="country-row" id="chartAirportRow" hidden>
+    <label for="chartAirport">CHART</label>
+    <select id="chartAirport"></select>
+  </div>
   <div class="off-row"><span class="off-name">CHART</span><span class="offline-info" id="chartDbInfo">…</span><button type="button" id="chartDbBtn" title="Download the charts built into the app for offline use">Download</button><button type="button" id="chartDbDel">ลบ</button></div>
 </section>
 
@@ -11075,6 +11079,28 @@ function chartDbFile(c){
   }).then(function(b){return c.dbU?chartDecrypt(b):b;}).then(function(b){return new File([b],c.db.split('/').pop(),{lastModified:0});});
 }
 /* Offline copies stay separate from the login state. Public downloads keep any cached encrypted charts. */
+function chartDownloadGroup(entry){
+  const match=entry.f.match(/(?:^|\/)(V[A-Z]{3})(?=[ ._/-])/i);
+  return match?match[1].toUpperCase():'other';
+}
+function selectedOfflineCharts(entries, group){
+  if(group==='all')return entries;
+  return group?entries.filter(entry=>chartDownloadGroup(entry)===group):[];
+}
+function refreshChartAirports(entries){
+  const picker=document.getElementById('chartAirport');
+  document.getElementById('chartAirportRow').hidden=!entries.length;
+  const groups=Array.from(new Set(entries.map(chartDownloadGroup))).sort();
+  if(picker.options.length!==groups.length+2||groups.some((group,i)=>picker.options[i+1].value!==group)){
+    const previous=picker.value;
+    picker.replaceChildren(new Option('เลือกสนามบิน',''),
+      ...groups.map(group=>new Option(group==='other'?'ชาร์ตอื่น ๆ':group,group)),
+      new Option('ทุกสนามบิน','all'));
+    picker.value=groups.includes(previous)||previous==='all'?previous:'';
+  }
+  picker.disabled=chartDownloading;
+  return picker;
+}
 function chartDbOfflineState(){
   if(localPack){
     document.getElementById('chartDbInfo').textContent=localCharts.length+' PDF';
@@ -11082,16 +11108,20 @@ function chartDbOfflineState(){
     return;
   }
   var btn=document.getElementById('chartDbBtn');if(!btn)return;
-  var list=chartDbEntries(),inf=document.getElementById('chartDbInfo'),del=document.getElementById('chartDbDel');
+  if(chartDownloading)return;
+  const entries=chartDbEntries();
+  const picker=refreshChartAirports(entries);
+  const list=selectedOfflineCharts(entries,picker.value);
+  const inf=document.getElementById('chartDbInfo'),del=document.getElementById('chartDbDel');
   btn.disabled=!list.length||!navigator.onLine;del.disabled=true;
   if(!list.length){
-    inf.textContent=navigator.onLine&&!chartDbIdx?'กำลังตรวจสอบ…':'ไม่มีรายการชาร์ต';
+    inf.textContent=entries.length?'เลือกสนามบิน':navigator.onLine&&!chartDbIdx?'กำลังตรวจสอบ…':'ไม่มีรายการชาร์ต';
   }
   if(!('caches' in window)){btn.disabled=true;return;}
   var tot=list.reduce(function(s,e){return s+(e.bytes||0);},0),mb=(tot/1048576).toFixed(0)+' MB';
+  const group=picker.value;
   caches.open(CHART_DB_CACHE).then(function(k){return k.keys();}).then(function(ks){
-    del.disabled=true;
-    if(!list.length)return;
+    if(picker.value!==group||chartDownloading||!list.length)return;
     var urls=new Set(ks.map(function(req){return req.url;}));
     var count=list.filter(function(e){return urls.has(chartDbUrl(e.u||e.f));}).length;
     del.disabled=count===0;
@@ -11102,35 +11132,35 @@ function chartDbOfflineState(){
 }
 function chartDbOffline(){
   if(chartDownloading)return;
-  var list=chartDbEntries(),btn=document.getElementById('chartDbBtn');
+  const picker=document.getElementById('chartAirport');
+  const list=selectedOfflineCharts(chartDbEntries(),picker.value),btn=document.getElementById('chartDbBtn');
   if(!list.length||!('caches' in window))return;
-  chartDownloading=true;btn.disabled=true;var got=[],i=0,inf=document.getElementById('chartDbInfo');
-  (function next(){
-    if(i>=list.length)return Promise.resolve();
-    var url=chartDbUrl(list[i].u||list[i].f);
-    inf.textContent='กำลังโหลด '+(i+1)+'/'+list.length+' · '+list[i].f;
-    return fetch(url,{cache:'reload'}).then(function(r){if(!r.ok)throw new Error(list[i].f+' '+r.status);got.push([url,r]);i++;return next();});
-  })().then(function(){
-    inf.textContent='กำลังบันทึก…';
-    return caches.open(CHART_DB_CACHE).then(function(k){
-      return Promise.all(got.map(function(x){return k.put(x[0],x[1]);})).then(function(){return k.keys();})
-        .then(function(ks){
-          var current=new Set(chartDbIdx.charts.map(function(e){return chartDbUrl(e.u||e.f);}));
-          return Promise.all(ks.filter(function(req){return !current.has(req.url);}).map(function(req){return k.delete(req);}));
-        });
-    });
+  chartDownloading=true;btn.disabled=true;picker.disabled=true;document.getElementById('chartDbDel').disabled=true;
+  const inf=document.getElementById('chartDbInfo');
+  caches.open(CHART_DB_CACHE).then(async function(cache){
+    for(const [index,entry] of list.entries()){
+      const url=chartDbUrl(entry.f);
+      inf.textContent='กำลังโหลด '+(index+1)+'/'+list.length+' · '+entry.f;
+      const response=await fetch(url,{cache:'reload'});
+      if(!response.ok)throw new Error(entry.f+' '+response.status);
+      await cache.put(url,response);
+    }
+    const current=new Set(chartDbIdx.charts.map(e=>chartDbUrl(e.u||e.f)));
+    const cached=await cache.keys();
+    await Promise.all(cached.filter(req=>!current.has(req.url)).map(req=>cache.delete(req)));
   }).then(function(){if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();})
   .catch(function(e){alert('เก็บออฟไลน์ไม่สำเร็จ: '+((e&&e.message)||e));})
   .finally(function(){chartDownloading=false;chartDbOfflineState();});
 }
 document.getElementById('chartDbBtn').onclick=chartDbOffline;
+document.getElementById('chartAirport').onchange=chartDbOfflineState;
 document.getElementById('chartDbDel').onclick=function(){
-  if(!('caches' in window)||chartDownloading||!confirm('ลบชาร์ตออฟไลน์ของ '+packCode+' ทั้งหมด?'))return;
+  if(!('caches' in window)||chartDownloading||!confirm(localPack?'ลบชาร์ตออฟไลน์ของ '+packCode+' ทั้งหมด?':'ลบชาร์ตออฟไลน์ของสนามบินที่เลือก?'))return;
   if(localPack){
     caches.delete(CHART_DB_CACHE).then(loadCountryCharts).catch(()=>alert('ลบชาร์ตไม่ได้'));
     return;
   }
-  caches.open(CHART_DB_CACHE).then(cache=>Promise.all(chartDbEntries().map(e=>cache.delete(chartDbUrl(e.f))))).then(chartDbOfflineState);
+  caches.open(CHART_DB_CACHE).then(cache=>Promise.all(selectedOfflineCharts(chartDbEntries(),document.getElementById('chartAirport').value).map(e=>cache.delete(chartDbUrl(e.f))))).then(chartDbOfflineState);
 };
 /* ---- CHART login: only entries with an encrypted URL ('u') need a key.
    enc.check verifies the PBKDF2-derived AES-GCM key. Login is offered only when protected entries exist. */
@@ -11146,15 +11176,6 @@ function chartUnlocked(key){
   chartKey=key;chartLockChanged();chartDbMerge();chartRender();chartDbOfflineState();
   const status=document.getElementById('privateStatus');
   status.textContent='กำลังเปิดข้อมูล…';
-  const menu=document.getElementById('privateCharts');
-  menu.replaceChildren(new Option('Jepp Chart · เลือกเพื่อเปิด',''));
-  for(const item of charts.filter(c=>c.dbU))menu.add(new Option(item.name,item.key));
-  menu.hidden=menu.options.length===1;
-  menu.onchange=function(){
-    const selected=charts.find(c=>c.dbU&&c.key===menu.value);
-    menu.value='';
-    if(selected)chartSelect(selected,false).then(()=>document.getElementById('chartViewBtn').click());
-  };
   Promise.all([loadMtbFile(),loadRtafPoc()]).then(function(){
     status.textContent='Jepp Chart '+confidentialCharts().length+' · มทบ. '+Object.keys(MTB_CONTACT).length+' · RTAF POC '+rtafLayer.getLayers().length;
   });
