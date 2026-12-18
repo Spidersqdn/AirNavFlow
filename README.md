@@ -27,9 +27,9 @@
 - ปุ่ม **On MAP**: เปิด/ปิดการแตะแผนที่เพื่อเพิ่มจุด
 
 ### Pack ประเทศและข้อมูลออฟไลน์
-- Pack เริ่มต้นคือ Thailand เลือกประเทศที่จะจัดการไฟล์ใน OFFLINE DATA และใช้ **แสดง Pack** เพื่อเปิดหลายประเทศพร้อมกัน
-- แต่ละ Pack มีเส้นแบ่งจังหวัด สนามบิน Airspace OSM Terrain Enroute และ Chart ให้เก็บแยกกัน
-- ประเทศอื่นเพิ่มด้วยรหัสสองตัวแล้วนำเข้าไฟล์จากเครื่อง เส้นแบ่งจังหวัดใช้ GeoJSON Polygon/MultiPolygon สนามบินและ Airspace ใช้ JSON ตามตัวอย่าง [สนามบิน](data/packs/TH/airports.json) และ [Airspace](data/packs/TH/airspace.json) OSM ใช้ vector PMTiles, Terrain ใช้ raster PMTiles แบบ Terrarium, Enroute ใช้ raster PMTiles และ Chart ใช้ PDF
+- Pack เริ่มต้นคือ Thailand เลือกประเทศที่จะจัดการไฟล์ใน OFFLINE DATA และใช้ **Show Pack** เพื่อเปิดหลายประเทศพร้อมกัน
+- **Database** รวมเส้นแบ่งจังหวัด สนามบิน และ Airspace ส่วน OSM, Terrain, Enroute และ Chart ยังดาวน์โหลดแยกได้ ใช้ **Download All Pack** เพื่อเก็บทั้งห้ารายการของประเทศที่เลือกเมื่อมีชุดออนไลน์
+- ใช้ **Add Pack** เพิ่มประเทศด้วยรหัสสองตัวแล้วนำเข้าไฟล์จากเครื่อง Database นำเข้า JSON ที่มีคีย์ `provinces`, `airports`, `airspace` หรือเลือกทั้งสามไฟล์พร้อมกัน เส้นแบ่งจังหวัดใช้ GeoJSON Polygon/MultiPolygon สนามบินและ Airspace ใช้ JSON ตามตัวอย่าง [สนามบิน](data/packs/TH/airports.json) และ [Airspace](data/packs/TH/airspace.json) OSM ใช้ vector PMTiles, Terrain ใช้ raster PMTiles แบบ Terrarium, Enroute ใช้ raster PMTiles และ Chart ใช้ PDF
 - สนามบิน JSON รองรับ `ad` และ `rwy` เป็นข้อความคั่นข้อมูลด้วย `|` ในรูปแบบเดียวกับ `data/AD.txt` และ `data/RWY.txt`
 
 ### วางแผนเส้นทาง
