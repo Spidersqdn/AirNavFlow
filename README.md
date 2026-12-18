@@ -26,6 +26,12 @@
 - กดค้างบนแผนที่: แสดง Lat/Long, Radial/DME, ความสูงพื้น พร้อมปุ่ม **Add ROUTE** / **Off-Route**
 - ปุ่ม **On MAP**: เปิด/ปิดการแตะแผนที่เพื่อเพิ่มจุด
 
+### Pack ประเทศและข้อมูลออฟไลน์
+- Pack เริ่มต้นคือ Thailand เลือกประเทศที่จะจัดการไฟล์ใน OFFLINE DATA และใช้ **แสดง Pack** เพื่อเปิดหลายประเทศพร้อมกัน
+- แต่ละ Pack มีเส้นแบ่งจังหวัด สนามบิน Airspace OSM Terrain Enroute และ Chart ให้เก็บแยกกัน
+- ประเทศอื่นเพิ่มด้วยรหัสสองตัวแล้วนำเข้าไฟล์จากเครื่อง เส้นแบ่งจังหวัดใช้ GeoJSON Polygon/MultiPolygon สนามบินและ Airspace ใช้ JSON ตามตัวอย่าง [สนามบิน](data/packs/TH/airports.json) และ [Airspace](data/packs/TH/airspace.json) OSM ใช้ vector PMTiles, Terrain ใช้ raster PMTiles แบบ Terrarium, Enroute ใช้ raster PMTiles และ Chart ใช้ PDF
+- สนามบิน JSON รองรับ `ad` และ `rwy` เป็นข้อความคั่นข้อมูลด้วย `|` ในรูปแบบเดียวกับ `data/AD.txt` และ `data/RWY.txt`
+
 ### วางแผนเส้นทาง
 - เพิ่มจุดจากแผนที่, จากรายชื่อจุด, หรือพิมพ์พิกัด
 - พิมพ์พิกัด**เป็นตัวเลขล้วน** ไม่ต้องใส่ N/E: LAT 6 หลัก = `DDMMmm`, LONG 7 หลัก = `DDDMMmm` (รูปแบบเก่ายังใช้ได้)

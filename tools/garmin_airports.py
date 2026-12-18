@@ -1,15 +1,14 @@
 """Build data/garmin-airports.json for the Garmin watch app (garmin/).
-Sources: AP list in index.html (ICAO, name, lat, lon, elev) + data/AD.txt (freq/navaids) + data/RWY.txt.
+Sources: Thailand pack JSON + data/AD.txt (freq/navaids) + data/RWY.txt.
 Run at deploy (build-map-and-deploy.yml). Output is compact: {"v": date, "ap": [[icao, name, lat, lon, elev, [[key, value], ...]], ...],
 "as": [[type P/R/D, id, limits, C|S|P, [lat, lon, rNM] | [lat, lon, rNM, brg1, brg2] | [lat, lon, lat, lon, ...]], ...]}"""
-import ast, datetime, json, os, re, sys
+import datetime, json, os, sys
+from pathlib import Path
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-html = open(os.path.join(root, 'index.html'), encoding='utf-8').read()
-m = re.search(r'\nvar AP=\[(.*?)\n\];', html, re.S)
-body = re.sub(r'dms\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)',
-              lambda g: '%.6f' % (float(g[1]) + float(g[2]) / 60 + float(g[3]) / 3600), m.group(1))
-aps = ast.literal_eval('[' + body + ']')
+pack = Path(root, 'data', 'packs', 'TH')
+aps = json.loads((pack / 'airports.json').read_text(encoding='utf-8'))['airports']
+zones = json.loads((pack / 'airspace.json').read_text(encoding='utf-8'))['airspace']
 
 def rows(name):
     out = []
@@ -35,23 +34,17 @@ for icao, ends in rwy.items():
     if txt:
         info.setdefault(icao, []).insert(0, ['RWY', ', '.join(txt)])
 
-# Airspace (P/R/D) from AIRSPACES_DB, evaluated with node (JS object literals + dms()/dm()).
+# Keep the legacy Garmin P/R/D payload and endpoint for existing watch apps.
 asp = []
-mm = re.search(r'\nvar AIRSPACES_DB=\[.*?\n\];', html, re.S)
-if mm:
-    import subprocess
-    js = ('function dms(d,m,s){return d+m/60+(s||0)/3600;}function dm(d,m){return d+m/60;}' +
-          mm.group(0) + ';process.stdout.write(JSON.stringify(AIRSPACES_DB));')
-    for z in json.loads(subprocess.run(['node', '-e', js], capture_output=True, text=True, check=True).stdout):
-        r4 = lambda v: round(float(v), 4)
-        head = [z.get('type', ''), z.get('id', ''), z.get('limits', '')]
-        if z.get('shape') == 'circle':
-            asp.append(head + ['C', [r4(z['lat']), r4(z['lng']), float(z['radiusNM'])]])
-        elif z.get('shape') == 'sector':
-            asp.append(head + ['S', [r4(z['lat']), r4(z['lng']), float(z['radiusNM']),
-                                     float(z.get('startBearing', 0)), float(z.get('endBearing', 360))]])
-        elif z.get('points'):
-            asp.append(head + ['P', [r4(v) for p in z['points'] for v in p[:2]]])
+for zone in zones:
+    head = [zone['type'], zone['id'], zone['limits']]
+    if zone['shape'] in ('circle', 'sector'):
+        data = [round(zone['lat'], 4), round(zone['lng'], 4), zone['radiusNM']]
+        if zone['shape'] == 'sector':
+            data.extend([zone.get('startBearing', 0), zone.get('endBearing', 360)])
+        asp.append(head + ['C' if zone['shape'] == 'circle' else 'S', data])
+    elif zone.get('points'):
+        asp.append(head + ['P', [round(value, 4) for point in zone['points'] for value in point[:2]]])
 
 out, seen = [], set()
 for a in aps:
