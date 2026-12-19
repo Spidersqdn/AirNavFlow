@@ -2012,12 +2012,37 @@ const COUNTRY_PACKS={
     enrouteSite:DB_SITE+'packs/MY/',
     chartsSite:DB_SITE+'packs/MY/charts/',
     databaseUrl:DB_SITE+'packs/MY/database.review.json'
+  },
+  MM:{
+    name:'ANF-Myanmar',center:[19.8,96.2],zoom:5,basemap:'MM.pmtiles',terrain:'MM-terrain.pmtiles',
+    mapSite:'https://spidersqdn.github.io/MapData/',
+    terrainSite:'https://spidersqdn.github.io/TerrainData/',
+    enrouteSite:'',mapsOnly:true
+  },
+  LA:{
+    name:'ANF-Laos',center:[18.2,103.8],zoom:6,basemap:'LA.pmtiles',terrain:'LA-terrain.pmtiles',
+    mapSite:'https://spidersqdn.github.io/MapData/',
+    terrainSite:'https://spidersqdn.github.io/TerrainData/',
+    enrouteSite:'',mapsOnly:true
+  },
+  KH:{
+    name:'ANF-Cambodia',center:[12.6,104.9],zoom:7,basemap:'KH.pmtiles',terrain:'KH-terrain.pmtiles',
+    mapSite:'https://spidersqdn.github.io/MapData/',
+    terrainSite:'https://spidersqdn.github.io/TerrainData/',
+    enrouteSite:'',mapsOnly:true
+  },
+  VN:{
+    name:'ANF-Vietnam',center:[16.2,107.8],zoom:5,basemap:'VN.pmtiles',terrain:'VN-terrain.pmtiles',
+    mapSite:'https://spidersqdn.github.io/MapData/',
+    terrainSite:'https://spidersqdn.github.io/TerrainData/',
+    enrouteSite:'',mapsOnly:true
   }
 };
-let packCodes=['TH','MY'], packCode='TH', visiblePackCodes=['TH'];
+const BUILTIN_PACK_CODES=Object.keys(COUNTRY_PACKS);
+let packCodes=[...BUILTIN_PACK_CODES], packCode='TH', visiblePackCodes=['TH'];
 try{
   const saved=JSON.parse(localStorage.getItem('fp-countries-v1')||'{}');
-  if(Array.isArray(saved.codes))packCodes=[...new Set(['TH','MY',...saved.codes.filter(c=>typeof c==='string'&&/^[A-Z]{2}$/.test(c))])];
+  if(Array.isArray(saved.codes))packCodes=[...new Set([...BUILTIN_PACK_CODES,...saved.codes.filter(c=>typeof c==='string'&&/^[A-Z]{2}$/.test(c))])];
   if(packCodes.includes(saved.active))packCode=saved.active;
   if(Array.isArray(saved.visible))visiblePackCodes=packCodes.filter(code=>saved.visible.includes(code));
   else visiblePackCodes=[packCode];
@@ -2025,7 +2050,9 @@ try{
 function packName(code){return COUNTRY_PACKS[code]?.name||'ANF-'+code;}
 function packMapSite(code){return COUNTRY_PACKS[code]?.mapSite||'';}
 function packTerrainSite(code){return COUNTRY_PACKS[code]?.terrainSite||packMapSite(code);}
-function packEnrouteSite(code){return COUNTRY_PACKS[code]?.enrouteSite||packMapSite(code);}
+function packEnrouteSite(code){return COUNTRY_PACKS[code]?.enrouteSite??packMapSite(code);}
+function packHasOnlineDatabase(code){return code==='TH'||!!COUNTRY_PACKS[code]?.databaseUrl;}
+function packMapsOnly(code){return COUNTRY_PACKS[code]?.mapsOnly===true;}
 function packTileSite(name,code){
   if(name==='enroute.pmtiles')return packEnrouteSite(code);
   if(name===COUNTRY_PACKS[code]?.terrain)return packTerrainSite(code);
@@ -2049,6 +2076,7 @@ function savePacks(codes,active,visible){
 var packSuffix=packCacheSuffix(packCode);
 var countryPack=packSettings(packCode);
 var localPack=!countryPack.mapSite, localChartsOnly=!packChartsSite(packCode);
+var localDatabaseOnly=!packHasOnlineDatabase(packCode);
 const MAP_SITE=packMapSite(packCode)||COUNTRY_PACKS.TH.mapSite;
 const visibleAirports=[];
 let packRefresh=0;
@@ -2062,7 +2090,7 @@ let extraEnroute=[];
 function setupCountries(){
   const select=document.getElementById('dataPackSelect');
   for(const code of packCodes)select.add(new Option(packName(code),code));
-  if(packCode!=='TH')document.getElementById('activePackVersion').textContent=packName(packCode)+(localPack?' • IMPORTED DATA — VERIFY AIP / NOTAM':' • REVIEW DATA — VERIFY AIP / NOTAM');
+  if(packCode!=='TH')document.getElementById('activePackVersion').textContent=packName(packCode)+(packMapsOnly(packCode)?' • MAP/TERRAIN ONLY — AIP NOT INCLUDED':localPack?' • IMPORTED DATA — VERIFY AIP / NOTAM':' • REVIEW DATA — VERIFY AIP / NOTAM');
   select.value=packCode;
   function activate(code){
     select.value=packCode;
@@ -12274,13 +12302,13 @@ async function loadCountryCharts(){
   cbRender();
   chartDbOfflineState();
 }
-function setupLocalFiles(onlyChart=false){
+function setupLocalFiles(kinds=['MAP','TERRAIN','ENROUTE','CHART']){
   const resources=[
     ['offlineDl','MAP',OFFLINE_CACHE,OFFLINE_MAP_URL],
     ['elevDl','TERRAIN',ELEV_CACHE,ELEV_URL],
     ['umapEnrBtn','ENROUTE',UMAP_CACHE,umapKey('aip-enroute'+packSuffix)],
     ['chartDbBtn','CHART',CHART_DB_CACHE]
-  ].filter(r=>!onlyChart||r[1]==='CHART');
+  ].filter(r=>kinds.includes(r[1]));
   for(const [id,kind,cacheName,path] of resources){
     const original=document.getElementById(id);
     original.hidden=true;
@@ -12347,7 +12375,7 @@ function setupLocalFiles(onlyChart=false){
   loadCountryCharts().catch(()=>{document.getElementById('chartDbInfo').textContent='เปิดพื้นที่เก็บไฟล์ไม่ได้';});
 }
 if(localPack)setupLocalFiles();
-else if(localChartsOnly)setupLocalFiles(true);
+else if(localChartsOnly)setupLocalFiles(packEnrouteSite(packCode)?['CHART']:['ENROUTE','CHART']);
 else loadCountryCharts().catch(()=>{});
 /* Country data is individually cacheable. Additional countries use user-supplied files. */
 const COUNTRY_DATA_CACHE='fp-country-data-v1';
@@ -12385,6 +12413,7 @@ async function fetchPackData(kind,code=packCode){
     const db=await packDbMemo[code];
     return validatePackData(kind,db?.[kind]);
   }
+  if(code!=='TH')throw Error('ยังไม่มี Database ออนไลน์ของ '+packName(code)+' · นำเข้าไฟล์จากเครื่อง');
   const urls=kind==='provinces'?provURLs:[packDataUrl('TH',kind)];
   for(const url of urls){
     try{
@@ -12416,7 +12445,7 @@ async function countryDatabase(code){
   return Promise.allSettled(DATABASE_PARTS.map(async kind=>{
     const cached=await storedPackResponse(code,kind).catch(()=>null);
     if(cached)return validatePackData(kind,await cached.json());
-    return (code==='TH'||COUNTRY_PACKS[code]?.databaseUrl)?fetchPackData(kind,code):null;
+    return packHasOnlineDatabase(code)?fetchPackData(kind,code):null;
   }));
 }
 function pickDatabaseFiles(){
@@ -12447,7 +12476,7 @@ async function importPackDatabase(){
   return data;
 }
 async function saveCountryDatabase(){
-  const data=localPack?await importPackDatabase():Object.fromEntries(
+  const data=localDatabaseOnly?await importPackDatabase():Object.fromEntries(
     await Promise.all(DATABASE_PARTS.map(async kind=>[kind,await fetchPackData(kind)]))
   );
   if(!data)return false;
@@ -12469,8 +12498,8 @@ async function renderPackDatabase(){
   const bytes=(await Promise.all(stored.map(async response=>(await response.blob()).size))).reduce((sum,n)=>sum+n,0);
   const size=bytes>=1048576?(bytes/1048576).toFixed(1)+' MB':Math.ceil(bytes/1024)+' KB';
   info.textContent=bundled||stored.length===DATABASE_PARTS.length?'✓ '+size:stored.length?'เก็บแล้ว '+stored.length+'/3 · '+size:'ยังไม่โหลด';
-  download.textContent=localPack?'Import':stored.length?'Update':'Download';
-  download.disabled=!('caches' in window)||(!localPack&&!navigator.onLine);
+  download.textContent=localDatabaseOnly?'Import':stored.length?'Update':'Download';
+  download.disabled=!('caches' in window)||(!localDatabaseOnly&&!navigator.onLine);
   del.disabled=!stored.length;
 }
 function setupCountryDatabase(){
@@ -12498,6 +12527,7 @@ function setupDownloadAllPack(){
   const fields=document.getElementById('packOfflineFiles');
   let running=false;
   row.hidden=localPack;
+  if(packMapsOnly(packCode))button.textContent='Download Map + Terrain';
   const update=()=>{button.disabled=running||!('caches' in window)||!navigator.onLine;};
   for(const event of ['online','offline'])window.addEventListener(event,update);
   update();
@@ -12520,7 +12550,7 @@ function setupDownloadAllPack(){
         syncChartAirportPicker();
         return chartDbOffline(entries,true);
       }]
-    ];
+    ].filter(([label])=>!packMapsOnly(packCode)||['OSM','TERRAIN'].includes(label));
     const failed=[];
     running=true;countryImports++;fields.disabled=true;update();
     try{
@@ -12529,7 +12559,7 @@ function setupDownloadAllPack(){
         try{if(!await download())failed.push(label);}
         catch(error){failed.push(label);}
       }
-      status.textContent=failed.length?'โหลดไม่สำเร็จ: '+failed.join(', '):'✓ ดาวน์โหลด Pack ครบแล้ว';
+      status.textContent=failed.length?'โหลดไม่สำเร็จ: '+failed.join(', '):packMapsOnly(packCode)?'✓ OSM + Terrain · ยังไม่รวม AIP':'✓ ดาวน์โหลด Pack ครบแล้ว';
     }finally{
       running=false;countryImports--;fields.disabled=false;update();
     }
