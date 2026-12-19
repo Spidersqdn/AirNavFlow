@@ -1997,23 +1997,28 @@ var topo=L.tileLayer('https://tile.opentopomap.org/{z}/{x}/{y}.png',{
 
 /* The offline selector manages one country at a time. The display selector enables multiple packs. */
 const DB_SITE='https://spidersqdn.github.io/DataBase/AirNavFlow/';
-const MAP_SITE='https://spidersqdn.github.io/AirNavFlow/map/';
 const COUNTRY_PACKS={
   TH:{
     name:'ANF-Thailand',center:[13.5,101],zoom:6,basemap:'thailand.pmtiles',terrain:'elevation.pmtiles',
+    mapSite:'https://spidersqdn.github.io/AirNavFlow/map/',
     places:'https://spidersqdn.github.io/DataBase/CoWork/places.json'
   },
-  MY:{name:'ANF-Malaysia',center:[4,109],zoom:5,basemap:'MY.pmtiles',terrain:'MY-terrain.pmtiles'}
+  MY:{
+    name:'ANF-Malaysia',center:[4,109],zoom:5,basemap:'MY.pmtiles',terrain:'MY-terrain.pmtiles',
+    mapSite:DB_SITE+'packs/MY/',
+    databaseUrl:DB_SITE+'packs/MY/database.review.json'
+  }
 };
-let packCodes=['TH'], packCode='TH', visiblePackCodes=['TH'];
+let packCodes=['TH','MY'], packCode='TH', visiblePackCodes=['TH'];
 try{
   const saved=JSON.parse(localStorage.getItem('fp-countries-v1')||'{}');
-  if(Array.isArray(saved.codes))packCodes=[...new Set(['TH',...saved.codes.filter(c=>typeof c==='string'&&/^[A-Z]{2}$/.test(c))])];
+  if(Array.isArray(saved.codes))packCodes=[...new Set(['TH','MY',...saved.codes.filter(c=>typeof c==='string'&&/^[A-Z]{2}$/.test(c))])];
   if(packCodes.includes(saved.active))packCode=saved.active;
   if(Array.isArray(saved.visible))visiblePackCodes=packCodes.filter(code=>saved.visible.includes(code));
   else visiblePackCodes=[packCode];
 }catch(e){}
 function packName(code){return COUNTRY_PACKS[code]?.name||'ANF-'+code;}
+function packMapSite(code){return COUNTRY_PACKS[code]?.mapSite||'';}
 function packSettings(code){
   if(code==='TH')return COUNTRY_PACKS.TH;
   const config=COUNTRY_PACKS[code]||{zoom:6,basemap:code+'.pmtiles',terrain:code+'-terrain.pmtiles'};
@@ -2028,8 +2033,10 @@ function packCacheSuffix(code){return code==='TH'?'':'-'+code;}
 function savePacks(codes,active,visible){
   localStorage.setItem('fp-countries-v1',JSON.stringify({codes,active,visible}));
 }
-var localPack=packCode!=='TH',packSuffix=packCacheSuffix(packCode);
+var packSuffix=packCacheSuffix(packCode);
 var countryPack=packSettings(packCode);
+var localPack=!countryPack.mapSite, localChartsOnly=packCode!=='TH';
+const MAP_SITE=packMapSite(packCode)||COUNTRY_PACKS.TH.mapSite;
 const visibleAirports=[];
 let packRefresh=0;
 let extraOSM=[];
@@ -2042,7 +2049,7 @@ let extraEnroute=[];
 function setupCountries(){
   const select=document.getElementById('dataPackSelect');
   for(const code of packCodes)select.add(new Option(packName(code),code));
-  if(packCode!=='TH')document.getElementById('activePackVersion').textContent=packName(packCode)+' • IMPORTED DATA — VERIFY AIP / NOTAM';
+  if(packCode!=='TH')document.getElementById('activePackVersion').textContent=packName(packCode)+(localPack?' • IMPORTED DATA — VERIFY AIP / NOTAM':' • REVIEW DATA — VERIFY AIP / NOTAM');
   select.value=packCode;
   function activate(code){
     select.value=packCode;
@@ -2071,20 +2078,22 @@ function setupCountries(){
 var chartDownloading=false, countryImports=0;
 setupCountries();
 var OFFLINE_MAP_URL='map/'+countryPack.basemap, OFFLINE_CACHE='fp-offline-map-v1'+packSuffix;
-/* Big map files live in a separate repo/site (Spidersqdn/DataBase, folder AirNavFlow/) so each app deploy stays small.
+/* Big map files live in a separate repo/site (Spidersqdn/DataBase or AirNavFlow/map/) so each app deploy stays small.
    OFFLINE_MAP_URL / ELEV_URL stay as the Cache Storage keys (already-downloaded maps keep working).
-   mapSrc() tries the map site first, then the old map/ folder of this site. */
+   mapSrc() tries the country's map site first, then the old map/ folder for TH. */
 var mapSrcMemo={};
 function mapSrc(name,code=packCode){
-  if(code!=='TH')return Promise.reject(new Error('เลือกไฟล์จากเครื่อง'));
-  if(mapSrcMemo[name])return mapSrcMemo[name];
+  var site=packMapSite(code);
+  if(!site)return Promise.reject(new Error('เลือกไฟล์จากเครื่อง'));
+  var key=code+':'+name;
+  if(mapSrcMemo[key])return mapSrcMemo[key];
   var local='map/'+name;
-  var p=fetch(MAP_SITE+name,{method:'HEAD',cache:'no-store'}).then(function(r){
-    if(r.ok)return MAP_SITE+name;
+  var p=fetch(site+name,{method:'HEAD',cache:'no-store'}).then(function(r){
+    if(r.ok)return site+name;
     throw 0;
-  }).catch(function(){return local;});
-  mapSrcMemo[name]=p;
-  p.then(function(u){if(u===local)setTimeout(function(){delete mapSrcMemo[name];},60000);});
+  }).catch(function(){return code==='TH'?local:site+name;});
+  mapSrcMemo[key]=p;
+  p.then(function(u){if(u===local)setTimeout(function(){delete mapSrcMemo[key];},60000);});
   return p;
 }
 var offlineBase=L.layerGroup(), offlinePM=null, offlineHeader=null, offlineMaxZ=12;
@@ -10819,7 +10828,7 @@ function acceptChartIndex(index){
 }
 try{acceptChartIndex(JSON.parse(localStorage.getItem('fp-charts-db-idx')));}catch(e){}
 function chartDbEntries(){
-  return localPack?localCharts:publicChartIndex(chartDbIdx).charts;
+  return (localPack||(typeof localChartsOnly==='boolean'&&localChartsOnly))?localCharts:publicChartIndex(chartDbIdx).charts;
 }
 function confidentialCharts(){
   return chartKey&&chartDbIdx?chartDbIdx.charts.filter(e=>e.u):[];
@@ -10833,7 +10842,7 @@ function mergePackCharts(imported,online){
   return imported.concat(online.filter(chart=>!importedSources.has(chart.f)));
 }
 function currentPackCharts(){
-  return localPack?localCharts:mergePackCharts(localCharts,chartDbEntries());
+  return (localPack||(typeof localChartsOnly==='boolean'&&localChartsOnly))?localCharts:mergePackCharts(localCharts,chartDbEntries());
 }
 function chartDbItems(){
   const own=visiblePackCodes.includes(packCode)?currentPackCharts():[];
@@ -10996,7 +11005,7 @@ chartAirportOptions.onchange=function(event){
   chartDbOfflineState();
 };
 function chartDbOfflineState(){
-  if(localPack){
+  if(localChartsOnly){
     document.getElementById('chartDbInfo').textContent=localCharts.length+' PDF';
     document.getElementById('chartDbDel').disabled=!localCharts.length;
     return;
@@ -11049,8 +11058,8 @@ function chartDbOffline(list=selectedOfflineCharts(chartDbEntries()),quiet=false
 document.getElementById('chartDbBtn').onclick=()=>chartDbOffline();
 document.getElementById('chartDbDel').onclick=function(){
   const selection=selectedOfflineCharts(currentPackCharts());
-  if(!('caches' in window)||chartDownloading||!confirm(localPack?'ลบชาร์ตออฟไลน์ของ '+packCode+' ทั้งหมด?':'ลบชาร์ตออฟไลน์ของสนามบินที่เลือก?'))return;
-  if(localPack){
+  if(!('caches' in window)||chartDownloading||!confirm(localChartsOnly?'ลบชาร์ตออฟไลน์ของ '+packCode+' ทั้งหมด?':'ลบชาร์ตออฟไลน์ของสนามบินที่เลือก?'))return;
+  if(localChartsOnly){
     caches.delete(CHART_DB_CACHE).then(loadCountryCharts).catch(()=>alert('ลบชาร์ตไม่ได้'));
     return;
   }
@@ -12204,13 +12213,13 @@ async function loadCountryCharts(){
   cbRender();
   chartDbOfflineState();
 }
-function setupLocalFiles(){
+function setupLocalFiles(onlyChart=false){
   const resources=[
     ['offlineDl','MAP',OFFLINE_CACHE,OFFLINE_MAP_URL],
     ['elevDl','TERRAIN',ELEV_CACHE,ELEV_URL],
     ['umapEnrBtn','ENROUTE',UMAP_CACHE,umapKey('aip-enroute'+packSuffix)],
     ['chartDbBtn','CHART',CHART_DB_CACHE]
-  ];
+  ].filter(r=>!onlyChart||r[1]==='CHART');
   for(const [id,kind,cacheName,path] of resources){
     const original=document.getElementById(id);
     original.hidden=true;
@@ -12277,6 +12286,7 @@ function setupLocalFiles(){
   loadCountryCharts().catch(()=>{document.getElementById('chartDbInfo').textContent='เปิดพื้นที่เก็บไฟล์ไม่ได้';});
 }
 if(localPack)setupLocalFiles();
+else if(localChartsOnly)setupLocalFiles(true);
 else loadCountryCharts().catch(()=>{});
 /* Country data is individually cacheable. Additional countries use user-supplied files. */
 const COUNTRY_DATA_CACHE='fp-country-data-v1';
@@ -12303,7 +12313,17 @@ function validatePackData(kind,data){
   }
   return data;
 }
-async function fetchPackData(kind){
+const packDbMemo={};
+async function fetchPackData(kind,code=packCode){
+  const dbUrl=COUNTRY_PACKS[code]?.databaseUrl;
+  if(dbUrl){
+    if(!packDbMemo[code])packDbMemo[code]=fetch(dbUrl,{cache:'no-cache'}).then(r=>{
+      if(!r.ok)throw Error('โหลดข้อมูล '+packName(code)+' ไม่สำเร็จ');
+      return r.json();
+    }).catch(e=>{delete packDbMemo[code];throw e;});
+    const db=await packDbMemo[code];
+    return validatePackData(kind,db?.[kind]);
+  }
   const urls=kind==='provinces'?provURLs:[packDataUrl('TH',kind)];
   for(const url of urls){
     try{
@@ -12335,7 +12355,7 @@ async function countryDatabase(code){
   return Promise.allSettled(DATABASE_PARTS.map(async kind=>{
     const cached=await storedPackResponse(code,kind).catch(()=>null);
     if(cached)return validatePackData(kind,await cached.json());
-    return code==='TH'?fetchPackData(kind):null;
+    return (code==='TH'||COUNTRY_PACKS[code]?.databaseUrl)?fetchPackData(kind,code):null;
   }));
 }
 function pickDatabaseFiles(){
@@ -12488,7 +12508,7 @@ async function countryStoredTiles(code,kind){
     const cached=await (await caches.open(cacheName)).match(key);
     if(cached)blob=await cached.blob();
   }
-  const source=blob?new pmtiles.FileSource(new File([blob],filename)):code==='TH'?await mapSrc(filename,'TH'):null;
+  const source=blob?new pmtiles.FileSource(new File([blob],filename)):packMapSite(code)?await mapSrc(filename,code):null;
   if(!source)return null;
   const pm=new pmtiles.PMTiles(source);
   return {pm,header:await pm.getHeader()};
