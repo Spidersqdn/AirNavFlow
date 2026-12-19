@@ -180,44 +180,114 @@ class AnfLetterFactory extends WatchUi.PickerFactory {
     }
 }
 
+class AnfPrefixFactory extends WatchUi.PickerFactory {
+    var mPrefixes as Array<String>;
+
+    function initialize(prefixes as Array<String>) {
+        PickerFactory.initialize();
+        mPrefixes = prefixes;
+    }
+
+    function getSize() as Number {
+        return mPrefixes.size();
+    }
+
+    function getValue(index as Number) as Object? {
+        return mPrefixes[index];
+    }
+
+    function getDrawable(index as Number, selected as Boolean) as Drawable? {
+        return new WatchUi.Text({
+            :text => mPrefixes[index],
+            :color => Graphics.COLOR_YELLOW,
+            :font => Graphics.FONT_MEDIUM,
+            :locX => WatchUi.LAYOUT_HALIGN_CENTER,
+            :locY => WatchUi.LAYOUT_VALIGN_CENTER
+        });
+    }
+}
+
+function anfIcaoPrefixes(v) as Array<String> {
+    var out = [] as Array<String>;
+    var aps = v.mAps as Array;
+    for (var i = 0; i < aps.size(); i++) {
+        var icao = aps[i][0] as String;
+        if (icao.length() >= 2) {
+            var p = icao.substring(0, 2);
+            if (out.indexOf(p) < 0) { out.add(p); }
+        }
+    }
+    if (out.size() > 0) { return out; }
+    if (v.mPackCode.equals("MY")) { return ["WM", "WB"]; }
+    if (v.mPackCode.equals("VN")) { return ["VV"]; }
+    if (v.mPackCode.equals("MM")) { return ["VY"]; }
+    if (v.mPackCode.equals("LA")) { return ["VL"]; }
+    if (v.mPackCode.equals("KH")) { return ["VD"]; }
+    return ["VT"];
+}
+
 function anfDirectIcaoPicker(v, forInfo as Boolean) as Void {
     var f = new AnfLetterFactory();
-    var vt = new WatchUi.Text({
-        :text => "VT",
-        :color => Graphics.COLOR_LT_GRAY,
-        :font => Graphics.FONT_MEDIUM,
-        :locX => WatchUi.LAYOUT_HALIGN_CENTER,
-        :locY => WatchUi.LAYOUT_VALIGN_CENTER
-    });
+    var prefixes = anfIcaoPrefixes(v);
+    var fixedPrefix = prefixes.size() == 1 ? prefixes[0] : null;
+    var firstWheel;
+    if (fixedPrefix != null) {
+        firstWheel = new WatchUi.Text({
+            :text => fixedPrefix,
+            :color => Graphics.COLOR_LT_GRAY,
+            :font => Graphics.FONT_MEDIUM,
+            :locX => WatchUi.LAYOUT_HALIGN_CENTER,
+            :locY => WatchUi.LAYOUT_VALIGN_CENTER
+        });
+    } else {
+        firstWheel = new AnfPrefixFactory(prefixes);
+    }
     var last = Application.Storage.getValue("directIcao");
-    var defs = [0, ICAO_CHARS.find("B"), ICAO_CHARS.find("D")];   // VT + BD
+    var defs = [0, ICAO_CHARS.find("B"), ICAO_CHARS.find("D")];
+    if (v.mAps.size() > 0) {
+        var first = v.mAps[0][0] as String;
+        if (first.length() == 4) {
+            var p0 = prefixes.indexOf(first.substring(0, 2));
+            var c1 = ICAO_CHARS.find(first.substring(2, 3));
+            var c2 = ICAO_CHARS.find(first.substring(3, 4));
+            if (p0 >= 0) { defs[0] = p0; }
+            if (c1 != null) { defs[1] = c1; }
+            if (c2 != null) { defs[2] = c2; }
+        }
+    }
     if (last instanceof String && last.length() == 4) {
-        var i1 = ICAO_CHARS.find(last.substring(2, 3));
-        var i2 = ICAO_CHARS.find(last.substring(3, 4));
-        if (i1 != null) { defs[1] = i1; }
-        if (i2 != null) { defs[2] = i2; }
+        var lp = prefixes.indexOf(last.substring(0, 2));
+        if (lp >= 0) {
+            defs[0] = lp;
+            var i1 = ICAO_CHARS.find(last.substring(2, 3));
+            var i2 = ICAO_CHARS.find(last.substring(3, 4));
+            if (i1 != null) { defs[1] = i1; }
+            if (i2 != null) { defs[2] = i2; }
+        }
     }
     var p = new WatchUi.Picker({
         :title => new WatchUi.Text({ :text => "AIRPORT ICAO", :color => Graphics.COLOR_WHITE,
                                      :locX => WatchUi.LAYOUT_HALIGN_CENTER, :locY => WatchUi.LAYOUT_VALIGN_BOTTOM }),
-        :pattern => [vt, f, f],
+        :pattern => [firstWheel, f, f],
         :defaults => defs
     });
-    WatchUi.pushView(p, new AnfIcaoDelegate(v, forInfo), WatchUi.SLIDE_UP);
+    WatchUi.pushView(p, new AnfIcaoDelegate(v, forInfo, fixedPrefix), WatchUi.SLIDE_UP);
 }
 
 class AnfIcaoDelegate extends WatchUi.PickerDelegate {
     var mV;
     var mForInfo as Boolean;
+    var mFixedPrefix as String or Null;
 
-    function initialize(v, forInfo as Boolean) {
+    function initialize(v, forInfo as Boolean, fixedPrefix as String or Null) {
         PickerDelegate.initialize();
         mV = v;
         mForInfo = forInfo;
+        mFixedPrefix = fixedPrefix;
     }
 
     function onAccept(values as Array) as Boolean {
-        var icao = "VT";
+        var icao = mFixedPrefix != null ? mFixedPrefix : "";
         for (var i = 0; i < values.size(); i++) {
             if (values[i] != null) { icao += values[i].toString(); }
         }

@@ -1,5 +1,7 @@
 <strings>
     <string id="AppName">AirNavFlow</string>
+    <string id="PackTitle">COUNTRY PACK</string>
+    <string id="PackPrompt">Country code (e.g. TH, MY, VN)</string>
     <string id="RouteTitle">ROUTE</string>
     <string id="RoutePrompt">Paste from AirNavFlow EXPORT GARMIN</string>
 </strings>

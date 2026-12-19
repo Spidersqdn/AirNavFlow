@@ -710,6 +710,9 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
             mV.mTrk.save();
         } else if (id == :reset) {
             mV.mTrk.reset();
+        } else if (id == :pack) {
+            anfPackMenu(mV);
+            return;
         } else if (id == :sync) {
             mV.sync();
         }
@@ -722,19 +725,21 @@ function anfMenu(v) {
     // SPD 14 DEC: NIGHT MODE first on every page
     m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
     if (v.mMode == 0) {
-        m.addItem(new WatchUi.MenuItem("GARMIN MAP", "Pan / Zoom", :garminMap, {}));
-        if (v.isTopoPanning()) {
-            m.addItem(new WatchUi.MenuItem("EXIT PAN", "back to GPS", :exitTopoPan, {}));
+        if (BM_ON) {
+            m.addItem(new WatchUi.MenuItem("GARMIN MAP", "Pan / Zoom", :garminMap, {}));
+            if (v.isTopoPanning()) {
+                m.addItem(new WatchUi.MenuItem("EXIT PAN", "back to GPS", :exitTopoPan, {}));
+            } else {
+                m.addItem(new WatchUi.MenuItem("PAN MAP", "BACK to exit", :panTopo, {}));
+            }
+            m.addItem(new WatchUi.MenuItem("ORIENTATION", v.mTrackUp ? "Track Up" : "North Up", :toggleOrient, {}));
+            if (LC_ON) {
+                m.addItem(new WatchUi.ToggleMenuItem("FOREST / WATER", "green + blue fill", :cover, gCover, {}));
+            }
+            m.addItem(new WatchUi.ToggleMenuItem("FLOWN TRACK", "show on MAP", :toggleRoute, v.mTrk.mRoute, {}));
         } else {
-            m.addItem(new WatchUi.MenuItem("PAN MAP", "BACK to exit", :panTopo, {}));
+            m.addItem(new WatchUi.MenuItem("PAN / ZOOM", "Garmin Map", :garminMap, {}));
         }
-        m.addItem(new WatchUi.MenuItem("ORIENTATION", v.mTrackUp ? "Track Up" : "North Up", :toggleOrient, {}));
-        if (LC_ON) {
-            m.addItem(new WatchUi.ToggleMenuItem("FOREST / WATER", "green + blue fill", :cover, gCover, {}));
-        }
-    }
-    if (v.mMode == 0) {
-        m.addItem(new WatchUi.ToggleMenuItem("FLOWN TRACK", "show on MAP", :toggleRoute, v.mTrk.mRoute, {}));
     }
     if (v.mMode == 3) {
         m.addItem(new WatchUi.MenuItem(v.mTrk.mOn ? "PAUSE REC" : "START REC", "track log", :toggleRec, {}));
@@ -753,13 +758,14 @@ function anfMenu(v) {
     var navPage = v.mMode == 3 || v.mMode == 4;   // SPD 14 DEC: no IMPORT ROUTE / SYNC DATA on TRACK and HSI
     if (!navPage) {
         m.addItem(new WatchUi.MenuItem("IMPORT ROUTE", "code from phone", :importCode, {}));
+        m.addItem(new WatchUi.MenuItem("PACK", v.packLabel(), :pack, {}));
     }
     if (v.mMode == 3) {
         m.addItem(new WatchUi.MenuItem("EXPORT", "save to Garmin Connect", :export, {}));
         m.addItem(new WatchUi.MenuItem("RESET", "clear track", :reset, {}));
     }
     if (!navPage) {
-        m.addItem(new WatchUi.MenuItem("SYNC DATA", "airports + airspace", :sync, {}));
+        m.addItem(new WatchUi.MenuItem("SYNC DATA", v.mPackCode + " airports + airspace", :sync, {}));
     }
     WatchUi.pushView(m, new AnfTrackMenuDelegate(v), WatchUi.SLIDE_UP);
 }

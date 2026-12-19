@@ -1,4 +1,7 @@
 <settings>
+    <setting propertyKey="@Properties.pack" title="@Strings.PackTitle" prompt="@Strings.PackPrompt">
+        <settingConfig type="alphaNumeric"/>
+    </setting>
     <setting propertyKey="@Properties.route" title="@Strings.RouteTitle" prompt="@Strings.RoutePrompt">
         <settingConfig type="alphaNumeric"/>
     </setting>

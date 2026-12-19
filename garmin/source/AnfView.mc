@@ -10,7 +10,6 @@ import Toybox.Time.Gregorian;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
-const ANF_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin-airports.json";
 const NM_R = 3440.065;
 const RANGES = [5, 10, 20, 40, 80];
 const N_NEAR = 10;
@@ -34,6 +33,10 @@ class AnfView extends WatchUi.View {
     var mAps = [];      // [icao, name, lat, lon, elev, [[key, value], ...]]
     var mAs = [];       // airspace [type, id, limits, C|S|P, data]
     var mStamp = null;  // data date
+    var mPackCode = "TH";
+    var mPackUrl = null;
+    var mPacks = null;
+    private var mSyncAfterIndex = false;
     var mStatus = "";
     var mLat = null;
     var mLon = null;
@@ -61,7 +64,7 @@ class AnfView extends WatchUi.View {
     var mPanLat = 0.0;  // TOPO MAP pan offset (deg)
     var mPanLon = 0.0;
     var mTopoPanMode = false;  // explicit PAN mode entered from Hold UP menu
-    var mTopoPanTool = 0;      // in PAN mode, START cycles UP/DOWN: 0 ZOOM, 1 UP/DN, 2 L/R
+    var mTopoPanTool = 0;      // in PAN mode, START cycles UP/DN: 0 ZOOM, 1 UP/DN, 2 L/R
     var mTopoDragging = false; // true while finger is dragging: skip heavy basemap until lift
     var mFixMs = null;         // System.getTimer() of the last usable GPS fix
     var mResumeAsked = false;
@@ -76,6 +79,8 @@ class AnfView extends WatchUi.View {
         View.initialize();
         mTrackUp = Application.Storage.getValue("trackUp") == true;
         mTrk = new AnfTrack();
+        loadPackState();
+        applyPackSetting();
         loadStore();
         mBattShowUntil = System.getTimer() + 5000;
         var b = System.getSystemStats().battery;
@@ -209,12 +214,121 @@ class AnfView extends WatchUi.View {
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    // ---------- data ----------
+    // ---------- country pack & data ----------
+    function loadPackState() as Void {
+        mPacks = anfLoadPacks();
+        var code = Application.Storage.getValue("packCode");
+        if (code instanceof String && code.length() >= 2) {
+            mPackCode = code.toUpper();
+        } else {
+            mPackCode = "TH";
+        }
+        var url = Application.Storage.getValue("packUrl");
+        mPackUrl = (url instanceof String && url.length() > 0) ? url : null;
+    }
+
+    function getPacks() as Array<Dictionary> {
+        if (mPacks == null || mPacks.size() == 0) {
+            mPacks = anfLoadPacks();
+        }
+        return mPacks as Array<Dictionary>;
+    }
+
+    function packLabel() as String {
+        if (mAps.size() > 0) {
+            return mPackCode + " · " + mAps.size().toString() + " AP";
+        }
+        return mPackCode + " · NO DATA";
+    }
+
+    function packCenter() as Array<Float> {
+        var c = Application.Storage.getValue("packCenter");
+        if (c instanceof Array && c.size() >= 2 && c[0] != null && c[1] != null) {
+            return [c[0].toFloat(), c[1].toFloat()];
+        }
+        var p = anfFindPack(getPacks(), mPackCode);
+        if (p != null && p["lat"] != null && p["lon"] != null) {
+            return [p["lat"].toFloat(), p["lon"].toFloat()];
+        }
+        if (mAps.size() > 0) {
+            var sLat = 0.0;
+            var sLon = 0.0;
+            for (var i = 0; i < mAps.size(); i++) {
+                sLat += mAps[i][2].toFloat();
+                sLon += mAps[i][3].toFloat();
+            }
+            return [sLat / mAps.size(), sLon / mAps.size()];
+        }
+        return [13.75, 100.50];
+    }
+
+    function activePackUrl() as String {
+        if (mPackUrl instanceof String && (mPackUrl as String).length() > 0) {
+            return mPackUrl as String;
+        }
+        return anfPackUrlForCode(getPacks(), mPackCode);
+    }
+
+    function selectPack(pack as Dictionary, doSync as Boolean) as Void {
+        var code = (pack["code"] as String).toUpper();
+        mPackCode = code;
+        mPackUrl = (pack["url"] instanceof String && (pack["url"] as String).length() > 0) ? (pack["url"] as String) : null;
+        Application.Storage.setValue("packCode", mPackCode);
+        if (mPackUrl != null) {
+            Application.Storage.setValue("packUrl", mPackUrl);
+        } else {
+            Application.Storage.deleteValue("packUrl");
+        }
+        if (pack["lat"] != null && pack["lon"] != null) {
+            Application.Storage.setValue("packCenter", [pack["lat"].toFloat(), pack["lon"].toFloat()]);
+        } else {
+            Application.Storage.deleteValue("packCenter");
+        }
+        if (doSync) {
+            sync();
+        } else {
+            WatchUi.requestUpdate();
+        }
+    }
+
+    // Read optional Garmin Connect Settings "pack" property (e.g. "TH", "MY", "VN").
+    // Returns true if the active pack code changed.
+    function applyPackSetting() as Boolean {
+        var raw = null;
+        try {
+            raw = Application.Properties.getValue("pack");
+        } catch (ex) {
+            return false;
+        }
+        if (!(raw instanceof String)) { return false; }
+        var code = raw.toUpper();
+        // Trim whitespace
+        var s = 0;
+        var e = code.length();
+        while (s < e && code.substring(s, s + 1).equals(" ")) { s += 1; }
+        while (e > s && code.substring(e - 1, e).equals(" ")) { e -= 1; }
+        code = code.substring(s, e);
+        if (code.length() < 2 || code.length() > 4 || code.equals(mPackCode)) {
+            return false;
+        }
+        var p = anfFindPack(getPacks(), code);
+        if (p != null) {
+            selectPack(p, false);
+        } else {
+            mPackCode = code;
+            mPackUrl = null;
+            Application.Storage.setValue("packCode", mPackCode);
+            Application.Storage.deleteValue("packUrl");
+            Application.Storage.deleteValue("packCenter");
+        }
+        return true;
+    }
+
     function loadStore() {
         var n = Application.Storage.getValue("n");
         mAps = [];
         if (n == null) {
-            mStatus = "NO DATA: hold UP to sync";
+            mStatus = mPackCode + ": hold UP to sync";
             return;
         }
         if (!(n instanceof Number)) { mStatus = "DATA ERR: sync again"; return; }
@@ -242,10 +356,77 @@ class AnfView extends WatchUi.View {
         mStamp = Application.Storage.getValue("v");
     }
 
-    function sync() {
-        mStatus = "SYNC...";
+    function fetchPackIndex(thenSync as Boolean) as Void {
+        mSyncAfterIndex = thenSync;
+        if (!thenSync) {
+            mStatus = "PACK LIST...";
+            WatchUi.requestUpdate();
+        }
+        Communications.makeWebRequest(ANF_INDEX_URL, null,
+            { :method => Communications.HTTP_REQUEST_METHOD_GET,
+              :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON },
+            method(:onPackIndex));
+    }
+
+    function onPackIndex(code as Number, data as Dictionary or String or Null) as Void {
+        var doSync = mSyncAfterIndex;
+        mSyncAfterIndex = false;
+        if (code == 200 && data instanceof Dictionary && data["packs"] instanceof Array) {
+            var raw = data["packs"] as Array;
+            var cleaned = [] as Array<Dictionary>;
+            for (var i = 0; i < raw.size(); i++) {
+                var item = raw[i];
+                if (item instanceof Dictionary && item["code"] instanceof String && item["url"] instanceof String) {
+                    var entry = {
+                        "code" => (item["code"] as String).toUpper(),
+                        "name" => item["name"] instanceof String ? item["name"] : item["code"],
+                        "url" => item["url"]
+                    } as Dictionary;
+                    if (item["lat"] != null && item["lon"] != null) {
+                        entry["lat"] = item["lat"].toFloat();
+                        entry["lon"] = item["lon"].toFloat();
+                    }
+                    cleaned.add(entry);
+                }
+            }
+            if (cleaned.size() > 0) {
+                mPacks = cleaned;
+                Application.Storage.setValue("packList", cleaned);
+                var active = anfFindPack(cleaned, mPackCode);
+                if (active != null) {
+                    mPackUrl = active["url"] as String;
+                    Application.Storage.setValue("packUrl", mPackUrl);
+                    if (active["lat"] != null && active["lon"] != null) {
+                        Application.Storage.setValue("packCenter", [active["lat"].toFloat(), active["lon"].toFloat()]);
+                    }
+                }
+                if (!doSync) {
+                    mStatus = cleaned.size().toString() + " PACKS";
+                    if (WatchUi has :showToast) { WatchUi.showToast(cleaned.size().toString() + " PACKS", {}); }
+                }
+            }
+        } else if (!doSync) {
+            mStatus = "INDEX ERR " + code;
+        }
+        if (doSync) {
+            syncActivePack();
+            return;
+        }
         WatchUi.requestUpdate();
-        Communications.makeWebRequest(ANF_URL, null,
+    }
+
+    function sync() {
+        mStatus = "SYNC " + mPackCode + "...";
+        WatchUi.requestUpdate();
+        if (mPackUrl == null && anfFindPack(getPacks(), mPackCode) == null) {
+            fetchPackIndex(true);
+            return;
+        }
+        syncActivePack();
+    }
+
+    function syncActivePack() as Void {
+        Communications.makeWebRequest(activePackUrl(), null,
             { :method => Communications.HTTP_REQUEST_METHOD_GET,
               :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON },
             method(:onData));
@@ -255,17 +436,24 @@ class AnfView extends WatchUi.View {
         try {
             onDataSafe(code, data);
         } catch (ex) {
-            mStatus = "SYNC ERR DATA";
+            mStatus = "SYNC " + mPackCode + " ERR";
             WatchUi.requestUpdate();
         }
     }
 
     function onDataSafe(code as Number, data as Dictionary or String or Null) as Void {
         if (code == 200 && data instanceof Dictionary && data["ap"] instanceof Array) {
-            var list = data["ap"];
+            var oldN = Application.Storage.getValue("n");
+            var oldNs = Application.Storage.getValue("ns");
+            var list = data["ap"] as Array;
             // one Storage key per airport keeps each value small
             for (var i = 0; i < list.size(); i++) {
                 Application.Storage.setValue("a" + i, list[i]);
+            }
+            if (oldN instanceof Number && oldN > list.size()) {
+                for (var i = list.size(); i < oldN; i++) {
+                    Application.Storage.deleteValue("a" + i);
+                }
             }
             Application.Storage.setValue("n", list.size());
             var asl = data["as"];
@@ -276,13 +464,30 @@ class AnfView extends WatchUi.View {
                 }
                 ns = asl.size();
             }
+            if (oldNs instanceof Number && oldNs > ns) {
+                for (var k = ns; k < oldNs; k++) {
+                    Application.Storage.deleteValue("s" + k);
+                }
+            }
             Application.Storage.setValue("ns", ns);
             Application.Storage.setValue("v", data["v"]);
+            Application.Storage.setValue("packCode", mPackCode);
             loadStore();
-            mStatus = "SYNC OK " + mAps.size() + " AD";
+            mPick = null;
+            mInfoIcao = null;
+            mNear = [];
+            if (mTrk != null) {
+                mTrk.mTrackAirport = null;
+                mTrk.mHsiAirport = null;
+            }
+            mStatus = packLabel();
+            if (WatchUi has :showToast) { WatchUi.showToast(mStatus, {}); }
             refreshMapOverlays();
+            if (!BM_ON && mGarminMap != null && mLat == null) {
+                mGarminMap.updateZoom();
+            }
         } else {
-            mStatus = "SYNC ERR " + code;
+            mStatus = "SYNC " + mPackCode + " ERR " + code;
         }
         WatchUi.requestUpdate();
     }
@@ -357,11 +562,20 @@ class AnfView extends WatchUi.View {
 
     // ---------- buttons ----------
     function activePage() as WatchUi.View {
+        if (!BM_ON && mMode == 0) {
+            if (mGarminMap == null) { mGarminMap = new AnfMap(self, false); }
+            return mGarminMap;
+        }
         return self;
     }
 
     function changePage(previous as WatchUi.View) as Void {
-        WatchUi.requestUpdate();
+        var next = activePage();
+        if (next != previous) {
+            WatchUi.switchToView(next, new AnfDelegate(self), WatchUi.SLIDE_IMMEDIATE);
+        } else {
+            WatchUi.requestUpdate();
+        }
     }
 
     function refreshMapOverlays() as Void {
@@ -369,11 +583,10 @@ class AnfView extends WatchUi.View {
     }
 
     // Open GARMIN MAP as a sub-view directly in native Pan/Zoom (MAP_MODE_BROWSE);
-    // BACK at ZOOM pops back to TOPO MAP.
+    // BACK at ZOOM pops back to MAP (TOPO MAP in .prg, GARMIN MAP preview in .iq).
     function openGarminMap() as Void {
         exitTopoPan();
-        if (mGarminMap == null) { mGarminMap = new AnfMap(self); }
-        WatchUi.pushView(mGarminMap, new AnfGarminMapDelegate(), WatchUi.SLIDE_UP);
+        WatchUi.pushView(new AnfMap(self, true), new AnfGarminMapDelegate(), WatchUi.SLIDE_UP);
     }
 
     function isTopoPanned() as Boolean {
@@ -381,11 +594,11 @@ class AnfView extends WatchUi.View {
     }
 
     function isTopoPanning() as Boolean {
-        return mMode == 0 && mTopoPanMode;
+        return BM_ON && mMode == 0 && mTopoPanMode;
     }
 
     function enterTopoPan() as Void {
-        if (mMode == 0) {
+        if (BM_ON && mMode == 0) {
             if (mLat == null) {
                 if (WatchUi has :showToast) { WatchUi.showToast("WAIT FOR GPS", {}); }
                 return;
@@ -444,6 +657,7 @@ class AnfView extends WatchUi.View {
     }
 
     function movePage(dir) {
+        var previous = activePage();
         mPick = null;
         mTopoPanMode = false;
         mPanLat = 0.0;
@@ -451,17 +665,19 @@ class AnfView extends WatchUi.View {
         if (mMode == 0) { mMode = dir > 0 ? 3 : 4; }
         else if (mMode == 3) { mMode = dir > 0 ? 4 : 0; }
         else if (mMode == 4) { mMode = dir > 0 ? 0 : 3; }
-        WatchUi.requestUpdate();
+        changePage(previous);
     }
 
     function showMap() {
+        var previous = activePage();
         mMode = 0;
-        WatchUi.requestUpdate();
+        changePage(previous);
     }
 
     function showTrack() {
+        var previous = activePage();
         mMode = 3;
-        WatchUi.requestUpdate();
+        changePage(previous);
     }
 
     function showNearest() {
@@ -565,6 +781,10 @@ class AnfView extends WatchUi.View {
             mRange = mRange + dir;
             if (mRange < 0) { mRange = 0; }
             if (mRange >= RANGES.size()) { mRange = RANGES.size() - 1; }
+            if (!BM_ON && mGarminMap != null) {
+                mGarminMap.updateZoom();
+                return;
+            }
         } else if (mMode == 1) {
             mSel = mSel + dir;
             if (mSel < 0) { mSel = 0; }
@@ -1098,7 +1318,10 @@ class AnfView extends WatchUi.View {
     function drawStatus(dc) {
         var t = mStatus;
         var old = dataOld();
-        if (t.equals("") && mStamp != null) { t = old ? "DATA OLD " + dataAgeDays() + "d: SYNC" : "DATA " + mStamp; }
+        if (t.equals("") && mStamp != null) {
+            t = old ? (mPackCode + " OLD " + dataAgeDays() + "d: SYNC") : packLabel();
+        }
+        if (t.equals("")) { return; }
         dc.setColor(nc(old ? Graphics.COLOR_ORANGE : Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
         dc.drawText(dc.getWidth() / 2, dc.getHeight() - 30, Graphics.FONT_XTINY, t, Graphics.TEXT_JUSTIFY_CENTER);
     }

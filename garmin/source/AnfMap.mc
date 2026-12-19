@@ -14,30 +14,35 @@ class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
     }
 }
 
-// Garmin draws the installed map in native Pan/Zoom (MAP_MODE_BROWSE) with aviation overlays.
+// Garmin draws the installed map in PREVIEW (primary MAP in garmin-iq) or native Pan/Zoom (MAP_MODE_BROWSE) with aviation overlays.
 class AnfMap extends WatchUi.MapTrackView {
     private var mFlight as AnfView;
+    private var mBrowse as Boolean;
     private var mShown = false;
     private var mAsLat = null;      // where the airspace dots were last built
     private var mAsLon = null;
     private const AS_MAX_DOTS = 200;   // memory/render budget for airspace boundary dots (safe with ActivityRecording)
     private const AS_NEAR_NM = 40.0;   // only airspace within this distance of own ship
 
-    function initialize(flight as AnfView) {
+    function initialize(flight as AnfView, browse as Boolean) {
         MapTrackView.initialize();
         mFlight = flight;
+        mBrowse = browse;
         var screen = System.getDeviceSettings();
         setScreenVisibleArea(0, 0, screen.screenWidth, screen.screenHeight);
-        // Center over Thailand until GPS fix is available.
-        updateArea(13.75, 100.50);
+        var center = mFlight.packCenter();
+        updateArea(center[0], center[1]);
     }
 
     function onShow() as Void {
         mShown = true;
-        setMapMode(WatchUi.MAP_MODE_BROWSE);
+        setMapMode(mBrowse ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
         refreshOverlays();
         if (mFlight.mLat != null) {
             updateArea(mFlight.mLat, mFlight.mLon);
+        } else {
+            var center = mFlight.packCenter();
+            updateArea(center[0], center[1]);
         }
     }
 
@@ -45,9 +50,22 @@ class AnfMap extends WatchUi.MapTrackView {
         mShown = false;
     }
 
+    function updateZoom() as Void {
+        if (mFlight.mLat != null) {
+            updateArea(mFlight.mLat, mFlight.mLon);
+        } else {
+            var center = mFlight.packCenter();
+            updateArea(center[0], center[1]);
+        }
+        WatchUi.requestUpdate();
+    }
+
     function onPosition() as Void {
         if (!mShown || mFlight.mLat == null) { return; }
-        // Do not call setMapVisibleArea while browsing (prevents fighting native pan/zoom & freezes).
+        // In PREVIEW mode (garmin-iq primary MAP) follow own ship; in BROWSE mode never fight native pan/zoom.
+        if (!mBrowse) {
+            updateArea(mFlight.mLat, mFlight.mLon);
+        }
         // Rebuild airspace dots after flying 8 NM from where they were built.
         if (mAsLat == null || nmBetween(mAsLat, mAsLon, mFlight.mLat, mFlight.mLon) > 8.0) {
             refreshOverlays();
@@ -102,8 +120,9 @@ class AnfMap extends WatchUi.MapTrackView {
     // MapView supports only ONE polyline (used by ROUTE), so airspace P/R/D boundaries are drawn as
     // small dot markers along each boundary: Garmin projects them, so they stay right while panning / zooming.
     private function addAirspaceDots(markers as Array) as Void {
-        var lat0 = mFlight.mLat != null ? mFlight.mLat : 13.75;
-        var lon0 = mFlight.mLon != null ? mFlight.mLon : 100.50;
+        var center = mFlight.packCenter();
+        var lat0 = mFlight.mLat != null ? mFlight.mLat : center[0];
+        var lon0 = mFlight.mLon != null ? mFlight.mLon : center[1];
         mAsLat = mFlight.mLat;
         mAsLon = mFlight.mLon;
         var all = mFlight.mAs as Array<Array>;
@@ -227,5 +246,22 @@ class AnfMap extends WatchUi.MapTrackView {
     function onUpdate(dc as Graphics.Dc) as Void {
         MapView.onUpdate(dc);
         mFlight.drawAlerts(dc);
+        if (!mBrowse) {
+            var t = mFlight.mStatus;
+            var old = mFlight.dataOld();
+            if (t.equals("") && mFlight.mStamp != null) {
+                t = old ? (mFlight.mPackCode + " OLD " + mFlight.dataAgeDays() + "d: SYNC") : mFlight.packLabel();
+            }
+            if (!t.equals("")) {
+                var w = dc.getWidth();
+                var h = dc.getHeight();
+                var tw = dc.getTextWidthInPixels(t, Graphics.FONT_XTINY) + 12;
+                var th = dc.getFontHeight(Graphics.FONT_XTINY) + 4;
+                dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+                dc.fillRectangle((w - tw) / 2, h - 32, tw, th);
+                dc.setColor(nc(old ? Graphics.COLOR_ORANGE : Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+                dc.drawText(w / 2, h - 30, Graphics.FONT_XTINY, t, Graphics.TEXT_JUSTIFY_CENTER);
+            }
+        }
     }
 }

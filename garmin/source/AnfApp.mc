@@ -71,16 +71,22 @@ class AnfApp extends Application.AppBase {
         }
     }
 
-    // ROUTE pasted in Garmin Connect > Connect IQ apps > AirNavFlow > Settings
+    // ROUTE / PACK updated in Garmin Connect > Connect IQ apps > AirNavFlow > Settings
     function onSettingsChanged() {
         if (mView != null) {
+            var packChanged = false;
             try {
                 mView.mTrk.loadRoute();
+                packChanged = mView.applyPackSetting();
                 mView.refreshMapOverlays();
             } catch (ex) {
-                mView.mStatus = "ROUTE ERR";
+                mView.mStatus = "SETTINGS ERR";
             }
-            WatchUi.requestUpdate();
+            if (packChanged) {
+                mView.sync();
+            } else {
+                WatchUi.requestUpdate();
+            }
         }
     }
 

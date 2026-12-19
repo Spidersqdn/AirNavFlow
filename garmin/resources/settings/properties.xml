@@ -1,3 +1,4 @@
 <properties>
     <property id="route" type="string"></property>
+    <property id="pack" type="string">TH</property>
 </properties>

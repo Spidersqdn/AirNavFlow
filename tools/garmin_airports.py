@@ -1,50 +1,76 @@
-"""Build data/garmin-airports.json for the Garmin watch app (garmin/).
+"""Build Garmin watch app data files at deploy (build-map-and-deploy.yml):
+- data/garmin-airports.json (legacy TH endpoint kept for existing .prg builds)
+- data/garmin/TH.json       (Thailand country pack in compact Garmin schema)
+- data/garmin/index.json    (catalogue of available country packs for multi-pack watch builds)
+
 Sources: Thailand pack JSON + data/AD.txt (freq/navaids) + data/RWY.txt.
-Run at deploy (build-map-and-deploy.yml). Output is compact: {"v": date, "ap": [[icao, name, lat, lon, elev, [[key, value], ...]], ...],
-"as": [[type P/R/D, id, limits, C|S|P, [lat, lon, rNM] | [lat, lon, rNM, brg1, brg2] | [lat, lon, lat, lon, ...]], ...]}"""
-import datetime, json, os, sys
+Compact pack schema:
+  {"v": date, "ap": [[icao, name, lat, lon, elev, [[key, value], ...]], ...],
+   "as": [[type P/R/D, id, limits, C|S|P, [lat, lon, rNM] | [lat, lon, rNM, brg1, brg2] | [lat, lon, ...]], ...]}
+"""
+import datetime
+import json
+import os
+import sys
 from pathlib import Path
 
+ANF_BASE = "https://spidersqdn.github.io/AirNavFlow/data/garmin"
+DB_PACKS_BASE = "https://spidersqdn.github.io/DataBase/AirNavFlow/packs"
+
+# Country packs published in Spidersqdn/DataBase (add VN, MM, LA, KH here as they launch).
+EXTERNAL_PACKS = [
+    {
+        "code": "MY",
+        "name": "Malaysia",
+        "url": f"{DB_PACKS_BASE}/MY/garmin.json",
+        "lat": 3.14,
+        "lon": 101.69,
+    },
+]
+
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-pack = Path(root, 'data', 'packs', 'TH')
-aps = json.loads((pack / 'airports.json').read_text(encoding='utf-8'))['airports']
-zones = json.loads((pack / 'airspace.json').read_text(encoding='utf-8'))['airspace']
+pack = Path(root, "data", "packs", "TH")
+aps = json.loads((pack / "airports.json").read_text(encoding="utf-8"))["airports"]
+zones = json.loads((pack / "airspace.json").read_text(encoding="utf-8"))["airspace"]
+
 
 def rows(name):
     out = []
-    for ln in open(os.path.join(root, 'data', name), encoding='utf-8'):
-        ln = ln.strip()
-        if ln and not ln.startswith('#'):
-            out.append([c.strip() for c in ln.split('|')])
+    with open(os.path.join(root, "data", name), encoding="utf-8") as fh:
+        for ln in fh:
+            ln = ln.strip()
+            if ln and not ln.startswith("#"):
+                out.append([c.strip() for c in ln.split("|")])
     return out
 
+
 info = {}
-for r in rows('AD.txt'):
-    if len(r) >= 3 and r[1].upper() != 'MORSE':
+for r in rows("AD.txt"):
+    if len(r) >= 3 and r[1].upper() != "MORSE":
         info.setdefault(r[0].upper(), []).append([r[1], r[2]])
 rwy = {}
-for r in rows('RWY.txt'):
+for r in rows("RWY.txt"):
     if len(r) >= 2:
         rwy.setdefault(r[0].upper(), []).append(r)
 for icao, ends in rwy.items():
     txt = []
     for i in range(0, len(ends) - 1, 2):
         a, b = ends[i], ends[i + 1]
-        txt.append(a[1] + '/' + b[1] + (' ' + a[3] if len(a) > 3 and a[3] else ''))
+        txt.append(a[1] + "/" + b[1] + (" " + a[3] if len(a) > 3 and a[3] else ""))
     if txt:
-        info.setdefault(icao, []).insert(0, ['RWY', ', '.join(txt)])
+        info.setdefault(icao, []).insert(0, ["RWY", ", ".join(txt)])
 
 # Keep the legacy Garmin P/R/D payload and endpoint for existing watch apps.
 asp = []
 for zone in zones:
-    head = [zone['type'], zone['id'], zone['limits']]
-    if zone['shape'] in ('circle', 'sector'):
-        data = [round(zone['lat'], 4), round(zone['lng'], 4), zone['radiusNM']]
-        if zone['shape'] == 'sector':
-            data.extend([zone.get('startBearing', 0), zone.get('endBearing', 360)])
-        asp.append(head + ['C' if zone['shape'] == 'circle' else 'S', data])
-    elif zone.get('points'):
-        asp.append(head + ['P', [round(value, 4) for point in zone['points'] for value in point[:2]]])
+    head = [zone["type"], zone["id"], zone["limits"]]
+    if zone["shape"] in ("circle", "sector"):
+        data = [round(zone["lat"], 4), round(zone["lng"], 4), zone["radiusNM"]]
+        if zone["shape"] == "sector":
+            data.extend([zone.get("startBearing", 0), zone.get("endBearing", 360)])
+        asp.append(head + ["C" if zone["shape"] == "circle" else "S", data])
+    elif zone.get("points"):
+        asp.append(head + ["P", [round(value, 4) for point in zone["points"] for value in point[:2]]])
 
 out, seen = [], set()
 for a in aps:
@@ -53,7 +79,35 @@ for a in aps:
         continue
     seen.add(icao)
     out.append([icao, a[2], round(float(a[4]), 5), round(float(a[5]), 5), int(a[6] or 0), info.get(icao, [])])
-dst = os.path.join(root, 'data', 'garmin-airports.json')
-json.dump({'v': datetime.date.today().isoformat(), 'ap': out, 'as': asp}, open(dst, 'w', encoding='utf-8'),
-          ensure_ascii=False, separators=(',', ':'))
-print('garmin-airports.json:', len(out), 'airports,', len(asp), 'airspaces,', os.path.getsize(dst), 'bytes', file=sys.stderr)
+
+today = datetime.date.today().isoformat()
+th_payload = {"v": today, "ap": out, "as": asp}
+th_json = json.dumps(th_payload, ensure_ascii=False, separators=(",", ":"))
+
+dst = Path(root, "data", "garmin-airports.json")
+dst.write_text(th_json, encoding="utf-8")
+
+garmin_dir = Path(root, "data", "garmin")
+garmin_dir.mkdir(parents=True, exist_ok=True)
+th_dst = garmin_dir / "TH.json"
+th_dst.write_text(th_json, encoding="utf-8")
+
+packs = [
+    {
+        "code": "TH",
+        "name": "Thailand",
+        "url": f"{ANF_BASE}/TH.json",
+        "lat": 13.75,
+        "lon": 100.5,
+    },
+    *EXTERNAL_PACKS,
+]
+index_dst = garmin_dir / "index.json"
+index_payload = {"v": today, "packs": packs}
+index_dst.write_text(json.dumps(index_payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+print(
+    f"garmin-airports.json & data/garmin/TH.json: {len(out)} airports, {len(asp)} airspaces, {dst.stat().st_size} bytes; "
+    f"index.json: {len(packs)} packs ({index_dst.stat().st_size} bytes)",
+    file=sys.stderr,
+)
