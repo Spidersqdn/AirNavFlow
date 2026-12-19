@@ -1,40 +1,117 @@
-# Publishes the app to GitHub Pages (small: ~2 MB).
-# The big offline files (thailand.pmtiles, elevation.pmtiles) are built and served by the
-# separate repo Spidersqdn/DataBase at https://spidersqdn.github.io/DataBase/AirNavFlow/
-# File name kept: notam-import.yml starts this workflow by name.
-# One-time setup: repo Settings > Pages > Source = "GitHub Actions".
+# Publishes AirNavFlow and ANF-Thailand offline map PMTiles (thailand.pmtiles,
+# elevation.pmtiles, enroute.pmtiles) to GitHub Pages.
+# PMTiles live in GitHub Release tag "thailand-maps" (never committed to Git).
+# Encrypted charts/ and poc/ remain in Spidersqdn/DataBase (same origin).
+# File name and workflow name kept: notam-import.yml / cowork-sync.yml trigger by name.
 name: Deploy app
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/build-map-and-deploy.yml'
+      - 'index.html'
+      - 'sw.js'
   push:
     branches: [main]
     paths-ignore: ["notam/inbox/**"] # handled by notam-import.yml
   workflow_dispatch:
+    inputs:
+      bootstrap_maps:
+        description: 'Copy/refresh Thailand PMTiles from DataBase Pages into thailand-maps release'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: airnavflow-pages-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
+  stage-release:
+    # Owner-controlled migration PR or explicit manual bootstrap.
+    # Never exposed to fork PRs; existing assets are preserved unless bootstrap_maps=true.
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'migrate-thailand-maps-to-airnavflow') || (github.event_name == 'workflow_dispatch' && inputs.bootstrap_maps)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: thailand-maps
+      SRC_BASE: https://spidersqdn.github.io/DataBase/AirNavFlow
+    steps:
+      - name: Stage byte-identical Thailand PMTiles into AirNavFlow release
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/th-src"
+          dst="$RUNNER_TEMP/th-dst"
+          mkdir -p "$src" "$dst"
+          if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target main --latest=false \
+              --title "ANF-Thailand Maps (OSM / Terrain / Enroute)" \
+              --notes "Byte-identical Thailand PMTiles migrated from DataBase Pages so DataBase has headroom for regional packs."
+          fi
+          existing=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' || true)
+          for name in thailand.pmtiles elevation.pmtiles enroute.pmtiles; do
+            if [ "${{ inputs.bootstrap_maps }}" != "true" ] && printf '%s\n' "$existing" | grep -Fxq "$name"; then
+              echo "$name already in $TAG release; skipping upload"
+              continue
+            fi
+            curl -fsSL --retry 3 --max-time 300 "$SRC_BASE/$name" -o "$src/$name"
+            test "$(head -c 7 "$src/$name")" = PMTiles
+            test "$(stat -c %s "$src/$name")" -gt 1000000
+            gh release upload "$TAG" "$src/$name" -R "$GITHUB_REPOSITORY" --clobber
+            gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$name" -D "$dst" --clobber
+            cmp "$src/$name" "$dst/$name"
+          done
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name): \(.size) bytes"' | tee -a "$GITHUB_STEP_SUMMARY"
+
   build:
+    needs: stage-release
+    if: always() && (needs.stage-release.result == 'success' || needs.stage-release.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
       - name: Airport data for the Garmin watch app (garmin/)
         run: python3 -I tools/garmin_airports.py
+      - name: Stage Thailand PMTiles from AirNavFlow release into map/
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p map
+          gh release download thailand-maps -R "$GITHUB_REPOSITORY" \
+            -p thailand.pmtiles -p elevation.pmtiles -p enroute.pmtiles -D map --clobber
+          python3 - <<'PY'
+          from pathlib import Path
+          expected = {'thailand.pmtiles': (1,), 'elevation.pmtiles': (2,), 'enroute.pmtiles': (2, 3, 4)}
+          for name, types in expected.items():
+              p = Path('map') / name
+              assert p.is_file() and p.stat().st_size > 1_000_000, f'Missing or tiny {name}'
+              h = p.read_bytes()[:127]
+              assert len(h) == 127 and h[:7] == b'PMTiles' and h[7] == 3 and h[99] in types, f'Invalid PMTiles header: {name}'
+          size = sum(p.stat().st_size for p in Path('.').rglob('*') if p.is_file() and '.git' not in p.parts)
+          print(f'Published AirNavFlow site bytes: {size} ({size / 1048576:.1f} MB)')
+          assert size < 900_000_000, 'Keep headroom under GitHub Pages 1 GB limit'
+          PY
+          du -sh map map/*.pmtiles | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: .
 
   deploy:
     needs: build
+    if: always() && needs.build.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -43,3 +120,20 @@ jobs:
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
         with:
           timeout: 1800000   # 30 min: large map files can take >10 min to sync to Pages
+      - name: Verify live Thailand PMTiles range delivery
+        run: |
+          set -euo pipefail
+          base=https://spidersqdn.github.io/AirNavFlow/map
+          for f in thailand.pmtiles elevation.pmtiles enroute.pmtiles; do
+            ok=false
+            for try in $(seq 1 10); do
+              code=$(curl -sSL --max-time 30 -D headers -H 'Range: bytes=0-126' -o header.pmtiles -w '%{http_code}' "$base/$f" || true)
+              if [ "$code" = 206 ] && [ "$(wc -c < header.pmtiles)" = 127 ] && [ "$(head -c 7 header.pmtiles)" = PMTiles ]; then
+                echo "$f: HTTP 206, PMTiles v3 OK" | tee -a "$GITHUB_STEP_SUMMARY"
+                ok=true
+                break
+              fi
+              sleep 15
+            done
+            test "$ok" = true
+          done

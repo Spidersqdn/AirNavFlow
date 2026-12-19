@@ -1996,7 +1996,8 @@ var topo=L.tileLayer('https://tile.opentopomap.org/{z}/{x}/{y}.png',{
 });
 
 /* The offline selector manages one country at a time. The display selector enables multiple packs. */
-const MAP_SITE='https://spidersqdn.github.io/DataBase/AirNavFlow/';
+const DB_SITE='https://spidersqdn.github.io/DataBase/AirNavFlow/';
+const MAP_SITE='https://spidersqdn.github.io/AirNavFlow/map/';
 const COUNTRY_PACKS={
   TH:{
     name:'ANF-Thailand',center:[13.5,101],zoom:6,basemap:'thailand.pmtiles',terrain:'elevation.pmtiles',
@@ -10805,7 +10806,7 @@ document.getElementById('importChartBtn').onclick=function(){
 /* ---- CHART: ชาร์ตในแอพ = charts in Spidersqdn/DataBase AirNavFlow/charts/, listed by charts/index.json
    (file, pages, page labels) on the DataBase site. Read online; "⬇ เก็บออฟไลน์" copies them into Cache Storage
    'fp-charts-db-v1'+packSuffix only when the user asks. Their georeference is saved like folder charts (key 'db:<file>'). */
-var CHART_DB_URL=MAP_SITE+'charts/', CHART_DB_CACHE='fp-charts-db-v1'+packSuffix, chartDbIdx=null;
+var CHART_DB_URL=DB_SITE+'charts/', CHART_DB_CACHE='fp-charts-db-v1'+packSuffix, chartDbIdx=null;
 function publicChartIndex(index){
   return {charts:index&&Array.isArray(index.charts)?index.charts.filter(function(e){
     return e&&typeof e.f==='string'&&!e.u;
@@ -12010,7 +12011,7 @@ function parseDataTxt(t){   /* "a | b | c" lines; # = comment */
   });
   return out;
 }
-var POC_SITE=MAP_SITE+'poc/';
+var POC_SITE=DB_SITE+'poc/';
 var POC_CACHE='fp-poc-enc-v1';
 function fetchPocTxt(file){
   if(!chartKey)return Promise.reject(new Error('locked'));
