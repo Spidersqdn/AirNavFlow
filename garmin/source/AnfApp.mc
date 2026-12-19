@@ -165,6 +165,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onSelect() {
+        if (mV.isGarminBrowsing()) { return false; }
         if (mV.isTopoPanning()) { mV.cycleTopoPan(); return true; }
         if (mV.mMode == 1) { mV.openAirport(mV.mSel); return true; }
         if (mV.mMode == 2) { return true; }
@@ -175,6 +176,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     // touch: PAN mode is entered from Hold UP; outside PAN mode swipe/START switch pages normally.
     // On TOPO MAP a tap on an airport / Wpt opens the info box in the lower third.
     function onTap(evt) {
+        if (mV.isGarminBrowsing()) { return false; }
         if (mV.isTopoPanning()) { return true; }
         var c = evt.getCoordinates();
         return mV.onTapAt(c[0], c[1]);
@@ -185,6 +187,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     var mTouchMs = -1000;
     var mSwipeMs = -1000;
     function onDrag(evt) {
+        if (mV.isGarminBrowsing()) { return false; }
         mTouchMs = System.getTimer();
         var c = evt.getCoordinates();
         var t = evt.getType();
@@ -228,6 +231,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onSwipe(evt) {
+        if (mV.isGarminBrowsing()) { return false; }
         mSwipeMs = System.getTimer();
         if (mV.isTopoPanning()) { return true; }
         var dir = evt.getDirection();
@@ -264,12 +268,14 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     // Return false so SWIPE_RIGHT is NOT swallowed as Back and reaches onSwipe() instead;
     // the physical BACK button (KEY_ESC / KEY_LAP) is handled in onKey() -> handleBack().
     function onBack() {
+        if (mV.exitGarminBrowse()) { return true; }
         return false;
     }
 
     // Physical BACK key only:
     // close INFO/NEAREST -> HSI goes to TRACK -> TRACK goes to MAP -> close pick / step back PAN -> EXIT APP? on MAP
     function handleBack() {
+        if (mV.exitGarminBrowse()) { return true; }
         if (mV.closeAirport() || mV.leaveNearest()) { return true; }
         if (mV.mMode == 4) { mV.showTrack(); return true; }
         if (mV.mMode != 0) { mV.showMap(); return true; }
@@ -287,6 +293,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             anfMenu(mV);
             return true;
         }
+        if (mV.isGarminBrowsing()) { return false; }
         if (key == WatchUi.KEY_DOWN || key == WatchUi.KEY_UP) {
             mV.step(key == WatchUi.KEY_DOWN ? 1 : -1);
             return true;

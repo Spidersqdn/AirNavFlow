@@ -5,12 +5,16 @@ import Toybox.Position;
 import Toybox.System;
 import Toybox.WatchUi;
 
-// Sub-view delegate for GARMIN MAP in native MAP_MODE_BROWSE:
-// leaves all keys & touch events to Garmin's native Pan/Zoom (START 3 modes, UP/DOWN zoom/pan,
-// touch drag, BACK steps back L/R -> UP/DN -> ZOOM -> pops back to MAP).
+// Sub-view delegate for GARMIN MAP in native MAP_MODE_BROWSE (.prg over TOPO MAP):
+// leaves pan/zoom keys & touch events to Garmin's native UI; BACK at ZOOM pops back to TOPO MAP.
 class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
     function initialize() {
         BehaviorDelegate.initialize();
+    }
+
+    function onBack() as Boolean {
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        return true;
     }
 }
 
@@ -37,6 +41,24 @@ class AnfMap extends WatchUi.MapTrackView {
             updateArea(center[0], center[1]);
         }
         refreshOverlays();
+    }
+
+    function isBrowse() as Boolean {
+        return mBrowse || getMapMode() == WatchUi.MAP_MODE_BROWSE;
+    }
+
+    function setBrowse(on as Boolean) as Void {
+        mBrowse = on;
+        setMapMode(on ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
+        if (!on) {
+            if (mFlight.mLat != null) {
+                updateArea(mFlight.mLat, mFlight.mLon);
+            } else {
+                var center = mFlight.packCenter();
+                updateArea(center[0], center[1]);
+            }
+        }
+        WatchUi.requestUpdate();
     }
 
     function onShow() as Void {
