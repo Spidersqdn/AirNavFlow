@@ -908,3 +908,36 @@ test('country downloads exclude encrypted entries and confidential charts requir
   assert.doesNotMatch(APP_JS, /loadRtaAirfields/);
   assert.equal(fs.existsSync(path.join(ROOT, 'data', 'สนามบิน ทบ.txt')), false);
 });
+
+test('country tile sites split MY while preserving TH and local pack archive keys', async () => {
+  const config = APP_JS.slice(APP_JS.indexOf('const ANF_SITE='), APP_JS.indexOf('let packCodes='));
+  const helpers = ['packMapSite','packTerrainSite','packEnrouteSite','packTileSite','packSettings','packCacheSuffix','mapSrc','packArchiveTargets'];
+  const requested = [];
+  const ctx = { packCode:'MY', mapSrcMemo:{}, localStorage:{getItem:()=>null},
+    fetch:async (url,options)=>{requested.push([url,options.method]);return {ok:true};},
+    UMAP_CACHE:'fp-user-maps-v1', COUNTRY_DATA_CACHE:'country-db',
+    umapKey:id=>'user-maps/'+id+'.pmtiles', packDataUrl:(code,kind)=>code+'/'+kind };
+  vm.runInNewContext(config+'\n'+helpers.map(name=>extractFunction(APP_JS,name)).join('\n'),ctx);
+  const base='https://spidersqdn.github.io/';
+  const db=base+'DataBase/AirNavFlow/packs/MY/';
+  for(const [code,name,url] of [
+    ['MY','MY.pmtiles',base+'MapData/MY.pmtiles'],
+    ['MY','MY-terrain.pmtiles',base+'TerrainData/MY-terrain.pmtiles'],
+    ['MY','enroute.pmtiles',db+'enroute.pmtiles'],
+    ['TH','thailand.pmtiles',base+'AirNavFlow/map/thailand.pmtiles'],
+    ['TH','elevation.pmtiles',base+'AirNavFlow/map/elevation.pmtiles'],
+    ['TH','enroute.pmtiles',base+'AirNavFlow/map/enroute.pmtiles'],
+  ]){
+    assert.equal(await ctx.mapSrc(name,code),url);
+    assert.deepEqual(requested.at(-1),[url,'HEAD']);
+  }
+  assert.equal(ctx.packTileSite('LA.pmtiles','LA'),'');
+  await assert.rejects(ctx.mapSrc('LA.pmtiles','LA'));
+  const keys=ctx.packArchiveTargets('MY');
+  assert.equal(keys.osm.join('|'),'fp-offline-map-v1-MY|map/MY.pmtiles');
+  assert.equal(keys.terrain.join('|'),'fp-offline-elev-v1-MY|map/MY-terrain.pmtiles');
+  assert.equal(keys.enroute.join('|'),'fp-user-maps-v1|user-maps/aip-enroute-MY.pmtiles');
+  for(const name of ['umapBuiltinOpen','umapBuiltinCopy','umapBuiltinCheck']){
+    assert.match(extractFunction(APP_JS,name),/packEnrouteSite\(m.code\|\|packCode\)/);
+  }
+});
