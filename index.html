@@ -2977,12 +2977,17 @@ function buildAirportPopup(a){
       return '<div class="ap-row">'+(r[0]?'<b>'+esc(r[0])+'</b>':'')+esc(r[1])+'</div>';
     }).join('');
   }
+  var rwys=(typeof RWY_INFO!=='undefined'&&RWY_INFO[a[0]])||[];
+  var rwyLine=rwys.length?'<br>RWY '+rwys.map(function(r){
+    return esc(r[0].id+'/'+r[1].id)+(r[0].dim?' ('+esc(r[0].dim)+' m)':'');
+  }).join(', '):'';
+  var loc=a[3]?(/[\u0E00-\u0E7F]/.test(a[3])?' จ.'+esc(a[3]):' · '+esc(a[3])):'';
   var detail='<div class="ap-wx">'+buildWxHtml(a,wxMem[a[0]]||null,true)+'</div>';
   if(comms.length)detail+='<div class="ap-sec">ความถี่ติดต่อ</div>'+rowsHtml(comms);
   if(navs.length)detail+='<div class="ap-sec">เครื่องช่วยเดินอากาศ</div>'+rowsHtml(navs);
   return '<div class="ap"><h4>'+esc(a[0])+(a[1]?' / '+esc(a[1]):'')+'</h4>'+
-    '<div>'+esc(a[2])+' จ.'+esc(a[3])+
-    (a[6]?'<br>AD Elev '+a[6]+' ft':'')+extra+'</div>'+
+    '<div>'+esc(a[2])+loc+
+    (a[6]!=null&&a[6]!==''?'<br>AD Elev '+a[6]+' ft':'')+rwyLine+extra+'</div>'+
     '<div class="ap-info">'+detail+'</div>'+
     '<button type="button" class="ap-add-btn">Add ROUTE</button></div>';
 }
