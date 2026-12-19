@@ -286,7 +286,21 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Handle physical keys here so mapped swipes can reach onSwipe.
+    // Short-press UP / DOWN handled via BehaviorDelegate page callbacks so Hold UP (onMenu)
+    // is cleanly separated from short-press UP (zoom) by Garmin firmware.
+    function onPreviousPage() as Boolean {
+        if (mV.isGarminBrowsing()) { return false; }
+        mV.step(-1);
+        return true;
+    }
+
+    function onNextPage() as Boolean {
+        if (mV.isGarminBrowsing()) { return false; }
+        mV.step(1);
+        return true;
+    }
+
+    // Handle physical MENU and BACK keys here so mapped swipes can reach onSwipe.
     function onKey(evt) {
         var key = evt.getKey();
         if (key == WatchUi.KEY_MENU) {
@@ -294,10 +308,6 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             return true;
         }
         if (mV.isGarminBrowsing()) { return false; }
-        if (key == WatchUi.KEY_DOWN || key == WatchUi.KEY_UP) {
-            mV.step(key == WatchUi.KEY_DOWN ? 1 : -1);
-            return true;
-        }
         if (key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP) {
             // On fenix 7, SWIPE_RIGHT can arrive as a synthetic KEY_ESC right after onDrag:
             // never exit PAN or trigger EXIT APP? from a touch swipe; cycle page instead.
@@ -314,7 +324,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return false;
     }
 
-    // hold UP (MENU) on any page: NIGHT MODE, SYNC DATA (+ EXPORT / RESET on the TRACK page)
+    // hold UP (MENU) on any page: NIGHT MODE, BRIGHTNESS, PACK, SYNC DATA (+ EXPORT / RESET on TRACK)
     function onMenu() {
         anfMenu(mV);
         return true;

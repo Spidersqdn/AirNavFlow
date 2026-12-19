@@ -102,7 +102,9 @@ class AnfView extends WatchUi.View {
             }
             mBattStep = step;
         }
-        if (mMode == 0 || mMode == 3 || mMode == 4) {
+        // Do not force 1 Hz redraws on GARMIN MAP (MapTrackView): redrawing TopoActive + markers
+        // every second makes the UI sluggish and blocks button input.
+        if (mMode == 3 || mMode == 4 || (mMode == 0 && BM_ON)) {
             WatchUi.requestUpdate();
         }
     }
@@ -520,7 +522,9 @@ class AnfView extends WatchUi.View {
         }
         mTrk.onPos(info, mLat, mLon, mGsKt);
         if (mGarminMap != null) { mGarminMap.onPosition(); }
-        WatchUi.requestUpdate();
+        if (mMode != 0 || BM_ON) {
+            WatchUi.requestUpdate();
+        }
     }
 
     // [nm, bearing deg true] from (lat1, lon1) to (lat2, lon2)

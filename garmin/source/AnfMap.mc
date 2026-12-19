@@ -23,9 +23,13 @@ class AnfMap extends WatchUi.MapTrackView {
     private var mFlight as AnfView;
     private var mBrowse as Boolean;
     private var mShown = false;
+    private var mDirty = true;      // rebuild markers only when data/route changes or aircraft moves > 10 NM
     private var mAsLat = null;      // where the airspace dots were last built
     private var mAsLon = null;
-    private const AS_MAX_DOTS = 320;   // memory/render budget for dense airspace boundary dots
+    private var mViewLat = null;    // where setMapVisibleArea was last centered
+    private var mViewLon = null;
+    private const AS_MAX_DOTS = 180;   // balanced marker budget for snappy fenix 7 MIP rendering
+    private const AS_NEAR_NM = 25.0;   // tight local radius so nearby P/R/D boundaries stay dense
 
     function initialize(flight as AnfView, browse as Boolean) {
         MapTrackView.initialize();
@@ -71,13 +75,16 @@ class AnfMap extends WatchUi.MapTrackView {
             var center = mFlight.packCenter();
             updateArea(center[0], center[1]);
         }
-        refreshOverlays();
+        if (mDirty) {
+            refreshOverlays();
+        }
     }
 
     function onHide() as Void {
         mShown = false;
     }
 
+    // Zoom changes only the visible bounding box; Garmin re-projects existing markers natively (instant).
     function updateZoom() as Void {
         if (mFlight.mLat != null) {
             updateArea(mFlight.mLat, mFlight.mLon);
@@ -85,23 +92,24 @@ class AnfMap extends WatchUi.MapTrackView {
             var center = mFlight.packCenter();
             updateArea(center[0], center[1]);
         }
-        refreshOverlays();
         WatchUi.requestUpdate();
     }
 
     function onPosition() as Void {
         if (!mShown || mFlight.mLat == null) { return; }
-        // In PREVIEW mode (garmin-iq primary MAP) follow own ship; in BROWSE mode never fight native pan/zoom.
-        if (!mBrowse) {
+        // In PREVIEW mode re-center only after moving > 0.15 NM (avoids 1 Hz full-map redraws when stationary).
+        if (!mBrowse && (mViewLat == null || nmBetween(mViewLat, mViewLon, mFlight.mLat, mFlight.mLon) > 0.15)) {
             updateArea(mFlight.mLat, mFlight.mLon);
         }
-        // Rebuild airspace dots after flying 5 NM from where they were built.
-        if (mAsLat == null || nmBetween(mAsLat, mAsLon, mFlight.mLat, mFlight.mLon) > 5.0) {
+        // Rebuild local airspace dots only after flying 10 NM from where they were built.
+        if (mAsLat == null || nmBetween(mAsLat, mAsLon, mFlight.mLat, mFlight.mLon) > 10.0) {
             refreshOverlays();
         }
     }
 
     private function updateArea(lat as Numeric, lon as Numeric) as Void {
+        mViewLat = lat;
+        mViewLon = lon;
         var span = RANGES[mFlight.mRange] / 60.0;
         var cosLat = Math.cos(Math.toRadians(lat));
         var lonSpan = span / (cosLat < 0.1 ? 0.1 : cosLat);
@@ -112,6 +120,7 @@ class AnfMap extends WatchUi.MapTrackView {
     }
 
     function refreshOverlays() as Void {
+        mDirty = false;
         clear();
         var markers = [];
         var airports = mFlight.mAps as Array<Array>;
@@ -152,16 +161,13 @@ class AnfMap extends WatchUi.MapTrackView {
         var lon0 = mFlight.mLon != null ? mFlight.mLon : center[1];
         mAsLat = mFlight.mLat;
         mAsLon = mFlight.mLon;
-        var rng = RANGES[mFlight.mRange].toFloat();
-        var nearNm = rng * 1.3 + 10.0;
-        if (nearNm > 45.0) { nearNm = 45.0; }
         var all = mFlight.mAs as Array<Array>;
         var near = [];
         var total = 0.0;
         for (var i = 0; i < all.size(); i++) {
             var z = all[i];
             var d = z[4] as Array<Numeric>;
-            if (nmBetween(lat0, lon0, d[0], d[1]) > nearNm) { continue; }
+            if (nmBetween(lat0, lon0, d[0], d[1]) > AS_NEAR_NM) { continue; }
             var pts = boundary(z[3], d);
             var per = 0.0;
             for (var j = 1; j < pts.size(); j++) { per += nmBetween(pts[j - 1][0], pts[j - 1][1], pts[j][0], pts[j][1]); }
@@ -169,11 +175,8 @@ class AnfMap extends WatchUi.MapTrackView {
             total += per;
         }
         if (near.size() == 0) { return; }
-        var minStep = rng * 0.022;
-        if (minStep < 0.25) { minStep = 0.25; }
-        if (minStep > 0.9) { minStep = 0.9; }
         var step = total / AS_MAX_DOTS;
-        if (step < minStep) { step = minStep; }
+        if (step < 0.45) { step = 0.45; }
         for (var a = 0; a < near.size(); a++) {
             var z = near[a][0];
             var pts = near[a][1] as Array<Array>;
