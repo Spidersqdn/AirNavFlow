@@ -2060,12 +2060,12 @@ function setupCountries(){
     if(!confirm('เปลี่ยนเป็น '+packName(code)+' และโหลดแอปใหม่?'))return;
     try{
       const codes=[...new Set([...packCodes,code])];
-      const visible=packCodes.includes(code)?visiblePackCodes:[...visiblePackCodes,code];
+      const visible=[...new Set([...visiblePackCodes,code])];
       savePacks(codes,code,visible);
-      location.reload();
+      setTimeout(()=>location.reload(),80);
     }catch(e){alert('บันทึกประเทศไม่ได้');}
   }
-  select.onchange=()=>activate(select.value);
+  select.onchange=()=>{const next=select.value;select.blur();setTimeout(()=>activate(next),50);};
   document.getElementById('addPack').onclick=()=>document.getElementById('packArchiveFile').click();
   document.getElementById('addPackManual').onclick=function(){
     const entry=prompt('รหัสประเทศ 2 ตัว เช่น LA หรือ MY · เพิ่มไฟล์ของประเทศนี้จากเครื่อง');
@@ -3057,7 +3057,7 @@ function drawPackAirspace(a){
 
   layer.bindPopup(
     '<div class="airspace-popup">'+
-    '<h4 style="color:'+a.color+'"><b>'+esc(a.displayId||a.id)+'</b> '+esc(a.name)+'</h4>'+
+    '<h4 style="color:'+a.color+'"><b>'+esc(a.displayId||a.id)+'</b> '+esc(a.name||'')+'</h4>'+
     '<div><b>Vertical:</b> '+esc(a.limits)+'<br><b>Activity:</b> '+esc(a.activity||'Refer AIP / NOTAM')+'</div>'+
     '<pre>'+esc(a.desc||'')+(a.geometryNote?'\nGeometry note: '+esc(a.geometryNote):'')+'</pre></div>'
   );
@@ -11779,6 +11779,7 @@ function placesPrep(j){
   return placesIdx;
 }
 function loadPlaces(){
+  if(!PLACES_URL)return Promise.resolve(null);
   if(placesIdx)return Promise.resolve(placesIdx);
   if(placesLoading)return placesLoading;
   placesLoading=(('caches' in window)?caches.open(PLACES_CACHE).then(function(c){return c.match(PLACES_URL);}):Promise.resolve(null))
@@ -11791,7 +11792,7 @@ function loadPlaces(){
   return placesLoading;
 }
 function savePlaces(){
-  if(!('caches' in window)||!navigator.onLine)return Promise.resolve(false);
+  if(!PLACES_URL||!('caches' in window)||!navigator.onLine)return Promise.resolve(false);
   return fetch(PLACES_URL,{cache:'no-store'}).then(function(r){
     if(!r.ok)throw new Error('HTTP '+r.status);
     return r.clone().json().then(function(j){
@@ -11868,7 +11869,7 @@ function initOfflineMap(){
   useStoredOfflineMap().then(function(stored){
     if(stored){
       map.removeLayer(sat);offlineBase.addTo(map);
-      if(localPack)return;
+      if(localPack||!PLACES_URL)return;
       /* map downloaded before the place index existed: fetch the small index once */
       caches.open(PLACES_CACHE).then(function(c){return c.match(PLACES_URL);}).then(function(r){
         if(r)return loadPlaces().then(function(){renderOfflineInfo();});
