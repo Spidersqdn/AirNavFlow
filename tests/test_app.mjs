@@ -195,6 +195,10 @@ test('PWA manifest, service worker assets, and CONTEXT.md length', () => {
     if (/^https?:\/\//i.test(ref)) continue;
     assert.ok(fs.existsSync(path.join(ROOT, ref)), `missing local asset referenced in index.html: ${ref}`);
   }
+  // iOS Safari ignores data: URIs for apple-touch-icon; verify real local icon files exist
+  const touchIcon = HTML.match(/<link[^>]+rel="apple-touch-icon"[^>]+href="([^"]+)"/i);
+  assert.ok(touchIcon && !/^data:/i.test(touchIcon[1]), 'apple-touch-icon must reference a real icon file, not a data URI');
+  assert.ok(fs.existsSync(path.join(ROOT, touchIcon[1])), `missing apple-touch-icon: ${touchIcon[1]}`);
   const ctxLines = fs.readFileSync(path.join(ROOT, 'CONTEXT.md'), 'utf8').trimEnd().split('\n').length;
   assert.ok(ctxLines <= 200, `CONTEXT.md exceeds 200 lines (${ctxLines})`);
 });
