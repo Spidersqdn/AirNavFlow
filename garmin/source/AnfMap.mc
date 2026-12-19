@@ -7,7 +7,7 @@ import Toybox.WatchUi;
 
 // Sub-view delegate for GARMIN MAP in native MAP_MODE_BROWSE:
 // leaves all keys & touch events to Garmin's native Pan/Zoom (START 3 modes, UP/DOWN zoom/pan,
-// touch drag, BACK steps back L/R -> UP/DN -> ZOOM -> pops back to TOPO MAP).
+// touch drag, BACK steps back L/R -> UP/DN -> ZOOM -> pops back to MAP).
 class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
     function initialize() {
         BehaviorDelegate.initialize();
@@ -21,8 +21,7 @@ class AnfMap extends WatchUi.MapTrackView {
     private var mShown = false;
     private var mAsLat = null;      // where the airspace dots were last built
     private var mAsLon = null;
-    private const AS_MAX_DOTS = 200;   // memory/render budget for airspace boundary dots (safe with ActivityRecording)
-    private const AS_NEAR_NM = 40.0;   // only airspace within this distance of own ship
+    private const AS_MAX_DOTS = 320;   // memory/render budget for dense airspace boundary dots
 
     function initialize(flight as AnfView, browse as Boolean) {
         MapTrackView.initialize();
@@ -30,20 +29,27 @@ class AnfMap extends WatchUi.MapTrackView {
         mBrowse = browse;
         var screen = System.getDeviceSettings();
         setScreenVisibleArea(0, 0, screen.screenWidth, screen.screenHeight);
-        var center = mFlight.packCenter();
-        updateArea(center[0], center[1]);
-    }
-
-    function onShow() as Void {
-        mShown = true;
         setMapMode(mBrowse ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
-        refreshOverlays();
         if (mFlight.mLat != null) {
             updateArea(mFlight.mLat, mFlight.mLon);
         } else {
             var center = mFlight.packCenter();
             updateArea(center[0], center[1]);
         }
+        refreshOverlays();
+    }
+
+    function onShow() as Void {
+        mShown = true;
+        applyBright();
+        setMapMode(mBrowse ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
+        if (mFlight.mLat != null) {
+            updateArea(mFlight.mLat, mFlight.mLon);
+        } else {
+            var center = mFlight.packCenter();
+            updateArea(center[0], center[1]);
+        }
+        refreshOverlays();
     }
 
     function onHide() as Void {
@@ -57,6 +63,7 @@ class AnfMap extends WatchUi.MapTrackView {
             var center = mFlight.packCenter();
             updateArea(center[0], center[1]);
         }
+        refreshOverlays();
         WatchUi.requestUpdate();
     }
 
@@ -66,8 +73,8 @@ class AnfMap extends WatchUi.MapTrackView {
         if (!mBrowse) {
             updateArea(mFlight.mLat, mFlight.mLon);
         }
-        // Rebuild airspace dots after flying 8 NM from where they were built.
-        if (mAsLat == null || nmBetween(mAsLat, mAsLon, mFlight.mLat, mFlight.mLon) > 8.0) {
+        // Rebuild airspace dots after flying 5 NM from where they were built.
+        if (mAsLat == null || nmBetween(mAsLat, mAsLon, mFlight.mLat, mFlight.mLon) > 5.0) {
             refreshOverlays();
         }
     }
@@ -83,8 +90,6 @@ class AnfMap extends WatchUi.MapTrackView {
     }
 
     function refreshOverlays() as Void {
-        if (!mShown) { return; }
-
         clear();
         var markers = [];
         var airports = mFlight.mAps as Array<Array>;
@@ -118,20 +123,23 @@ class AnfMap extends WatchUi.MapTrackView {
     }
 
     // MapView supports only ONE polyline (used by ROUTE), so airspace P/R/D boundaries are drawn as
-    // small dot markers along each boundary: Garmin projects them, so they stay right while panning / zooming.
+    // dense dot markers along each boundary: Garmin projects them, so they stay right while panning / zooming.
     private function addAirspaceDots(markers as Array) as Void {
         var center = mFlight.packCenter();
         var lat0 = mFlight.mLat != null ? mFlight.mLat : center[0];
         var lon0 = mFlight.mLon != null ? mFlight.mLon : center[1];
         mAsLat = mFlight.mLat;
         mAsLon = mFlight.mLon;
+        var rng = RANGES[mFlight.mRange].toFloat();
+        var nearNm = rng * 1.3 + 10.0;
+        if (nearNm > 45.0) { nearNm = 45.0; }
         var all = mFlight.mAs as Array<Array>;
         var near = [];
         var total = 0.0;
         for (var i = 0; i < all.size(); i++) {
             var z = all[i];
             var d = z[4] as Array<Numeric>;
-            if (nmBetween(lat0, lon0, d[0], d[1]) > AS_NEAR_NM + 30.0) { continue; }
+            if (nmBetween(lat0, lon0, d[0], d[1]) > nearNm) { continue; }
             var pts = boundary(z[3], d);
             var per = 0.0;
             for (var j = 1; j < pts.size(); j++) { per += nmBetween(pts[j - 1][0], pts[j - 1][1], pts[j][0], pts[j][1]); }
@@ -139,14 +147,17 @@ class AnfMap extends WatchUi.MapTrackView {
             total += per;
         }
         if (near.size() == 0) { return; }
+        var minStep = rng * 0.022;
+        if (minStep < 0.25) { minStep = 0.25; }
+        if (minStep > 0.9) { minStep = 0.9; }
         var step = total / AS_MAX_DOTS;
-        if (step < 0.8) { step = 0.8; }
+        if (step < minStep) { step = minStep; }
         for (var a = 0; a < near.size(); a++) {
             var z = near[a][0];
             var pts = near[a][1] as Array<Array>;
             var icon = asIcon(z[0]);
             var lab = new WatchUi.MapMarker(location(pts[0][0], pts[0][1]));
-            lab.setIcon(icon, 2, 2);
+            lab.setIcon(icon, 3, 3);
             lab.setLabel(z[1]);
             markers.add(lab);
             var carry = 0.0;
@@ -158,7 +169,7 @@ class AnfMap extends WatchUi.MapTrackView {
                 while (t <= seg) {
                     var f = t / seg;
                     var dot = new WatchUi.MapMarker(location(la + (pts[j][0] - la) * f, lo + (pts[j][1] - lo) * f));
-                    dot.setIcon(icon, 2, 2);
+                    dot.setIcon(icon, 3, 3);
                     markers.add(dot);
                     t += step;
                 }
@@ -167,8 +178,16 @@ class AnfMap extends WatchUi.MapTrackView {
         }
     }
 
-    private var mIcons = null;   // dot bitmaps P / R / D, loaded once
+    private var mIcons = null;    // dot bitmaps P / R / D, loaded once
     private var mWptIcons = null; // route / off-route Wpt bitmaps, loaded once
+    private var mApIcon = null;   // VFR purple airplane airport bitmap, loaded once
+
+    private function apIcon() {
+        if (mApIcon == null) {
+            mApIcon = WatchUi.loadResource(Rez.Drawables.ApSym);
+        }
+        return mApIcon;
+    }
 
     private function wptIcon(kind as Number) {
         if (mWptIcons == null) {
@@ -235,9 +254,10 @@ class AnfMap extends WatchUi.MapTrackView {
         return pin;
     }
 
+    // Airport symbol matching .prg VFR chart (white disc, purple ring, purple airplane)
     private function marker(label as String, lat as Numeric, lon as Numeric) as WatchUi.MapMarker {
         var pin = new WatchUi.MapMarker(location(lat, lon));
-        pin.setIcon(WatchUi.MAP_MARKER_ICON_PIN, 0, 0);
+        pin.setIcon(apIcon(), 10, 10);
         pin.setLabel(label);
         return pin;
     }
@@ -246,22 +266,5 @@ class AnfMap extends WatchUi.MapTrackView {
     function onUpdate(dc as Graphics.Dc) as Void {
         MapView.onUpdate(dc);
         mFlight.drawAlerts(dc);
-        if (!mBrowse) {
-            var t = mFlight.mStatus;
-            var old = mFlight.dataOld();
-            if (t.equals("") && mFlight.mStamp != null) {
-                t = old ? (mFlight.mPackCode + " OLD " + mFlight.dataAgeDays() + "d: SYNC") : mFlight.packLabel();
-            }
-            if (!t.equals("")) {
-                var w = dc.getWidth();
-                var h = dc.getHeight();
-                var tw = dc.getTextWidthInPixels(t, Graphics.FONT_XTINY) + 12;
-                var th = dc.getFontHeight(Graphics.FONT_XTINY) + 4;
-                dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
-                dc.fillRectangle((w - tw) / 2, h - 32, tw, th);
-                dc.setColor(nc(old ? Graphics.COLOR_ORANGE : Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
-                dc.drawText(w / 2, h - 30, Graphics.FONT_XTINY, t, Graphics.TEXT_JUSTIFY_CENTER);
-            }
-        }
     }
 }

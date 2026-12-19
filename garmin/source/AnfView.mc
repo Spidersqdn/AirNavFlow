@@ -437,6 +437,7 @@ class AnfView extends WatchUi.View {
             onDataSafe(code, data);
         } catch (ex) {
             mStatus = "SYNC " + mPackCode + " ERR";
+            if (WatchUi has :showToast) { WatchUi.showToast(mStatus, {}); }
             WatchUi.requestUpdate();
         }
     }
@@ -488,6 +489,7 @@ class AnfView extends WatchUi.View {
             }
         } else {
             mStatus = "SYNC " + mPackCode + " ERR " + code;
+            if (WatchUi has :showToast) { WatchUi.showToast(mStatus, {}); }
         }
         WatchUi.requestUpdate();
     }

@@ -1,14 +1,16 @@
 import Toybox.System;
 // AirNavFlow watch app (fenix 7 Pro): nearest airports with BRG/DIST, airport info (RWY, freq, navaids)
 // and an onboard Garmin map with a separate schematic for airspace.
-// Data: data/garmin-airports.json on the AirNavFlow Pages site, synced before flight, kept in Storage for offline use.
+// Data: data/garmin/index.json on the AirNavFlow Pages site, synced before flight, kept in Storage for offline use.
 import Toybox.Application;
+import Toybox.Attention;
 import Toybox.Lang;
 import Toybox.Position;
 import Toybox.WatchUi;
 
 // ---------- night mode (whole app): every colour becomes a dim red, black stays black ----------
 var gNight = false;
+var gBright = null;     // backlight override: null = AUTO, or 0.1..1.0 (saved)
 var gPaperOn = true;    // TOPO MAP (default on, saved)
 var gCover = true;     // forest + water fills on own MAP (default on, saved)
 var gPaper = false;     // true only while the own MAP page is drawn cream (not in night mode)
@@ -39,6 +41,63 @@ function setNight(on) {
     WatchUi.requestUpdate();
 }
 
+function loadBright() as Void {
+    var b = Application.Storage.getValue("bright");
+    if (b instanceof Float || b instanceof Number) {
+        var f = b.toFloat();
+        gBright = (f >= 0.0 && f <= 1.0) ? f : null;
+    } else {
+        gBright = null;
+    }
+    applyBright();
+}
+
+function applyBright() as Void {
+    if (gBright == null || !(Attention has :backlight)) { return; }
+    try {
+        Attention.backlight(gBright as Float);
+    } catch (ex) {
+        // Ignore AMOLED burn-in timeout (BacklightOnTooLongException) or unsupported float levels.
+    }
+}
+
+function setBright(val as Float or Null) as Void {
+    gBright = val;
+    if (val == null) {
+        Application.Storage.deleteValue("bright");
+    } else {
+        Application.Storage.setValue("bright", val);
+    }
+    applyBright();
+}
+
+function brightLabel() as String {
+    if (gBright == null) { return "AUTO"; }
+    return ((gBright as Float) * 100.0 + 0.5).toNumber().toString() + "%";
+}
+
+function anfBrightMenu() as Void {
+    var m = new WatchUi.Menu2({ :title => "BRIGHTNESS" });
+    m.addItem(new WatchUi.MenuItem("AUTO", gBright == null ? "ACTIVE" : "watch default", -1, {}));
+    var pcts = [10, 20, 40, 60, 80, 100];
+    for (var i = 0; i < pcts.size(); i++) {
+        var p = pcts[i];
+        var cur = gBright != null && (((gBright as Float) * 100.0 + 0.5).toNumber() == p);
+        m.addItem(new WatchUi.MenuItem(p.toString() + "%", cur ? "ACTIVE" : null, p, {}));
+    }
+    WatchUi.pushView(m, new AnfBrightDelegate(), WatchUi.SLIDE_UP);
+}
+
+class AnfBrightDelegate extends WatchUi.Menu2InputDelegate {
+    function initialize() { Menu2InputDelegate.initialize(); }
+    function onSelect(item) {
+        var id = item.getId() as Number;
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        setBright(id < 0 ? null : (id / 100.0));
+        WatchUi.requestUpdate();
+    }
+}
+
 class AnfApp extends Application.AppBase {
     var mView = null;
 
@@ -49,6 +108,7 @@ class AnfApp extends Application.AppBase {
     function onStart(state) {
         var n = Application.Storage.getValue("night");
         gNight = n != null && n;
+        loadBright();
         var pv = Application.Storage.getValue("paper"); gPaperOn = (pv == null) ? true : (pv == true);
         var cv = Application.Storage.getValue("cover"); gCover = (cv == null) ? true : (cv == true);
         loadQnh();

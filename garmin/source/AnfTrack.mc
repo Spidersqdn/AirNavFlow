@@ -673,6 +673,9 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
             return;
         } else if (id == :night) {
             setNight(!gNight);
+        } else if (id == :bright) {
+            anfBrightMenu();
+            return;
         } else if (id == :cover) {
             gCover = !gCover;
             Application.Storage.setValue("cover", gCover);
@@ -725,6 +728,7 @@ function anfMenu(v) {
     // SPD 14 DEC: NIGHT MODE first on every page
     m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
     if (v.mMode == 0) {
+        m.addItem(new WatchUi.MenuItem("BRIGHTNESS", brightLabel(), :bright, {}));
         if (BM_ON) {
             m.addItem(new WatchUi.MenuItem("GARMIN MAP", "Pan / Zoom", :garminMap, {}));
             if (v.isTopoPanning()) {

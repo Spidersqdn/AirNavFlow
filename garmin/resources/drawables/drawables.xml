@@ -7,4 +7,5 @@
     <bitmap id="AsD" filename="as_d.png"/>
     <bitmap id="WptR" filename="wpt_r.png"/>
     <bitmap id="WptO" filename="wpt_o.png"/>
+    <bitmap id="ApSym" filename="ap_sym.png"/>
 </drawables>
