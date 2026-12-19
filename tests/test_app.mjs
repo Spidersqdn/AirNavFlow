@@ -931,8 +931,8 @@ test('country tile sites split MY while preserving TH and local pack archive key
     assert.equal(await ctx.mapSrc(name,code),url);
     assert.deepEqual(requested.at(-1),[url,'HEAD']);
   }
-  assert.equal(ctx.packTileSite('LA.pmtiles','LA'),'');
-  await assert.rejects(ctx.mapSrc('LA.pmtiles','LA'));
+  assert.equal(ctx.packTileSite('ZZ.pmtiles','ZZ'),'');
+  await assert.rejects(ctx.mapSrc('ZZ.pmtiles','ZZ'));
   const keys=ctx.packArchiveTargets('MY');
   assert.equal(keys.osm.join('|'),'fp-offline-map-v1-MY|map/MY.pmtiles');
   assert.equal(keys.terrain.join('|'),'fp-offline-elev-v1-MY|map/MY-terrain.pmtiles');
@@ -940,4 +940,32 @@ test('country tile sites split MY while preserving TH and local pack archive key
   for(const name of ['umapBuiltinOpen','umapBuiltinCopy','umapBuiltinCheck']){
     assert.match(extractFunction(APP_JS,name),/packEnrouteSite\(m.code\|\|packCode\)/);
   }
+});
+
+test('four new countries offer map and terrain only; no Thai database or ENROUTE fallback', async () => {
+  const config = APP_JS.slice(APP_JS.indexOf('const ANF_SITE='), APP_JS.indexOf('let packCodes='));
+  const requested=[];
+  const ctx={packCode:'MM',mapSrcMemo:{},localStorage:{getItem:()=>null},fetch:async(url,options)=>{requested.push(url);return {ok:true};}};
+  const helpers=['packName','packMapSite','packTerrainSite','packEnrouteSite','packTileSite','packChartsSite','packHasOnlineDatabase','packMapsOnly','packSettings','mapSrc','fetchPackData'];
+  // fetchPackData is async, so extract its complete source between neighboring functions.
+  const dbSource=APP_JS.slice(APP_JS.indexOf('async function fetchPackData('),APP_JS.indexOf('async function storedPackResponse('));
+  vm.runInNewContext(config+'\n'+helpers.filter(n=>n!=='fetchPackData').map(n=>extractFunction(APP_JS,n)).join('\n')+'\n'+dbSource+'\nthis.codes=BUILTIN_PACK_CODES',ctx);
+  assert.deepEqual(Array.from(ctx.codes),['TH','MY','MM','LA','KH','VN']);
+  for(const code of ['MM','LA','KH','VN']){
+    assert.equal(await ctx.mapSrc(code+'.pmtiles',code),'https://spidersqdn.github.io/MapData/'+code+'.pmtiles');
+    assert.equal(await ctx.mapSrc(code+'-terrain.pmtiles',code),'https://spidersqdn.github.io/TerrainData/'+code+'-terrain.pmtiles');
+    assert.equal(ctx.packMapsOnly(code),true);
+    assert.equal(ctx.packHasOnlineDatabase(code),false);
+    assert.equal(ctx.packChartsSite(code),'');
+    assert.equal(ctx.packEnrouteSite(code),'');
+    await assert.rejects(ctx.mapSrc('enroute.pmtiles',code));
+    await assert.rejects(ctx.fetchPackData('airports',code),/Database/);
+  }
+  assert.equal(requested.length,8);
+  assert.equal(ctx.packHasOnlineDatabase('TH'),true);
+  assert.equal(ctx.packHasOnlineDatabase('MY'),true);
+  assert.equal(ctx.packMapsOnly('MY'),false);
+  assert.match(APP_JS,/localDatabaseOnly\?await importPackDatabase\(/);
+  assert.match(APP_JS,/MAP\/TERRAIN ONLY — AIP NOT INCLUDED/);
+  assert.match(APP_JS,/\['OSM','TERRAIN'\]\.includes\(label\)/);
 });
