@@ -2007,7 +2007,9 @@ const COUNTRY_PACKS={
   },
   MY:{
     name:'ANF-Malaysia',center:[4,109],zoom:5,basemap:'MY.pmtiles',terrain:'MY-terrain.pmtiles',
-    mapSite:DB_SITE+'packs/MY/',
+    mapSite:'https://spidersqdn.github.io/MapData/',
+    terrainSite:'https://spidersqdn.github.io/TerrainData/',
+    enrouteSite:DB_SITE+'packs/MY/',
     chartsSite:DB_SITE+'packs/MY/charts/',
     databaseUrl:DB_SITE+'packs/MY/database.review.json'
   }
@@ -2022,6 +2024,13 @@ try{
 }catch(e){}
 function packName(code){return COUNTRY_PACKS[code]?.name||'ANF-'+code;}
 function packMapSite(code){return COUNTRY_PACKS[code]?.mapSite||'';}
+function packTerrainSite(code){return COUNTRY_PACKS[code]?.terrainSite||packMapSite(code);}
+function packEnrouteSite(code){return COUNTRY_PACKS[code]?.enrouteSite||packMapSite(code);}
+function packTileSite(name,code){
+  if(name==='enroute.pmtiles')return packEnrouteSite(code);
+  if(name===COUNTRY_PACKS[code]?.terrain)return packTerrainSite(code);
+  return packMapSite(code);
+}
 function packChartsSite(code){return COUNTRY_PACKS[code]?.chartsSite||'';}
 function packSettings(code){
   if(code==='TH')return COUNTRY_PACKS.TH;
@@ -2084,10 +2093,10 @@ setupCountries();
 var OFFLINE_MAP_URL='map/'+countryPack.basemap, OFFLINE_CACHE='fp-offline-map-v1'+packSuffix;
 /* Big map files live in a separate repo/site (Spidersqdn/DataBase or AirNavFlow/map/) so each app deploy stays small.
    OFFLINE_MAP_URL / ELEV_URL stay as the Cache Storage keys (already-downloaded maps keep working).
-   mapSrc() tries the country's map site first, then the old map/ folder for TH. */
+   mapSrc() chooses the country asset's site first, then the old map/ folder for TH. */
 var mapSrcMemo={};
 function mapSrc(name,code=packCode){
-  var site=packMapSite(code);
+  var site=packTileSite(name,code);
   if(!site)return Promise.reject(new Error('เลือกไฟล์จากเครื่อง'));
   var key=code+':'+name;
   if(mapSrcMemo[key])return mapSrcMemo[key];
@@ -9758,7 +9767,7 @@ function umapBuiltinInit(){
 function umapBuiltinOpen(m){
   if(m.layer)return Promise.resolve(m);
   if(typeof pmtiles==='undefined')return Promise.reject(new Error('lib'));
-  var site=packMapSite(m.code||packCode), isLocal=!site, url=site+m.file;
+  var site=packEnrouteSite(m.code||packCode), isLocal=!site, url=site+m.file;
   var cp=('caches' in window)?caches.open(UMAP_CACHE).then(function(c){return c.match(umapKey(m.id));}).then(function(r){return r?r.blob():null;}).catch(function(){return null;}):Promise.resolve(null);
   return cp.then(function(blob){
     if(!blob&&(isLocal||!navigator.onLine))throw new Error('ยังไม่มีไฟล์ในเครื่อง: เปิด '+m.name+' ตอนออนไลน์ 1 ครั้ง หรือกด Download Map');
@@ -9779,7 +9788,7 @@ function umapBuiltinOpen(m){
 }
 /* copy the built-in map into the app (offline): whole file into Cache Storage */
 function umapBuiltinCopy(m,force,quiet=false){
-  var site=packMapSite(m.code||packCode);
+  var site=packEnrouteSite(m.code||packCode);
   if(!site)return Promise.resolve();
   if((m.stored&&!force)||m._copying||!('caches' in window)||!navigator.onLine)return Promise.resolve();
   m._copying=true;umapRender('กำลังก็อป '+m.name+' ลงเครื่อง…');
@@ -9790,7 +9799,7 @@ function umapBuiltinCopy(m,force,quiet=false){
 }
 /* offline copy already in the app: if the site has a different file (new AIRAC), copy it again (used from next open) */
 function umapBuiltinCheck(m,size){
-  var site=packMapSite(m.code||packCode);
+  var site=packEnrouteSite(m.code||packCode);
   if(!site||!navigator.onLine)return;
   fetch(site+m.file,{method:'HEAD',cache:'no-store'}).then(function(r){
     var n=Number(r.headers.get('content-length'))||0;
@@ -12556,14 +12565,14 @@ async function countryStoredTiles(code,kind){
     (kind==='osm'?'fp-offline-map-v1':'fp-offline-elev-v1')+packCacheSuffix(code);
   const key=kind==='enroute'?umapKey('aip-enroute'+packCacheSuffix(code)):'map/'+filename;
   let source=null;
-  if(navigator.onLine&&packMapSite(code)){
+  if(navigator.onLine&&packTileSite(filename,code)){
     source=await mapSrc(filename,code);
   }
   if(!source&&'caches' in window){
     const cached=await (await caches.open(cacheName)).match(key);
     if(cached)source=new pmtiles.FileSource(new File([await cached.blob()],filename));
   }
-  if(!source&&packMapSite(code))source=await mapSrc(filename,code);
+  if(!source&&packTileSite(filename,code))source=await mapSrc(filename,code);
   if(!source)return null;
   const pm=new pmtiles.PMTiles(source);
   return {pm,header:await pm.getHeader()};
