@@ -1,0 +1,113 @@
+name: Publish Thailand eAIP charts release
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "mirror (fast cutover from DataBase Pages) or build (fresh CAAT eAIP fetch)"
+        required: false
+        default: "mirror"
+        type: choice
+        options:
+          - mirror
+          - build
+  schedule:
+    - cron: "0 20 1 * *"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: thailand-charts-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Determine source mode
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "source=build" >> "$GITHUB_OUTPUT"
+          else
+            echo "source=${{ inputs.source || 'mirror' }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mirror public Thailand eAIP charts from DataBase Pages
+        if: steps.mode.outputs.source == 'mirror'
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/th-charts"
+          mkdir -p "$OUT"
+          python3 - <<'PY' "$OUT"
+          import json, sys, urllib.parse, urllib.request
+          from concurrent.futures import ThreadPoolExecutor
+          from pathlib import Path
+
+          out = Path(sys.argv[1])
+          base = 'https://spidersqdn.github.io/DataBase/AirNavFlow/charts/'
+          with urllib.request.urlopen(base + 'index.json', timeout=60) as r:
+              idx = json.loads(r.read().decode('utf-8'))
+          public = [e for e in idx.get('charts', []) if isinstance(e, dict) and e.get('f') and not e.get('u')]
+          assert public, 'No public charts found in DataBase charts/index.json'
+
+          def fetch_one(entry):
+              rel = entry['f']
+              url = base + '/'.join(urllib.parse.quote(p, safe='') for p in rel.split('/'))
+              with urllib.request.urlopen(url, timeout=120) as r:
+                  data = r.read()
+              assert data[:5] == b'%PDF-' or b'%PDF-' in data[:1024], f'Not a PDF: {rel}'
+              dest = out / rel
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              dest.write_bytes(data)
+              entry['bytes'] = len(data)
+              return len(data)
+
+          with ThreadPoolExecutor(max_workers=6) as pool:
+              sizes = list(pool.map(fetch_one, public))
+
+          (out / 'index.json').write_text(
+              json.dumps({'charts': public}, ensure_ascii=False, separators=(',', ':')),
+              encoding='utf-8',
+          )
+          print(f'Mirrored {len(public)} public TH charts ({sum(sizes)/1048576:.1f} MB)')
+          PY
+
+      - name: Checkout DataBase chart builder tools
+        if: steps.mode.outputs.source == 'build'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: Spidersqdn/DataBase
+          path: db-tools
+
+      - name: Build Thailand eAIP charts directly from CAAT
+        if: steps.mode.outputs.source == 'build'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
+          pip install --quiet pymupdf requests beautifulsoup4 pytesseract pillow numpy
+          OUT="$RUNNER_TEMP/th-charts"
+          mkdir -p "$OUT"
+          echo '{"charts":[]}' > "$OUT/index.json"
+          ANF_COMPACT_CHARTS=1 python3 db-tools/tools/charts_aip.py "$OUT"
+
+      - name: Package thailand-charts.tar and upload to Release thailand-charts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/th-charts"
+          test -s "$OUT/index.json"
+          tar -cf "$RUNNER_TEMP/thailand-charts.tar" -C "$OUT" .
+          ls -lh "$RUNNER_TEMP/thailand-charts.tar"
+          TAG="thailand-charts"
+          if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" \
+              --title "Thailand eAIP Charts" \
+              --notes "Public compacted Thailand eAIP airport charts (charts/index.json + eAIP/*.pdf) for AirNavFlow Pages."
+          fi
+          gh release upload "$TAG" "$RUNNER_TEMP/thailand-charts.tar" -R "$GITHUB_REPOSITORY" --clobber
+          gh workflow run build-map-and-deploy.yml -R "$GITHUB_REPOSITORY" --ref main
