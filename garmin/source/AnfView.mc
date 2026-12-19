@@ -102,7 +102,9 @@ class AnfView extends WatchUi.View {
             }
             mBattStep = step;
         }
-        if (mMode == 0 || mMode == 3 || mMode == 4) {
+        // Do not force 1 Hz redraws on GARMIN MAP (MapTrackView): redrawing TopoActive + markers
+        // every second makes the UI sluggish and blocks button input.
+        if (mMode == 3 || mMode == 4 || (mMode == 0 && BM_ON)) {
             WatchUi.requestUpdate();
         }
     }
@@ -520,7 +522,9 @@ class AnfView extends WatchUi.View {
         }
         mTrk.onPos(info, mLat, mLon, mGsKt);
         if (mGarminMap != null) { mGarminMap.onPosition(); }
-        WatchUi.requestUpdate();
+        if (mMode != 0 || BM_ON) {
+            WatchUi.requestUpdate();
+        }
     }
 
     // [nm, bearing deg true] from (lat1, lon1) to (lat2, lon2)
@@ -1178,7 +1182,12 @@ class AnfView extends WatchUi.View {
                     py = qy;
                 }
             }
-            dc.drawText(lx + 3, ly + 2, Graphics.FONT_XTINY, z[1], Graphics.TEXT_JUSTIFY_LEFT);
+            var ctr = anfAirspaceCenter(z[3], d);
+            var cEast = (ctr[1] - refLon) * kx;
+            var cNorth = (ctr[0] - refLat) * ky;
+            var tx = cx + cEast * gMapCos - cNorth * gMapSin;
+            var ty = cy - (cEast * gMapSin + cNorth * gMapCos);
+            dc.drawText(tx, ty, Graphics.FONT_XTINY, z[1], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
         dc.setPenWidth(1);
     }
