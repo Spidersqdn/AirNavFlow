@@ -1182,7 +1182,12 @@ class AnfView extends WatchUi.View {
                     py = qy;
                 }
             }
-            dc.drawText(lx + 3, ly + 2, Graphics.FONT_XTINY, z[1], Graphics.TEXT_JUSTIFY_LEFT);
+            var ctr = anfAirspaceCenter(z[3], d);
+            var cEast = (ctr[1] - refLon) * kx;
+            var cNorth = (ctr[0] - refLat) * ky;
+            var tx = cx + cEast * gMapCos - cNorth * gMapSin;
+            var ty = cy - (cEast * gMapSin + cNorth * gMapCos);
+            dc.drawText(tx, ty, Graphics.FONT_XTINY, z[1], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
         dc.setPenWidth(1);
     }

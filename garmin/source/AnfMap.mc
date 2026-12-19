@@ -167,11 +167,12 @@ class AnfMap extends WatchUi.MapTrackView {
         for (var i = 0; i < all.size(); i++) {
             var z = all[i];
             var d = z[4] as Array<Numeric>;
-            if (nmBetween(lat0, lon0, d[0], d[1]) > AS_NEAR_NM) { continue; }
+            var ctr = anfAirspaceCenter(z[3], d);
+            if (nmBetween(lat0, lon0, ctr[0], ctr[1]) > AS_NEAR_NM) { continue; }
             var pts = boundary(z[3], d);
             var per = 0.0;
             for (var j = 1; j < pts.size(); j++) { per += nmBetween(pts[j - 1][0], pts[j - 1][1], pts[j][0], pts[j][1]); }
-            near.add([z, pts, per]);
+            near.add([z, pts, ctr]);
             total += per;
         }
         if (near.size() == 0) { return; }
@@ -180,8 +181,9 @@ class AnfMap extends WatchUi.MapTrackView {
         for (var a = 0; a < near.size(); a++) {
             var z = near[a][0];
             var pts = near[a][1] as Array<Array>;
+            var ctr = near[a][2] as Array<Float>;
             var icon = asIcon(z[0]);
-            var lab = new WatchUi.MapMarker(location(pts[0][0], pts[0][1]));
+            var lab = new WatchUi.MapMarker(location(ctr[0], ctr[1]));
             lab.setIcon(icon, 3, 3);
             lab.setLabel(z[1]);
             markers.add(lab);
@@ -190,9 +192,9 @@ class AnfMap extends WatchUi.MapTrackView {
                 var la = pts[j - 1][0];
                 var lo = pts[j - 1][1];
                 var seg = nmBetween(la, lo, pts[j][0], pts[j][1]);
-                var t = step - carry;
+                var t = j == 1 ? 0.0 : (step - carry);
                 while (t <= seg) {
-                    var f = t / seg;
+                    var f = seg > 0.0 ? (t / seg) : 0.0;
                     var dot = new WatchUi.MapMarker(location(la + (pts[j][0] - la) * f, lo + (pts[j][1] - lo) * f));
                     dot.setIcon(icon, 3, 3);
                     markers.add(dot);
@@ -292,4 +294,30 @@ class AnfMap extends WatchUi.MapTrackView {
         MapView.onUpdate(dc);
         mFlight.drawAlerts(dc);
     }
+}
+
+// Compute the geographic center [lat, lon] of an airspace zone (Circle, Sector, or Polygon).
+function anfAirspaceCenter(shape as String, d as Array<Numeric>) as Array<Float> {
+    if (shape.equals("C")) {
+        return [d[0].toFloat(), d[1].toFloat()];
+    }
+    if (shape.equals("S")) {
+        var b1 = d[3].toFloat();
+        var b2 = d[4].toFloat();
+        if (b2 <= b1) { b2 += 360.0; }
+        var mid = Math.toRadians((b1 + b2) / 2.0);
+        var halfR = d[2].toFloat() * 0.5 / 60.0;
+        var k = Math.cos(Math.toRadians(d[0]));
+        if (k < 0.1) { k = 0.1; }
+        return [(d[0] + halfR * Math.cos(mid)).toFloat(), (d[1] + halfR * Math.sin(mid) / k).toFloat()];
+    }
+    var n = d.size() / 2;
+    if (n <= 0) { return [d[0].toFloat(), d[1].toFloat()]; }
+    var sumLat = 0.0;
+    var sumLon = 0.0;
+    for (var i = 0; i + 1 < d.size(); i += 2) {
+        sumLat += d[i].toFloat();
+        sumLon += d[i + 1].toFloat();
+    }
+    return [(sumLat / n).toFloat(), (sumLon / n).toFloat()];
 }
