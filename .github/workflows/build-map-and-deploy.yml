@@ -96,7 +96,27 @@ jobs:
           print(f'Published AirNavFlow site bytes: {size} ({size / 1048576:.1f} MB)')
           assert size < 900_000_000, 'Keep headroom under GitHub Pages 1 GB limit'
           PY
-          du -sh map map/*.pmtiles | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Stage Thailand eAIP charts from AirNavFlow release into charts/
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view thailand-charts -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx 'thailand-charts.tar'; then
+            mkdir -p charts
+            gh release download thailand-charts -R "$GITHUB_REPOSITORY" -p thailand-charts.tar -O "$RUNNER_TEMP/thailand-charts.tar" --clobber
+            tar -xf "$RUNNER_TEMP/thailand-charts.tar" -C charts
+            rm -f "$RUNNER_TEMP/thailand-charts.tar"
+            test -s charts/index.json
+            du -sh charts | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Release thailand-charts not yet published; skipping charts/ stage"
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          size = sum(p.stat().st_size for p in Path('.').rglob('*') if p.is_file() and '.git' not in p.parts)
+          print(f'Published AirNavFlow site bytes: {size} ({size / 1048576:.1f} MB)')
+          assert size < 920_000_000, 'Keep headroom under GitHub Pages 1 GB limit'
+          PY
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1

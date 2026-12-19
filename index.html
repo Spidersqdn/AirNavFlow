@@ -1996,16 +1996,19 @@ var topo=L.tileLayer('https://tile.opentopomap.org/{z}/{x}/{y}.png',{
 });
 
 /* The offline selector manages one country at a time. The display selector enables multiple packs. */
+const ANF_SITE='https://spidersqdn.github.io/AirNavFlow/';
 const DB_SITE='https://spidersqdn.github.io/DataBase/AirNavFlow/';
 const COUNTRY_PACKS={
   TH:{
     name:'ANF-Thailand',center:[13.5,101],zoom:6,basemap:'thailand.pmtiles',terrain:'elevation.pmtiles',
-    mapSite:'https://spidersqdn.github.io/AirNavFlow/map/',
+    mapSite:ANF_SITE+'map/',
+    chartsSite:ANF_SITE+'charts/',
     places:'https://spidersqdn.github.io/DataBase/CoWork/places.json'
   },
   MY:{
     name:'ANF-Malaysia',center:[4,109],zoom:5,basemap:'MY.pmtiles',terrain:'MY-terrain.pmtiles',
     mapSite:DB_SITE+'packs/MY/',
+    chartsSite:DB_SITE+'packs/MY/charts/',
     databaseUrl:DB_SITE+'packs/MY/database.review.json'
   }
 };
@@ -2019,6 +2022,7 @@ try{
 }catch(e){}
 function packName(code){return COUNTRY_PACKS[code]?.name||'ANF-'+code;}
 function packMapSite(code){return COUNTRY_PACKS[code]?.mapSite||'';}
+function packChartsSite(code){return COUNTRY_PACKS[code]?.chartsSite||'';}
 function packSettings(code){
   if(code==='TH')return COUNTRY_PACKS.TH;
   const config=COUNTRY_PACKS[code]||{zoom:6,basemap:code+'.pmtiles',terrain:code+'-terrain.pmtiles'};
@@ -2035,7 +2039,7 @@ function savePacks(codes,active,visible){
 }
 var packSuffix=packCacheSuffix(packCode);
 var countryPack=packSettings(packCode);
-var localPack=!countryPack.mapSite, localChartsOnly=packCode!=='TH';
+var localPack=!countryPack.mapSite, localChartsOnly=!packChartsSite(packCode);
 const MAP_SITE=packMapSite(packCode)||COUNTRY_PACKS.TH.mapSite;
 const visibleAirports=[];
 let packRefresh=0;
@@ -10541,7 +10545,7 @@ function chartPdfOpen(c,file){
   }
   var p;
   if(c&&c.db&&!c.dbU){
-    var url=chartDbUrl(c.db);
+    var url=chartDbUrl(c.db,c.dbBase);
     var cp=('caches' in window)?caches.open(chartFileCache(c)).then(function(k){return k.match(url);}).catch(function(){return null;}):Promise.resolve(null);
     p=Promise.all([chartLoadPdfJs(),cp]).then(function(v){
       var lib=v[0],res=v[1];
@@ -10820,26 +10824,27 @@ document.getElementById('importChartBtn').onclick=function(){
 /* ---- CHART: ชาร์ตในแอพ = charts in Spidersqdn/DataBase AirNavFlow/charts/, listed by charts/index.json
    (file, pages, page labels) on the DataBase site. Read online; "⬇ เก็บออฟไลน์" copies them into Cache Storage
    'fp-charts-db-v1'+packSuffix only when the user asks. Their georeference is saved like folder charts (key 'db:<file>'). */
-var CHART_DB_URL=DB_SITE+'charts/', CHART_DB_CACHE='fp-charts-db-v1'+packSuffix, chartDbIdx=null;
+var CHART_CONF_URL=DB_SITE+'charts/', CHART_DB_URL=packChartsSite(packCode)||CHART_CONF_URL, CHART_DB_CACHE='fp-charts-db-v1'+packSuffix, chartDbIdx=null;
 function publicChartIndex(index){
   return {charts:index&&Array.isArray(index.charts)?index.charts.filter(function(e){
     return e&&typeof e.f==='string'&&!e.u;
   }):[]};
 }
 var localCharts=[];
+const packChartIndexCache={};
 function acceptChartIndex(index){
   if(!index||!Array.isArray(index.charts))return;
   chartDbIdx={charts:index.charts.filter(e=>e&&typeof e.f==='string'),enc:index.enc};
 }
-try{acceptChartIndex(JSON.parse(localStorage.getItem('fp-charts-db-idx')));}catch(e){}
+try{acceptChartIndex(JSON.parse(localStorage.getItem('fp-charts-db-idx'+packSuffix)||localStorage.getItem('fp-charts-db-idx')));}catch(e){}
 function chartDbEntries(){
   return (localPack||(typeof localChartsOnly==='boolean'&&localChartsOnly))?localCharts:publicChartIndex(chartDbIdx).charts;
 }
 function confidentialCharts(){
   return chartKey&&chartDbIdx?chartDbIdx.charts.filter(e=>e.u):[];
 }
-function chartDbUrl(path){
-  return CHART_DB_URL+path.split('/').map(encodeURIComponent).join('/');
+function chartDbUrl(path,base){
+  return (base||CHART_DB_URL)+path.split('/').map(encodeURIComponent).join('/');
 }
 let extraPackCharts=[];
 function mergePackCharts(imported,online){
@@ -10853,7 +10858,8 @@ function chartDbItems(){
   const own=visiblePackCodes.includes(packCode)?currentPackCharts():[];
   return own.concat(extraPackCharts,confidentialCharts()).map(function(e){
     var c=chartMakeItem({key:'db:'+(e.k||e.f)});
-    c.db=e.f;c.dbU=e.u||'';c.name=e.title||e.f.replace(CHART_RE,'');c.aip=!!e.aip;c.bytesDb=e.bytes||0;c.labels=e.labels||null;
+    c.db=e.f;c.dbU=e.u||'';c.dbBase=e.u?CHART_CONF_URL:(e.base||CHART_DB_URL);c.dbPack=e.u?'TH':(e.pack||packCode);
+    c.name=e.title||e.f.replace(CHART_RE,'');c.aip=!!e.aip;c.bytesDb=e.bytes||0;c.labels=e.labels||null;
     if(e.pages)c.pages=e.pages;
     c.geo=e.geo||null;c.ntsIdx=e.nts||null;
     c.dbSource=e.source;c.sourcePages=e.sourcePages;
@@ -10909,26 +10915,61 @@ function chartDbMerge(){
   chartMeta.sel=cur;
   if(!chartCur())chartSetCur(charts[0]||null);
 }
+async function fetchPackChartIndex(code){
+  const site=packChartsSite(code);
+  if(!site)return [];
+  const lsKey='fp-charts-db-pub'+packCacheSuffix(code);
+  const candidates=[site];
+  if(code==='TH'&&site!==CHART_CONF_URL)candidates.push(CHART_CONF_URL);
+  for(const base of candidates){
+    try{
+      const r=await fetch(base+'index.json',{cache:'no-cache'});
+      if(!r.ok)continue;
+      const j=await r.json();
+      const raw=Array.isArray(j)?j:(j&&Array.isArray(j.charts)?j.charts:[]);
+      const pub=raw.filter(e=>e&&typeof e.f==='string'&&!e.u).map(e=>({...e,base,pack:code}));
+      if(pub.length){
+        packChartIndexCache[code]=pub;
+        try{localStorage.setItem(lsKey,JSON.stringify(pub));}catch(e){}
+        return pub;
+      }
+    }catch(e){}
+  }
+  if(packChartIndexCache[code])return packChartIndexCache[code];
+  try{
+    const saved=JSON.parse(localStorage.getItem(lsKey)||'null');
+    if(Array.isArray(saved)&&saved.length){packChartIndexCache[code]=saved;return saved;}
+  }catch(e){}
+  return [];
+}
 function chartDbLoadIndex(){
-  return fetch(CHART_DB_URL+'index.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
-    .then(function(j){
-      if(!j||!Array.isArray(j.charts))return;
-      acceptChartIndex(j);try{localStorage.setItem('fp-charts-db-idx',JSON.stringify(chartDbIdx));}catch(e){}
-      return chartKeyRestore().then(function(){
-        updateVisibleCharts();
-        var had=!!chartCur();chartDbMerge();chartRender();
-        if(!had)chartSelect(chartCur(),false);
-        chartDbOfflineState();
-      });
-    }).catch(function(){chartDbOfflineState();}); /* offline: keep the last list */
+  const pubP=packChartsSite(packCode)?fetchPackChartIndex(packCode):Promise.resolve([]);
+  const confP=fetch(CHART_CONF_URL+'index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null);
+  return Promise.all([pubP,confP]).then(function([pub,conf]){
+    const confCharts=conf&&Array.isArray(conf.charts)?conf.charts.filter(e=>e&&typeof e.f==='string'&&e.u).map(e=>({...e,base:CHART_CONF_URL,pack:'TH'})):
+      (chartDbIdx&&Array.isArray(chartDbIdx.charts)?chartDbIdx.charts.filter(e=>e&&e.u):[]);
+    const enc=(conf&&conf.enc)||(chartDbIdx&&chartDbIdx.enc)||undefined;
+    if(pub.length||confCharts.length||enc){
+      acceptChartIndex({charts:[...pub,...confCharts],enc});
+      try{localStorage.setItem('fp-charts-db-idx'+packSuffix,JSON.stringify(chartDbIdx));}catch(e){}
+    }
+    return chartKeyRestore().then(function(){
+      updateVisibleCharts();
+      var had=!!chartCur();chartDbMerge();chartRender();
+      if(!had)chartSelect(chartCur(),false);
+      chartDbOfflineState();
+    });
+  }).catch(function(){chartDbOfflineState();}); /* offline: keep the last list */
 }
 function chartFileCache(c){
   const country=/^local\/([A-Z]{2})\//.exec(c.db);
-  return 'fp-charts-db-v1'+(country?packCacheSuffix(country[1]):'');
+  if(country)return 'fp-charts-db-v1'+packCacheSuffix(country[1]);
+  if(c.dbU)return 'fp-charts-db-v1';
+  return 'fp-charts-db-v1'+packCacheSuffix(c.dbPack||packCode);
 }
 function chartDbFile(c){
   if(c.dbU&&!chartKey)return Promise.reject(new Error('🔒 LOGIN CHART ก่อน'));
-  var url=chartDbUrl(c.dbU||c.db);
+  var url=chartDbUrl(c.dbU||c.db,c.dbU?CHART_CONF_URL:c.dbBase);
   var cp=('caches' in window)?caches.open(chartFileCache(c)).then(function(k){return k.match(url);}).catch(function(){return null;}):Promise.resolve(null);
   /* a stale copy (offline cache or browser cache from before a DataBase update) has a different size than
      index.json says: fetch it again past the caches, and refresh the offline copy if there was one */
@@ -11031,7 +11072,7 @@ function chartDbOfflineState(){
   caches.open(CHART_DB_CACHE).then(function(k){return k.keys();}).then(function(ks){
     if([...selectedChartAirports].join("|")!==selection||chartDownloading||!list.length)return;
     var urls=new Set(ks.map(function(req){return req.url;}));
-    var count=list.filter(function(e){return urls.has(chartDbUrl(e.u||e.f));}).length;
+    var count=list.filter(function(e){return urls.has(chartDbUrl(e.u||e.f,e.u?CHART_CONF_URL:e.base));}).length;
     del.disabled=count===0;
     var all=count===list.length;
     inf.textContent=all?'✓ '+list.length+' ไฟล์ · '+mb:count?'✓ '+count+'/'+list.length+' ไฟล์':'ยังไม่โหลด ('+list.length+' ไฟล์, '+mb+')';
@@ -11045,13 +11086,13 @@ function chartDbOffline(list=selectedOfflineCharts(chartDbEntries()),quiet=false
   const inf=document.getElementById('chartDbInfo');
   return caches.open(CHART_DB_CACHE).then(async function(cache){
     for(const [index,entry] of list.entries()){
-      const url=chartDbUrl(entry.f);
+      const url=chartDbUrl(entry.f,entry.base);
       inf.textContent='กำลังโหลด '+(index+1)+'/'+list.length+' · '+entry.f;
       const response=await fetch(url,{cache:'reload'});
       if(!response.ok)throw new Error(entry.f+' '+response.status);
       await cache.put(url,response);
     }
-    const current=new Set(chartDbIdx.charts.map(e=>chartDbUrl(e.u||e.f)));
+    const current=new Set(chartDbIdx.charts.map(e=>chartDbUrl(e.u||e.f,e.u?CHART_CONF_URL:e.base)));
     const cached=await cache.keys();
     const localPrefix=chartDbUrl('local/'+packCode+'/');
     const localIndex=new URL(packChartIndexUrl(packCode),location.href).href;
@@ -11068,7 +11109,7 @@ document.getElementById('chartDbDel').onclick=function(){
     caches.delete(CHART_DB_CACHE).then(loadCountryCharts).catch(()=>alert('ลบชาร์ตไม่ได้'));
     return;
   }
-  caches.open(CHART_DB_CACHE).then(cache=>Promise.all(selection.map(e=>cache.delete(chartDbUrl(e.f))))).then(loadCountryCharts);
+  caches.open(CHART_DB_CACHE).then(cache=>Promise.all(selection.map(e=>cache.delete(chartDbUrl(e.f,e.base))))).then(loadCountryCharts);
 };
 /* ---- CHART login: only entries with an encrypted URL ('u') need a key.
    enc.check verifies the PBKDF2-derived AES-GCM key. Login is offered only when protected entries exist. */
@@ -12536,7 +12577,8 @@ async function readLocalPackCharts(code){
 }
 async function listCountryCharts(code){
   const imported=await readLocalPackCharts(code);
-  return code==='TH'?mergePackCharts(imported,publicChartIndex(chartDbIdx).charts):imported;
+  const online=packChartsSite(code)?await fetchPackChartIndex(code):[];
+  return mergePackCharts(imported,online);
 }
 function clearPackChartSlot(id){
   const slot=cbSlots[id];
