@@ -1,14 +1,16 @@
 import Toybox.System;
 // AirNavFlow watch app (fenix 7 Pro): nearest airports with BRG/DIST, airport info (RWY, freq, navaids)
 // and an onboard Garmin map with a separate schematic for airspace.
-// Data: data/garmin-airports.json on the AirNavFlow Pages site, synced before flight, kept in Storage for offline use.
+// Data: data/garmin/index.json on the AirNavFlow Pages site, synced before flight, kept in Storage for offline use.
 import Toybox.Application;
+import Toybox.Attention;
 import Toybox.Lang;
 import Toybox.Position;
 import Toybox.WatchUi;
 
 // ---------- night mode (whole app): every colour becomes a dim red, black stays black ----------
 var gNight = false;
+var gBright = null;     // backlight override: null = AUTO, or 0.1..1.0 (saved)
 var gPaperOn = true;    // TOPO MAP (default on, saved)
 var gCover = true;     // forest + water fills on own MAP (default on, saved)
 var gPaper = false;     // true only while the own MAP page is drawn cream (not in night mode)
@@ -39,6 +41,63 @@ function setNight(on) {
     WatchUi.requestUpdate();
 }
 
+function loadBright() as Void {
+    var b = Application.Storage.getValue("bright");
+    if (b instanceof Float || b instanceof Number) {
+        var f = b.toFloat();
+        gBright = (f >= 0.0 && f <= 1.0) ? f : null;
+    } else {
+        gBright = null;
+    }
+    applyBright();
+}
+
+function applyBright() as Void {
+    if (gBright == null || !(Attention has :backlight)) { return; }
+    try {
+        Attention.backlight(gBright as Float);
+    } catch (ex) {
+        // Ignore AMOLED burn-in timeout (BacklightOnTooLongException) or unsupported float levels.
+    }
+}
+
+function setBright(val as Float or Null) as Void {
+    gBright = val;
+    if (val == null) {
+        Application.Storage.deleteValue("bright");
+    } else {
+        Application.Storage.setValue("bright", val);
+    }
+    applyBright();
+}
+
+function brightLabel() as String {
+    if (gBright == null) { return "AUTO"; }
+    return ((gBright as Float) * 100.0 + 0.5).toNumber().toString() + "%";
+}
+
+function anfBrightMenu() as Void {
+    var m = new WatchUi.Menu2({ :title => "BRIGHTNESS" });
+    m.addItem(new WatchUi.MenuItem("AUTO", gBright == null ? "ACTIVE" : "watch default", -1, {}));
+    var pcts = [10, 20, 40, 60, 80, 100];
+    for (var i = 0; i < pcts.size(); i++) {
+        var p = pcts[i];
+        var cur = gBright != null && (((gBright as Float) * 100.0 + 0.5).toNumber() == p);
+        m.addItem(new WatchUi.MenuItem(p.toString() + "%", cur ? "ACTIVE" : null, p, {}));
+    }
+    WatchUi.pushView(m, new AnfBrightDelegate(), WatchUi.SLIDE_UP);
+}
+
+class AnfBrightDelegate extends WatchUi.Menu2InputDelegate {
+    function initialize() { Menu2InputDelegate.initialize(); }
+    function onSelect(item) {
+        var id = item.getId() as Number;
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        setBright(id < 0 ? null : (id / 100.0));
+        WatchUi.requestUpdate();
+    }
+}
+
 class AnfApp extends Application.AppBase {
     var mView = null;
 
@@ -49,6 +108,7 @@ class AnfApp extends Application.AppBase {
     function onStart(state) {
         var n = Application.Storage.getValue("night");
         gNight = n != null && n;
+        loadBright();
         var pv = Application.Storage.getValue("paper"); gPaperOn = (pv == null) ? true : (pv == true);
         var cv = Application.Storage.getValue("cover"); gCover = (cv == null) ? true : (cv == true);
         loadQnh();
@@ -105,6 +165,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onSelect() {
+        if (mV.isGarminBrowsing()) { return false; }
         if (mV.isTopoPanning()) { mV.cycleTopoPan(); return true; }
         if (mV.mMode == 1) { mV.openAirport(mV.mSel); return true; }
         if (mV.mMode == 2) { return true; }
@@ -115,6 +176,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     // touch: PAN mode is entered from Hold UP; outside PAN mode swipe/START switch pages normally.
     // On TOPO MAP a tap on an airport / Wpt opens the info box in the lower third.
     function onTap(evt) {
+        if (mV.isGarminBrowsing()) { return false; }
         if (mV.isTopoPanning()) { return true; }
         var c = evt.getCoordinates();
         return mV.onTapAt(c[0], c[1]);
@@ -125,6 +187,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     var mTouchMs = -1000;
     var mSwipeMs = -1000;
     function onDrag(evt) {
+        if (mV.isGarminBrowsing()) { return false; }
         mTouchMs = System.getTimer();
         var c = evt.getCoordinates();
         var t = evt.getType();
@@ -168,6 +231,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onSwipe(evt) {
+        if (mV.isGarminBrowsing()) { return false; }
         mSwipeMs = System.getTimer();
         if (mV.isTopoPanning()) { return true; }
         var dir = evt.getDirection();
@@ -204,12 +268,14 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     // Return false so SWIPE_RIGHT is NOT swallowed as Back and reaches onSwipe() instead;
     // the physical BACK button (KEY_ESC / KEY_LAP) is handled in onKey() -> handleBack().
     function onBack() {
+        if (mV.exitGarminBrowse()) { return true; }
         return false;
     }
 
     // Physical BACK key only:
     // close INFO/NEAREST -> HSI goes to TRACK -> TRACK goes to MAP -> close pick / step back PAN -> EXIT APP? on MAP
     function handleBack() {
+        if (mV.exitGarminBrowse()) { return true; }
         if (mV.closeAirport() || mV.leaveNearest()) { return true; }
         if (mV.mMode == 4) { mV.showTrack(); return true; }
         if (mV.mMode != 0) { mV.showMap(); return true; }
@@ -227,6 +293,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             anfMenu(mV);
             return true;
         }
+        if (mV.isGarminBrowsing()) { return false; }
         if (key == WatchUi.KEY_DOWN || key == WatchUi.KEY_UP) {
             mV.step(key == WatchUi.KEY_DOWN ? 1 : -1);
             return true;

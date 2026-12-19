@@ -673,6 +673,9 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
             return;
         } else if (id == :night) {
             setNight(!gNight);
+        } else if (id == :bright) {
+            anfBrightMenu();
+            return;
         } else if (id == :cover) {
             gCover = !gCover;
             Application.Storage.setValue("cover", gCover);
@@ -699,6 +702,7 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :panTopo) {
             mV.enterTopoPan();
         } else if (id == :exitTopoPan) {
+            mV.exitGarminBrowse();
             mV.exitTopoPan();
         } else if (id == :toggleRec) {
             mV.mTrk.toggle();
@@ -725,6 +729,7 @@ function anfMenu(v) {
     // SPD 14 DEC: NIGHT MODE first on every page
     m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
     if (v.mMode == 0) {
+        m.addItem(new WatchUi.MenuItem("BRIGHTNESS", brightLabel(), :bright, {}));
         if (BM_ON) {
             m.addItem(new WatchUi.MenuItem("GARMIN MAP", "Pan / Zoom", :garminMap, {}));
             if (v.isTopoPanning()) {
@@ -738,7 +743,11 @@ function anfMenu(v) {
             }
             m.addItem(new WatchUi.ToggleMenuItem("FLOWN TRACK", "show on MAP", :toggleRoute, v.mTrk.mRoute, {}));
         } else {
-            m.addItem(new WatchUi.MenuItem("PAN / ZOOM", "Garmin Map", :garminMap, {}));
+            if (v.isGarminBrowsing()) {
+                m.addItem(new WatchUi.MenuItem("EXIT PAN", "back to GPS", :exitTopoPan, {}));
+            } else {
+                m.addItem(new WatchUi.MenuItem("PAN / ZOOM", "Garmin Map", :garminMap, {}));
+            }
         }
     }
     if (v.mMode == 3) {

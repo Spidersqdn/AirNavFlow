@@ -437,6 +437,7 @@ class AnfView extends WatchUi.View {
             onDataSafe(code, data);
         } catch (ex) {
             mStatus = "SYNC " + mPackCode + " ERR";
+            if (WatchUi has :showToast) { WatchUi.showToast(mStatus, {}); }
             WatchUi.requestUpdate();
         }
     }
@@ -488,6 +489,7 @@ class AnfView extends WatchUi.View {
             }
         } else {
             mStatus = "SYNC " + mPackCode + " ERR " + code;
+            if (WatchUi has :showToast) { WatchUi.showToast(mStatus, {}); }
         }
         WatchUi.requestUpdate();
     }
@@ -582,11 +584,27 @@ class AnfView extends WatchUi.View {
         if (mGarminMap != null) { mGarminMap.refreshOverlays(); }
     }
 
-    // Open GARMIN MAP as a sub-view directly in native Pan/Zoom (MAP_MODE_BROWSE);
-    // BACK at ZOOM pops back to MAP (TOPO MAP in .prg, GARMIN MAP preview in .iq).
+    // Open GARMIN MAP in native Pan/Zoom (MAP_MODE_BROWSE):
+    // In .iq (!BM_ON), toggle browse mode in-place on mGarminMap so we never stack two MapTrackViews.
+    // In .prg (BM_ON), push a browse sub-view over TOPO MAP.
     function openGarminMap() as Void {
         exitTopoPan();
+        if (!BM_ON) {
+            if (mGarminMap == null) { mGarminMap = new AnfMap(self, false); }
+            mGarminMap.setBrowse(true);
+            return;
+        }
         WatchUi.pushView(new AnfMap(self, true), new AnfGarminMapDelegate(), WatchUi.SLIDE_UP);
+    }
+
+    function isGarminBrowsing() as Boolean {
+        return !BM_ON && mMode == 0 && mGarminMap != null && mGarminMap.isBrowse();
+    }
+
+    function exitGarminBrowse() as Boolean {
+        if (!isGarminBrowsing()) { return false; }
+        mGarminMap.setBrowse(false);
+        return true;
     }
 
     function isTopoPanned() as Boolean {
