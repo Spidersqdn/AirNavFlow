@@ -11,6 +11,7 @@
 | [FAQ.md](FAQ.md) | คำถามพบบ่อยและการแก้ปัญหาเบื้องต้น |
 | [FEEDBACK.md](FEEDBACK.md) | แนวทางเก็บและสรุป feedback เพื่อส่งต่อ |
 | [ROUTINES.md](ROUTINES.md) | งานอัตโนมัติ กำหนดเวลาไทย และแหล่งอ้างอิง |
+| [GARMIN_STATUS.md](GARMIN_STATUS.md) | สถานะงาน ประวัติอัปเดต และบทเรียนของแอปนาฬิกา Garmin (`.prg`/`.iq`) |
 
 สำหรับ bot ให้เริ่มที่ BOT_GUIDE.md; เอกสารชุดนี้ยังไม่ได้เชื่อม bot หรือระบบรับ feedback อัตโนมัติ
 
