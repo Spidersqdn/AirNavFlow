@@ -70,7 +70,11 @@ class TestPythonScripts(unittest.TestCase):
 
     def test_garmin_airports_builder(self):
         dst = os.path.join(ROOT, "data", "garmin-airports.json")
+        gdir = os.path.join(ROOT, "data", "garmin")
+        th_dst = os.path.join(gdir, "TH.json")
+        idx_dst = os.path.join(gdir, "index.json")
         existed = os.path.exists(dst)
+        gdir_existed = os.path.exists(gdir)
         try:
             subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools", "garmin_airports.py")],
                            cwd=ROOT, check=True, capture_output=True, text=True)
@@ -88,9 +92,28 @@ class TestPythonScripts(unittest.TestCase):
                 self.assertIsInstance(info, list)
             for asp in payload["as"]:
                 self.assertIn(asp[3], ("C", "S", "P"))
+            with open(th_dst, encoding="utf-8") as fh:
+                self.assertEqual(json.load(fh), payload)
+            with open(idx_dst, encoding="utf-8") as fh:
+                idx = json.load(fh)
+            self.assertIn("v", idx)
+            codes = [p["code"] for p in idx["packs"]]
+            self.assertIn("TH", codes)
+            self.assertIn("MY", codes)
+            for p in idx["packs"]:
+                self.assertTrue(p["url"].startswith("https://"))
+                self.assertTrue(p["name"])
         finally:
             if not existed and os.path.exists(dst):
                 os.remove(dst)
+            for f in (th_dst, idx_dst):
+                if not gdir_existed and os.path.exists(f):
+                    os.remove(f)
+            if not gdir_existed and os.path.isdir(gdir):
+                try:
+                    os.rmdir(gdir)
+                except OSError:
+                    pass
 
 
 if __name__ == "__main__":
