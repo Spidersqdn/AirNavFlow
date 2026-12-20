@@ -12670,6 +12670,7 @@ function setupDownloadAllPack(){
         try{if(!await download())failed.push(label);}
         catch(error){failed.push(label);}
       }
+      await renderPackDatabase();
       status.textContent=failed.length?'โหลดไม่สำเร็จ: '+failed.join(', '):packMapsOnly(packCode)?(packReferenceUrl(packCode)?'✓ OSM + Terrain + Provinces · ยังไม่รวม AIP':'✓ OSM + Terrain · ยังไม่รวม AIP'):'✓ ดาวน์โหลด Pack ครบแล้ว';
     }finally{
       running=false;countryImports--;fields.disabled=false;update();
