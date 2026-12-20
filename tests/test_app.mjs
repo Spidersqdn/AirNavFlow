@@ -1055,7 +1055,7 @@ test('country archive import/export round trip when starting in another pack', a
       delete:async key=>entries.delete(absolute(key)),
       keys:async()=>Array.from(entries.keys(),url=>({url}))};
   }};
-  const ctx={Blob,File,Response,TextDecoder,Uint8Array,caches,window:{caches},CHART_CONF_URL:common,CHART_DB_URL:th,
+  const ctx={Blob,File,Response,TextDecoder,Uint8Array,URL,caches,window:{caches},CHART_CONF_URL:common,CHART_DB_URL:th,
     packCode:'TH',packCodes:['TH','LA'],visiblePackCodes:['TH'],COUNTRY_DATA_CACHE:'country-db',UMAP_CACHE:'user-maps',
     PACK_ARCHIVE_FORMAT:'AirNavFlow Country Pack',PACK_MANIFEST_LIMIT:4*1024*1024,
     PACK_ARCHIVE_SECTIONS:['database','osm','terrain','enroute'],DATABASE_PARTS:['provinces','airports','airspace'],
