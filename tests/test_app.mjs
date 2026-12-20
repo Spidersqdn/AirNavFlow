@@ -1067,7 +1067,7 @@ test('country archive import/export round trip when starting in another pack', a
     }},
     savePacks:()=>{},switchPack:code=>{ctx.packCode=code;ctx.CHART_DB_URL=common;}
   };
-  const helpers=['packCacheSuffix','packSettings','packName','packChartsSite','chartDbUrl','localPackChartBases','mergePackCharts','packArchiveTargets','packChartIndexUrl','packChartFile','safePackChartName','chartPackMetadata','validatePackData','validatePackReference'];
+  const helpers=['packCacheSuffix','packSettings','packName','packChartsSite','chartDbUrl','localPackChartBases','mergePackCharts','packArchiveTargets','packChartIndexUrl','packChartFile','safePackChartName','chartPackMetadata','validatePackData','validatePackReference','historicalCacheName','historicalKey','historicalMeta'];
   const local=APP_JS.slice(APP_JS.indexOf('async function readLocalPackCharts('),APP_JS.indexOf('function clearPackChartSlot('));
   const archive=APP_JS.slice(APP_JS.indexOf('async function readPackArchive('),APP_JS.indexOf('function setupPackArchive('));
   vm.runInNewContext(config+'\n'+helpers.map(n=>extractFunction(APP_JS,n)).join('\n')+'\n'+local+'\n'+archive,ctx);
@@ -1088,8 +1088,9 @@ test('country archive import/export round trip when starting in another pack', a
   // Geographic MM package contains no aviation database, charts or enroute.
   const reference={format:'AirNavFlow geographic reference',code:'MM',notForNavigation:true,releaseReady:false,
     provinces:{type:'FeatureCollection',features:Array.from({length:15},()=>({type:'Feature',geometry:{type:'Polygon'}}))}};
-  const geoParts=[new Blob([JSON.stringify(reference)]),new Blob(['osm']),new Blob(['terrain'])];
-  const geoEntries=['reference','osm','terrain'].map((kind,i)=>({kind,size:geoParts[i].size}));
+  const geoParts=[new Blob([JSON.stringify(reference)]),new Blob(['osm']),new Blob(['terrain']),new Blob(['%PDF-synthetic expired'])];
+  const geoEntries=['reference','osm','terrain','historical-document'].map((kind,i)=>({kind,size:geoParts[i].size,
+    ...(kind==='historical-document'?{name:'MM-ENR2.1-EXPIRED.pdf',expired:true,notForNavigation:true,documentKind:'airspace-source'}:{})}));
   const geoManifest={format:ctx.PACK_ARCHIVE_FORMAT,version:1,scope:'geographic',code:'MM',entries:geoEntries};
   const geo=new Blob([JSON.stringify(geoManifest)+'\n',...geoParts]);
   await ctx.installPackArchive(geo,{textContent:''});
@@ -1098,6 +1099,9 @@ test('country archive import/export round trip when starting in another pack', a
   assert.equal(geoResult.geographic,true);
   assert.equal(geoResult.sections.size,3);
   assert.equal(geoResult.charts.length,0);
+  assert.equal(geoResult.historical.length,1);
+  assert.equal(geoResult.historical[0].meta.expired,true);
+  assert.equal((await ctx.readLocalPackCharts('MM')).length,0);
   assert.equal(state.has('fp-user-maps-bi-MM'),false);
   assert.equal(await (await caches.open('country-db')).match('data/packs/MM/database.json'),undefined);
   await ctx.installPackArchive(geo,{textContent:''});
