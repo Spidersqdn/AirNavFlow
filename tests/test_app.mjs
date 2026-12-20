@@ -1017,3 +1017,26 @@ test('live pack switching updates all pack globals without location.reload()', (
   assert.doesNotMatch(APP_JS,/location\.reload\(/);
 });
 
+
+test('local chart keys are stable across packs and legacy imports remain readable', async () => {
+  const config = APP_JS.slice(APP_JS.indexOf('const ANF_SITE='), APP_JS.indexOf('let packCodes='));
+  const common='https://spidersqdn.github.io/DataBase/AirNavFlow/charts/';
+  const th='https://spidersqdn.github.io/AirNavFlow/charts/';
+  const my='https://spidersqdn.github.io/DataBase/AirNavFlow/packs/MY/charts/';
+  const keys=[{url:common+'local/LA/new.pdf'},{url:th+'local/LA/old.pdf'},{url:my+'local/LA/old.pdf'},{url:my+'local/MM/other.pdf'}];
+  const cache={keys:async()=>keys,match:async()=>({json:async()=>[{f:'local/LA/old.pdf',title:'Old chart'}]})};
+  const ctx={CHART_CONF_URL:common,CHART_DB_URL:th,window:{caches:true},caches:{open:async()=>cache},packChartIndexUrl:code=>code+'/chart-index'};
+  const read=APP_JS.slice(APP_JS.indexOf('async function readLocalPackCharts('),APP_JS.indexOf('async function listCountryCharts('));
+  const helpers=['chartDbUrl','localPackChartBases','packCacheSuffix','packChartFile'];
+  vm.runInNewContext(config+'\n'+helpers.map(n=>extractFunction(APP_JS,n)).join('\n')+'\n'+read,ctx);
+  assert.equal(ctx.chartDbUrl('local/LA/chart 1.pdf'),common+'local/LA/chart%201.pdf');
+  ctx.CHART_DB_URL=my;
+  assert.equal(ctx.chartDbUrl('local/LA/chart 1.pdf'),common+'local/LA/chart%201.pdf');
+  const charts=await ctx.readLocalPackCharts('LA');
+  assert.equal(charts.length,2);
+  assert.equal(charts[0].f,'local/LA/new.pdf');
+  assert.equal(charts[0].base,common);
+  assert.equal(charts[1].title,'Old chart');
+  assert.equal(ctx.chartDbUrl(charts[1].f,charts[1].base),th+'local/LA/old.pdf');
+  assert.match(APP_JS,/cache\.match\(chartDbUrl\(chart\.f,chart\.base\)\)/);
+});
