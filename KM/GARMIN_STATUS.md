@@ -26,7 +26,7 @@
 - **North Up / Track Up บน GARMIN MAP:** `WatchUi.MapTrackView` ไม่มี API ให้แอปเปลี่ยนทิศแผนที่เอง ต้องตั้งที่ตัวนาฬิกา **Settings → Map → Orientation** (มีผลกับ AirNavFlow อัตโนมัติ)
 - **ห้าม redraw `MapTrackView` ทุก 1 วินาที:** การเรียก `WatchUi.requestUpdate()` หรือ `setMapVisibleArea()` ทุกวินาทีทำให้ fēnix 7 หน่วงและกินปุ่มกด
 - **ห้าม `pushView` หน้า `MapTrackView` ซ้อน `MapTrackView`:** ทำให้ `MAP_MODE_BROWSE` ออกไม่ได้ ให้สลับ `setMapMode(MAP_MODE_BROWSE / MAP_MODE_PREVIEW)` บนหน้าเดิมแทน
-- **แยกกดสั้น UP (ซูม) กับ Hold UP (เมนู):** ใช้ `BehaviorDelegate.onPreviousPage()` / `onNextPage()` แทนการดัก `KEY_UP` / `KEY_DOWN` ใน `onKey()`
+- **Hold UP บน `MapTrackView` (`.iq`):** เฟิร์มแวร์ fēnix 7 ดักปุ่ม UP เป็น `+` ซูมเข้าก่อน `onMenu()` → บนหน้า GARMIN MAP ให้เปิดเมนูด้วยการ **ปัดขึ้น (Swipe Up)** หรือ **แตะหน้าจอค้าง 1 วิ (Long-press)** หรือกดจาก Hold UP บนหน้า **TRACK / HSI → `MAP / DATA`** แทน
 - **อัปเดต Beta `.iq` บน iPhone:** ถ้าแอป Connect IQ Store ไม่ขึ้นปุ่ม Update ให้ Uninstall ตัวเก่าแล้วแตะลิงก์ `apps.garmin.com/apps/<UUID>` ติดตั้งใหม่
 
 ## 4. งานถัดไป (Next Steps)

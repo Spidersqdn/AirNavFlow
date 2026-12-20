@@ -717,11 +717,24 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :pack) {
             anfPackMenu(mV);
             return;
+        } else if (id == :dataMenu) {
+            anfDataSubMenu(mV);
+            return;
         } else if (id == :sync) {
             mV.sync();
         }
         mV.changePage(previous);
     }
+}
+
+function anfDataSubMenu(v) as Void {
+    var m = new WatchUi.Menu2({ :title => "MAP / DATA" });
+    m.addItem(new WatchUi.MenuItem("BRIGHTNESS", brightLabel(), :bright, {}));
+    m.addItem(new WatchUi.MenuItem("AIRPORT DATA", "NEAREST / ICAO", :airportData, {}));
+    m.addItem(new WatchUi.MenuItem("IMPORT ROUTE", "code from phone", :importCode, {}));
+    m.addItem(new WatchUi.MenuItem("PACK", v.packLabel(), :pack, {}));
+    m.addItem(new WatchUi.MenuItem("SYNC DATA", v.mPackCode + " airports + airspace", :sync, {}));
+    WatchUi.pushView(m, new AnfTrackMenuDelegate(v), WatchUi.SLIDE_UP);
 }
 
 function anfMenu(v) {
@@ -775,6 +788,9 @@ function anfMenu(v) {
     }
     if (!navPage) {
         m.addItem(new WatchUi.MenuItem("SYNC DATA", v.mPackCode + " airports + airspace", :sync, {}));
+    } else if (!BM_ON) {
+        // Button-only fallback in .iq (where fenix 7 MapTrackView intercepts Hold UP as '+' zoom)
+        m.addItem(new WatchUi.MenuItem("MAP / DATA", v.packLabel(), :dataMenu, {}));
     }
     WatchUi.pushView(m, new AnfTrackMenuDelegate(v), WatchUi.SLIDE_UP);
 }

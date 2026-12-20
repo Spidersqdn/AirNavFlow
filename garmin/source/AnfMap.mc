@@ -291,6 +291,7 @@ class AnfMap extends WatchUi.MapTrackView {
 
     // Native MAP_MODE_BROWSE draws its own +/-, ^/v, </>, 3 START dots, and scale bar.
     function onUpdate(dc as Graphics.Dc) as Void {
+        mBrowse = getMapMode() == WatchUi.MAP_MODE_BROWSE;
         MapView.onUpdate(dc);
         mFlight.drawAlerts(dc);
     }
