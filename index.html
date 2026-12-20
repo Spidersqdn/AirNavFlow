@@ -1774,6 +1774,15 @@ html.night-mode .app-dlg-box button.app-dlg-pri{background:#8f1d14!important;bor
     <button type="button" id="addPackManual">Add Manually</button>
     <button type="button" id="downloadAllPack">Download All Pack</button>
   </div>
+  <div class="off-row" id="historicalReferenceRow" hidden>
+    <button type="button" id="historicalReferenceBtn">Historical Reference · EXPIRED ISSUE</button>
+  </div>
+  <dialog id="historicalReferenceDialog" aria-labelledby="historicalReferenceTitle">
+    <h2 id="historicalReferenceTitle">Historical Reference — EXPIRED ISSUE</h2>
+    <p>เอกสารเก่า ไม่ใช้เพื่อการบิน และไม่แสดงใน Airspace / Enroute ปัจจุบัน</p>
+    <div id="historicalReferenceList"></div>
+    <form method="dialog"><button type="submit">ปิด</button></form>
+  </dialog>
   <div class="pack-action-status">
     <span class="offline-info" id="packArchiveStatus" role="status"></span>
     <span class="offline-info" id="downloadAllPackStatus" role="status"></span>
@@ -12744,6 +12753,7 @@ function switchPack(code,{moveMap=true}={}){
   renderActivePackVersion();
   renderVisiblePackOptions();
   renderDownloadAllPack();
+  renderHistoricalReferenceButton();
   syncLocalFilesUI();
   offlinePM=null;offlineHeader=null;offlineMaxZ=12;
   offlineState={stored:false,bytes:0,savedAt:0,onServer:null,busy:false};
@@ -12946,6 +12956,15 @@ function chartPackMetadata(entry,sourceFile){
   if(Array.isArray(entry.nts))meta.nts=entry.nts.slice(0,meta.pages).map(point=>validPoint(point)?point:null);
   return meta;
 }
+function historicalCacheName(code){return 'fp-historical-ref-v1-'+code;}
+function historicalKey(code,name){return 'data/packs/'+code+'/historical/'+encodeURIComponent(name);}
+function historicalMeta(entry){
+  if(entry.expired!==true||entry.notForNavigation!==true||!['airspace-source','enroute-chart'].includes(entry.documentKind))throw Error('Historical document metadata invalid');
+  return {expired:true,notForNavigation:true,documentKind:entry.documentKind,
+    source:typeof entry.source==='string'?entry.source.slice(0,500):'',
+    sourceSha256:typeof entry.sourceSha256==='string'&&/^[a-f0-9]{64}$/.test(entry.sourceSha256)?entry.sourceSha256:'',
+    sourcePages:Array.isArray(entry.sourcePages)?entry.sourcePages.filter(p=>Number.isSafeInteger(p)&&p>0).slice(0,50):[]};
+}
 async function readPackArchive(file){
   const start=new Uint8Array(await file.slice(0,PACK_MANIFEST_LIMIT).arrayBuffer());
   const newline=start.indexOf(10);
@@ -12957,7 +12976,7 @@ async function readPackArchive(file){
   const geographic=manifest.scope==='geographic';
   if((manifest.scope!==undefined&&!geographic)||(geographic&&!COUNTRY_PACKS[code]?.referenceUrl))throw Error('ประเภท Pack ไม่ถูกต้อง');
   const required=geographic?['reference','osm','terrain']:PACK_ARCHIVE_SECTIONS;
-  const sections=new Map(),charts=[],names=new Set();
+  const sections=new Map(),charts=[],historical=[],names=new Set();
   let offset=newline+1;
   for(const entry of entries){
     if(!entry||!Number.isSafeInteger(entry.size)||entry.size<=0||entry.size>file.size-offset)throw Error('ขนาดไฟล์ใน Pack ไม่ถูกต้อง');
@@ -12968,6 +12987,11 @@ async function readPackArchive(file){
          await contents.slice(0,5).text()!=='%PDF-')throw Error('ไฟล์ชาร์ตใน Pack ไม่ถูกต้องหรือชื่อซ้ำ');
       names.add(entry.name.toLowerCase());
       charts.push({name:entry.name,contents,meta:chartPackMetadata(entry.meta||{},entry.meta?.sourceFile)});
+    }else if(entry.kind==='historical-document'&&geographic){
+      if(!safePackChartName(entry.name)||!/-EXPIRED\\.pdf$/i.test(entry.name)||names.has(entry.name.toLowerCase())||
+         entry.size>50*1024*1024||await contents.slice(0,5).text()!=='%PDF-')throw Error('ไฟล์ Historical Reference ไม่ถูกต้อง');
+      names.add(entry.name.toLowerCase());
+      historical.push({name:entry.name,contents,meta:historicalMeta(entry)});
     }else if(required.includes(entry.kind)&&!sections.has(entry.kind)){
       sections.set(entry.kind,contents);
     }else throw Error('รายการใน Pack ไม่ถูกต้องหรือซ้ำ');
@@ -12987,17 +13011,21 @@ async function readPackArchive(file){
     if(kind==='osm'&&Number.isFinite(header.centerLat)&&Math.abs(header.centerLat)<=90&&
        Number.isFinite(header.centerLon)&&Math.abs(header.centerLon)<=180)center=[header.centerLat,header.centerLon];
   }
-  return {code,sections,charts,center,geographic};
+  return {code,sections,charts,center,geographic,historical};
 }
 
 async function installPackArchive(file,status){
-  const {code,sections,charts,center,geographic}=await readPackArchive(file);
+  const {code,sections,charts,center,geographic,historical}=await readPackArchive(file);
   const targets=packArchiveTargets(code,geographic);
   const chartCache='fp-charts-db-v1'+packCacheSuffix(code);
   const records=[];
   for(const [kind,blob] of sections){
     const [cacheName,key]=targets[kind];
     records.push({cacheName,key,blob,label:kind.toUpperCase(),mime:['database','reference'].includes(kind)?'application/json':'application/octet-stream'});
+  }
+  for(const doc of historical){
+    records.push({cacheName:historicalCacheName(code),key:historicalKey(code,doc.name),blob:doc.contents,
+      label:'EXPIRED · '+doc.name,mime:'application/pdf',historicalMeta:doc.meta});
   }
   const chartIndex=[];
   for(const chart of charts){
@@ -13031,7 +13059,8 @@ async function installPackArchive(file,status){
       status.textContent='กำลังนำเข้า '+(i+1)+'/'+records.length+' · '+record.label;
       const cache=opened.get(record.cacheName);
       await cache.put(record.key,new Response(record.blob,{headers:{
-        'Content-Type':record.mime,'Content-Length':String(record.blob.size),'x-saved-at':String(Date.now())
+        'Content-Type':record.mime,'Content-Length':String(record.blob.size),'x-saved-at':String(Date.now()),
+        ...(record.historicalMeta?{'x-anf-historical-meta':encodeURIComponent(JSON.stringify(record.historicalMeta))}:{})
       }}));
       written.push([cache,record.key]);
     }
@@ -13071,6 +13100,19 @@ async function makePackArchive(code,status){
     add({kind},await response.blob());
   }
   if(geographic){
+    const historicalCache=await caches.open(historicalCacheName(code));
+    const prefix=new URL(historicalKey(code,''),ANF_SITE).href;
+    for(const req of await historicalCache.keys()){
+      // Cache is country-specific and only accepts the historical document schema.
+      if(!req.url.startsWith(prefix))continue;
+      const name=decodeURIComponent(req.url.slice(prefix.length));
+      if(!safePackChartName(name))continue;
+      const response=await historicalCache.match(req.url);
+      const raw=response?.headers.get('x-anf-historical-meta');
+      if(!raw)continue;
+      const meta=historicalMeta(JSON.parse(decodeURIComponent(raw)));
+      add({kind:'historical-document',name,...meta},await response.blob());
+    }
     const manifest=JSON.stringify({format:PACK_ARCHIVE_FORMAT,version:1,scope:'geographic',code,name:packName(code),entries})+'\n';
     return new Blob([manifest,...contents],{type:'application/octet-stream'});
   }
@@ -13092,6 +13134,41 @@ async function makePackArchive(code,status){
   const manifest=JSON.stringify({format:PACK_ARCHIVE_FORMAT,version:1,code,name:packName(code),entries})+'\n';
   if(new Blob([manifest]).size>PACK_MANIFEST_LIMIT)throw Error('สารบัญ Pack ใหญ่เกินกำหนด');
   return new Blob([manifest,...contents],{type:'application/octet-stream'});
+}
+function renderHistoricalReferenceButton(){
+  const row=document.getElementById('historicalReferenceRow');
+  if(row)row.hidden=!packReferenceUrl(packCode);
+}
+function setupHistoricalReference(){
+  const dialog=document.getElementById('historicalReferenceDialog');
+  const list=document.getElementById('historicalReferenceList');
+  const urls=[];
+  const clear=()=>{for(const url of urls.splice(0))URL.revokeObjectURL(url);list.replaceChildren();};
+  dialog.addEventListener('close',clear);
+  document.getElementById('historicalReferenceBtn').onclick=async()=>{
+    if(!('caches' in window))return;
+    const code=packCode;clear();dialog.showModal();
+    try{
+      const cache=await caches.open(historicalCacheName(code));
+      const prefix=new URL(historicalKey(code,''),ANF_SITE).href;
+      for(const req of await cache.keys()){
+        if(!req.url.startsWith(prefix))continue;
+        const response=await cache.match(req.url);
+        const raw=response?.headers.get('x-anf-historical-meta');
+        if(!raw)continue;
+        const name=decodeURIComponent(req.url.slice(prefix.length));
+        const meta=historicalMeta(JSON.parse(decodeURIComponent(raw)));
+        const url=URL.createObjectURL(await response.blob());
+        if(!dialog.open){URL.revokeObjectURL(url);return;}
+        urls.push(url);
+        const row=document.createElement('p'),link=document.createElement('a');
+        link.href=url;link.target='_blank';link.rel='noopener';link.textContent=name+' · EXPIRED ISSUE';
+        row.append(link);list.append(row);
+      }
+      if(!list.childElementCount)list.textContent='ยังไม่มีเอกสารเก่า · นำเข้า Country Pack ที่มี Historical Reference';
+    }catch(err){list.textContent='เปิดเอกสารไม่ได้';}
+  };
+  renderHistoricalReferenceButton();
 }
 function setupPackArchive(){
   const button=document.getElementById('exportPack');
@@ -13141,6 +13218,7 @@ function setupPackArchive(){
 setupCountryDatabase();
 setupDownloadAllPack();
 setupPackArchive();
+setupHistoricalReference();
 setupVisiblePacks();
 fetch(packDataUrl('TH','districts')).then(response=>{
   if(!response.ok)throw Error(response.status);
