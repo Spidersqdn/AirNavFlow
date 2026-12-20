@@ -12988,7 +12988,7 @@ async function readPackArchive(file){
       names.add(entry.name.toLowerCase());
       charts.push({name:entry.name,contents,meta:chartPackMetadata(entry.meta||{},entry.meta?.sourceFile)});
     }else if(entry.kind==='historical-document'&&geographic){
-      if(!safePackChartName(entry.name)||!/-EXPIRED\\.pdf$/i.test(entry.name)||names.has(entry.name.toLowerCase())||
+      if(!safePackChartName(entry.name)||!/-EXPIRED\.pdf$/i.test(entry.name)||names.has(entry.name.toLowerCase())||
          entry.size>50*1024*1024||await contents.slice(0,5).text()!=='%PDF-')throw Error('ไฟล์ Historical Reference ไม่ถูกต้อง');
       names.add(entry.name.toLowerCase());
       historical.push({name:entry.name,contents,meta:historicalMeta(entry)});
