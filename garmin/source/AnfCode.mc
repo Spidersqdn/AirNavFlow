@@ -9,68 +9,223 @@ import Toybox.WatchUi;
 
 const ROUTE_URL = "https://script.google.com/macros/s/AKfycbw_pF9ejPCsPZA2bT-GKdG46ypsH6g_p4ApuDqRX4zA2KlzVfbzZFYIzI5WRYECjbq19Q/exec";
 
-class AnfDigitFactory extends WatchUi.PickerFactory {
-    function initialize() {
-        PickerFactory.initialize();
+class AnfCodeView extends WatchUi.View {
+    var mDigits as Array<Number>;
+    var mIdx as Number = 0;
+    var mW as Number = 260;
+    var mH as Number = 260;
+
+    function initialize(defs as Array<Number>) {
+        View.initialize();
+        mDigits = defs;
     }
 
-    function getSize() as Number {
-        return 10;
+    function stepDigit(delta as Number) as Void {
+        mDigits[mIdx] = (mDigits[mIdx] + delta + 10) % 10;
+        WatchUi.requestUpdate();
     }
 
-    function getValue(index as Number) as Object? {
-        return index;
+    function selectColAt(x as Number) as Void {
+        var colW = mW / 5;
+        var left = (mW - colW * 4) / 2;
+        var col = (x - left) / colW;
+        if (col < 0) { col = 0; }
+        if (col > 3) { col = 3; }
+        if (col != mIdx) {
+            mIdx = col;
+            WatchUi.requestUpdate();
+        }
     }
 
-    function getDrawable(index as Number, selected as Boolean) as Drawable? {
-        return new WatchUi.Text({
-            :text => index.toString(),
-            :color => Graphics.COLOR_WHITE,
-            :font => Graphics.FONT_NUMBER_MEDIUM,
-            :locX => WatchUi.LAYOUT_HALIGN_CENTER,
-            :locY => WatchUi.LAYOUT_VALIGN_CENTER
-        });
+    function codeString() as String {
+        return mDigits[0].toString() + mDigits[1].toString()
+             + mDigits[2].toString() + mDigits[3].toString();
+    }
+
+    function onUpdate(dc as Graphics.Dc) as Void {
+        mW = dc.getWidth();
+        mH = dc.getHeight();
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+
+        var cx = mW / 2;
+        var cy = mH / 2;
+        var colW = mW / 5;
+        var left = cx - colW * 2;
+
+        // Header
+        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, mH * 11 / 100, Graphics.FONT_XTINY, "ROUTE CODE",
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // 4 digit wheels
+        var boxH = mH * 28 / 100;
+        var boxY = cy - boxH / 2;
+        var hintDy = mH * 21 / 100;
+        for (var i = 0; i < 4; i++) {
+            var x = left + i * colW + colW / 2;
+            var d = mDigits[i];
+            if (i == mIdx) {
+                dc.setColor(nc(0x55AAFF), Graphics.COLOR_TRANSPARENT);
+                dc.setPenWidth(2);
+                dc.drawRoundedRectangle(left + i * colW + 2, boxY, colW - 4, boxH, 6);
+                dc.setPenWidth(1);
+                // Dim neighbour digits above / below active wheel
+                dc.setColor(nc(0x666666), Graphics.COLOR_TRANSPARENT);
+                dc.drawText(x, cy - hintDy, Graphics.FONT_SMALL, ((d + 1) % 10).toString(),
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+                dc.drawText(x, cy + hintDy, Graphics.FONT_SMALL, ((d + 9) % 10).toString(),
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+                dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+            } else {
+                dc.setColor(nc(0xAAAAAA), Graphics.COLOR_TRANSPARENT);
+                dc.drawLine(left + i * colW + 6, boxY + boxH - 2, left + (i + 1) * colW - 6, boxY + boxH - 2);
+            }
+            dc.drawText(x, cy, Graphics.FONT_NUMBER_MEDIUM, d.toString(),
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
+
+        // Bottom OK pill (tappable; START also advances / confirms)
+        var okW = mW * 32 / 100;
+        var okH = mH * 13 / 100;
+        var okY = mH * 85 / 100;
+        dc.setColor(nc(0x224466), Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(cx - okW / 2, okY - okH / 2, okW, okH, 10);
+        dc.setColor(nc(0x55AAFF), Graphics.COLOR_TRANSPARENT);
+        dc.drawRoundedRectangle(cx - okW / 2, okY - okH / 2, okW, okH, 10);
+        dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, okY, Graphics.FONT_XTINY, "OK",
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 }
 
 function anfCodePicker(v) as Void {
-    var f = new AnfDigitFactory();
     var last = Application.Storage.getValue("routeCode");
-    var defs = [0, 0, 0, 0];
+    var defs = [0, 0, 0, 0] as Array<Number>;
     if (last instanceof String && last.length() == 4) {
         for (var i = 0; i < 4; i++) {
             var d = last.substring(i, i + 1).toNumber();
             defs[i] = d == null ? 0 : d;
         }
     }
-    var p = new WatchUi.Picker({
-        :title => new WatchUi.Text({ :text => "ROUTE CODE", :color => Graphics.COLOR_WHITE,
-                                     :locX => WatchUi.LAYOUT_HALIGN_CENTER, :locY => WatchUi.LAYOUT_VALIGN_BOTTOM }),
-        :pattern => [f, f, f, f],
-        :defaults => defs
-    });
-    WatchUi.pushView(p, new AnfCodeDelegate(v), WatchUi.SLIDE_UP);
+    var view = new AnfCodeView(defs);
+    WatchUi.pushView(view, new AnfCodeDelegate(v, view), WatchUi.SLIDE_UP);
 }
 
-class AnfCodeDelegate extends WatchUi.PickerDelegate {
+class AnfCodeDelegate extends WatchUi.BehaviorDelegate {
     var mV;
+    var mView as AnfCodeView;
+    private var mDragY as Number or Null = null;
+    private var mDidDrag as Boolean = false;
 
-    function initialize(v) {
-        PickerDelegate.initialize();
+    function initialize(v, view as AnfCodeView) {
+        BehaviorDelegate.initialize();
         mV = v;
+        mView = view;
     }
 
-    function onAccept(values as Array) as Boolean {
-        var code = "";
-        for (var i = 0; i < values.size(); i++) { code += values[i].toString(); }
+    private function submit() as Void {
+        var code = mView.codeString();
         WatchUi.popView(WatchUi.SLIDE_DOWN);
         Application.Storage.setValue("routeCode", code);
         new AnfCodeFetch(mV).start(code);
+    }
+
+    function onPreviousPage() as Boolean {
+        mView.stepDigit(1);
         return true;
     }
 
-    function onCancel() as Boolean {
+    function onNextPage() as Boolean {
+        mView.stepDigit(-1);
+        return true;
+    }
+
+    function onSelect() as Boolean {
+        if (mView.mIdx < 3) {
+            mView.mIdx += 1;
+            WatchUi.requestUpdate();
+        } else {
+            submit();
+        }
+        return true;
+    }
+
+    function onBack() as Boolean {
+        if (mView.mIdx > 0) {
+            mView.mIdx -= 1;
+            WatchUi.requestUpdate();
+            return true;
+        }
         WatchUi.popView(WatchUi.SLIDE_DOWN);
+        return true;
+    }
+
+    // Finger drag up/down directly scrolls the touched digit column (wheel feel)
+    function onDrag(evt) as Boolean {
+        var c = evt.getCoordinates();
+        var t = evt.getType();
+        if (t == WatchUi.DRAG_TYPE_START) {
+            mView.selectColAt(c[0]);
+            mDragY = c[1];
+            mDidDrag = false;
+        } else if (t == WatchUi.DRAG_TYPE_STOP) {
+            mDragY = null;
+        } else if (mDragY != null) {
+            var stepPx = mView.mH / 11;
+            if (stepPx < 18) { stepPx = 18; }
+            var dy = (mDragY as Number) - c[1];
+            while (dy >= stepPx) {
+                mView.stepDigit(1);
+                mDragY = (mDragY as Number) - stepPx;
+                dy -= stepPx;
+                mDidDrag = true;
+            }
+            while (dy <= -stepPx) {
+                mView.stepDigit(-1);
+                mDragY = (mDragY as Number) + stepPx;
+                dy += stepPx;
+                mDidDrag = true;
+            }
+        }
+        return true;
+    }
+
+    function onSwipe(evt) as Boolean {
+        if (mDidDrag) {
+            mDidDrag = false;
+            return true;
+        }
+        var dir = evt.getDirection();
+        if (dir == WatchUi.SWIPE_UP) {
+            mView.stepDigit(1);
+        } else if (dir == WatchUi.SWIPE_DOWN) {
+            mView.stepDigit(-1);
+        } else if (dir == WatchUi.SWIPE_LEFT && mView.mIdx < 3) {
+            mView.mIdx += 1;
+            WatchUi.requestUpdate();
+        } else if (dir == WatchUi.SWIPE_RIGHT && mView.mIdx > 0) {
+            mView.mIdx -= 1;
+            WatchUi.requestUpdate();
+        }
+        return true;
+    }
+
+    function onTap(evt) as Boolean {
+        var c = evt.getCoordinates();
+        if (c[1] >= mView.mH * 75 / 100) {
+            submit();
+            return true;
+        }
+        var prevIdx = mView.mIdx;
+        mView.selectColAt(c[0]);
+        if (mView.mIdx == prevIdx) {
+            if (c[1] < mView.mH * 38 / 100) {
+                mView.stepDigit(1);
+            } else if (c[1] > mView.mH * 62 / 100) {
+                mView.stepDigit(-1);
+            }
+        }
         return true;
     }
 }

@@ -5,15 +5,23 @@ import Toybox.Position;
 import Toybox.System;
 import Toybox.WatchUi;
 
-// Sub-view delegate for GARMIN MAP in native MAP_MODE_BROWSE (.prg over TOPO MAP):
-// leaves pan/zoom keys & touch events to Garmin's native UI; BACK at ZOOM pops back to TOPO MAP.
+// Sub-view delegate for GARMIN MAP in native MAP_MODE_BROWSE:
+// leaves ALL pan/zoom keys (UP/DOWN/START) and touch drag events untouched for Garmin's native 3-mode UI.
+// BACK returns to clean MAP_MODE_PREVIEW (.iq) or pops back to TOPO MAP (.prg).
 class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
-    function initialize() {
+    private var mFlight as AnfView;
+
+    function initialize(flight as AnfView) {
         BehaviorDelegate.initialize();
+        mFlight = flight;
     }
 
     function onBack() as Boolean {
-        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        if (!BM_ON) {
+            mFlight.closeGarminBrowse();
+        } else {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+        }
         return true;
     }
 }
@@ -37,7 +45,9 @@ class AnfMap extends WatchUi.MapTrackView {
         mFlight = flight;
         mBrowse = browse;
         var screen = System.getDeviceSettings();
-        setScreenVisibleArea(0, 0, screen.screenWidth, screen.screenHeight);
+        // In PREVIEW mode focus [H/3 .. H] so the own-ship arrow sits 1/3 up from the bottom (2/3 down)
+        // showing 2/3 ahead; in BROWSE mode keep full screen centered for Pan/Zoom.
+        setScreenVisibleArea(0, mBrowse ? 0 : (screen.screenHeight / 3), screen.screenWidth, screen.screenHeight);
         setMapMode(mBrowse ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
         if (mFlight.mLat != null) {
             updateArea(mFlight.mLat, mFlight.mLon);
@@ -77,18 +87,18 @@ class AnfMap extends WatchUi.MapTrackView {
 
     function onShow() as Void {
         mShown = true;
-        mZoomActive = true;
         applyBright();
-        if (!mBrowse) {
+        if (mBrowse) {
+            setMapMode(WatchUi.MAP_MODE_BROWSE);
+        } else {
+            mZoomActive = false;
             setMapMode(WatchUi.MAP_MODE_PREVIEW);
-        } else {
-            mBrowse = (getMapMode() == WatchUi.MAP_MODE_BROWSE);
-        }
-        if (mFlight.mLat != null) {
-            updateArea(mFlight.mLat, mFlight.mLon);
-        } else {
-            var center = mFlight.packCenter();
-            updateArea(center[0], center[1]);
+            if (mFlight.mLat != null) {
+                updateArea(mFlight.mLat, mFlight.mLon);
+            } else {
+                var center = mFlight.packCenter();
+                updateArea(center[0], center[1]);
+            }
         }
         if (mDirty) {
             refreshOverlays();

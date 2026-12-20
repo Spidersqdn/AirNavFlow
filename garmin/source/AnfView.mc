@@ -588,17 +588,24 @@ class AnfView extends WatchUi.View {
         if (mGarminMap != null) { mGarminMap.refreshOverlays(); }
     }
 
-    // Open GARMIN MAP in native Pan/Zoom (MAP_MODE_BROWSE):
-    // In .iq (!BM_ON), toggle browse mode in-place on mGarminMap so we never stack two MapTrackViews.
+    // Open GARMIN MAP in native 3-mode Pan/Zoom (MAP_MODE_BROWSE):
+    // In .iq (!BM_ON), switchToView replaces the root preview view (never stacks two MapTrackViews)
+    // using AnfGarminMapDelegate so Garmin's native +/-, ^/v, </> and touch panning work cleanly.
     // In .prg (BM_ON), push a browse sub-view over TOPO MAP.
     function openGarminMap() as Void {
         exitTopoPan();
         if (!BM_ON) {
-            if (mGarminMap == null) { mGarminMap = new AnfMap(self, false); }
-            mGarminMap.setBrowse(true);
+            WatchUi.switchToView(new AnfMap(self, true), new AnfGarminMapDelegate(self), WatchUi.SLIDE_IMMEDIATE);
             return;
         }
-        WatchUi.pushView(new AnfMap(self, true), new AnfGarminMapDelegate(), WatchUi.SLIDE_UP);
+        WatchUi.pushView(new AnfMap(self, true), new AnfGarminMapDelegate(self), WatchUi.SLIDE_UP);
+    }
+
+    function closeGarminBrowse() as Void {
+        if (!BM_ON) {
+            mGarminMap = new AnfMap(self, false);
+            WatchUi.switchToView(mGarminMap, new AnfDelegate(self), WatchUi.SLIDE_IMMEDIATE);
+        }
     }
 
     function isGarminBrowsing() as Boolean {

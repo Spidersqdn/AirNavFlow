@@ -4,7 +4,9 @@ import Toybox.System;
 // Data: data/garmin/index.json on the AirNavFlow Pages site, synced before flight, kept in Storage for offline use.
 import Toybox.Application;
 import Toybox.Attention;
+import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.Position;
 import Toybox.WatchUi;
 
@@ -78,13 +80,8 @@ function brightLabel() as String {
 
 function anfBrightMenu() as Void {
     var m = new WatchUi.Menu2({ :title => "BRIGHTNESS" });
-    m.addItem(new WatchUi.MenuItem("AUTO", gBright == null ? "ACTIVE" : "watch default", -1, {}));
-    var pcts = [10, 20, 40, 60, 80, 100];
-    for (var i = 0; i < pcts.size(); i++) {
-        var p = pcts[i];
-        var cur = gBright != null && (((gBright as Float) * 100.0 + 0.5).toNumber() == p);
-        m.addItem(new WatchUi.MenuItem(p.toString() + "%", cur ? "ACTIVE" : null, p, {}));
-    }
+    m.addItem(new WatchUi.MenuItem("AUTO", gBright == null ? "ACTIVE" : "watch default", 0, {}));
+    m.addItem(new WatchUi.MenuItem("MANUAL", gBright != null ? brightLabel() : "adjust", 1, {}));
     WatchUi.pushView(m, new AnfBrightDelegate(), WatchUi.SLIDE_UP);
 }
 
@@ -93,8 +90,175 @@ class AnfBrightDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item) {
         var id = item.getId() as Number;
         WatchUi.popView(WatchUi.SLIDE_DOWN);
-        setBright(id < 0 ? null : (id / 100.0));
+        if (id == 0) {
+            setBright(null);
+            WatchUi.requestUpdate();
+        } else {
+            if (gBright == null) { setBright(0.5); }
+            var view = new AnfBrightView();
+            WatchUi.pushView(view, new AnfBrightViewDelegate(view), WatchUi.SLIDE_UP);
+        }
+    }
+}
+
+// Native Garmin-style circular brightness adjuster (+ top, - bottom, sun + arc in center)
+class AnfBrightView extends WatchUi.View {
+    var mH as Number = 260;
+
+    function initialize() {
+        View.initialize();
+    }
+
+    function step(deltaPct as Number) as Void {
+        var cur = gBright == null ? 50 : ((gBright as Float) * 100.0 + 0.5).toNumber();
+        var next = cur + deltaPct;
+        if (next < 10) { next = 10; }
+        if (next > 100) { next = 100; }
+        setBright(next / 100.0);
         WatchUi.requestUpdate();
+    }
+
+    function onUpdate(dc as Graphics.Dc) as Void {
+        var w = dc.getWidth();
+        mH = dc.getHeight();
+        var cx = w / 2;
+        var cy = mH / 2;
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+
+        var pct = gBright == null ? 50 : ((gBright as Float) * 100.0 + 0.5).toNumber();
+        if (pct < 10) { pct = 10; }
+        if (pct > 100) { pct = 100; }
+
+        // Top '+' glyph
+        var plusY = mH * 17 / 100;
+        var arm = w * 45 / 1000;
+        if (arm < 8) { arm = 8; }
+        dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(3);
+        dc.drawLine(cx - arm, plusY, cx + arm, plusY);
+        dc.drawLine(cx, plusY - arm, cx, plusY + arm);
+
+        // Bottom '-' glyph
+        var minusY = mH * 83 / 100;
+        dc.drawLine(cx - arm, minusY, cx + arm, minusY);
+
+        // Center ring track
+        var r = w * 22 / 100;
+        dc.setColor(nc(0x555555), Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        dc.drawCircle(cx, cy, r);
+
+        // Active brightness arc sweeping clockwise from 12 o'clock (90 deg)
+        dc.setColor(nc(0xDDDDDD), Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(6);
+        if (pct >= 100) {
+            dc.drawCircle(cx, cy, r);
+        } else {
+            var endDeg = 90 - (pct * 360 / 100);
+            if (endDeg < 0) { endDeg += 360; }
+            dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, 90, endDeg);
+        }
+
+        // Center sun icon (filled core + 8 rays)
+        var coreR = w * 35 / 1000;
+        if (coreR < 6) { coreR = 6; }
+        var rayIn = coreR + 4;
+        var rayOut = coreR + 10;
+        dc.setColor(nc(0xCCCCCC), Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(cx, cy, coreR);
+        dc.setPenWidth(2);
+        for (var i = 0; i < 8; i++) {
+            var a = Math.toRadians(i * 45.0);
+            var ca = Math.cos(a);
+            var sa = Math.sin(a);
+            dc.drawLine(cx + (ca * rayIn).toNumber(), cy + (sa * rayIn).toNumber(),
+                        cx + (ca * rayOut).toNumber(), cy + (sa * rayOut).toNumber());
+        }
+        dc.setPenWidth(1);
+    }
+}
+
+class AnfBrightViewDelegate extends WatchUi.BehaviorDelegate {
+    private var mView as AnfBrightView;
+    private var mDragY as Number or Null = null;
+    private var mDidDrag as Boolean = false;
+
+    function initialize(view as AnfBrightView) {
+        BehaviorDelegate.initialize();
+        mView = view;
+    }
+
+    function onPreviousPage() as Boolean {
+        mView.step(10);
+        return true;
+    }
+
+    function onNextPage() as Boolean {
+        mView.step(-10);
+        return true;
+    }
+
+    function onSelect() as Boolean {
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        return true;
+    }
+
+    function onBack() as Boolean {
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        return true;
+    }
+
+    function onTap(evt) as Boolean {
+        var c = evt.getCoordinates();
+        if (c[1] < mView.mH / 2) {
+            mView.step(10);
+        } else {
+            mView.step(-10);
+        }
+        return true;
+    }
+
+    function onDrag(evt) as Boolean {
+        var c = evt.getCoordinates();
+        var t = evt.getType();
+        if (t == WatchUi.DRAG_TYPE_START) {
+            mDragY = c[1];
+            mDidDrag = false;
+        } else if (t == WatchUi.DRAG_TYPE_STOP) {
+            mDragY = null;
+        } else if (mDragY != null) {
+            var stepPx = mView.mH / 12;
+            if (stepPx < 16) { stepPx = 16; }
+            var dy = (mDragY as Number) - c[1];
+            while (dy >= stepPx) {
+                mView.step(10);
+                mDragY = (mDragY as Number) - stepPx;
+                dy -= stepPx;
+                mDidDrag = true;
+            }
+            while (dy <= -stepPx) {
+                mView.step(-10);
+                mDragY = (mDragY as Number) + stepPx;
+                dy += stepPx;
+                mDidDrag = true;
+            }
+        }
+        return true;
+    }
+
+    function onSwipe(evt) as Boolean {
+        if (mDidDrag) {
+            mDidDrag = false;
+            return true;
+        }
+        var dir = evt.getDirection();
+        if (dir == WatchUi.SWIPE_UP) {
+            mView.step(10);
+        } else if (dir == WatchUi.SWIPE_DOWN) {
+            mView.step(-10);
+        }
+        return true;
     }
 }
 
@@ -188,8 +352,26 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     var mDragX = null;
     var mDragY = null;
+    var mDragActed = false;
     var mTouchMs = -1000;
     var mSwipeMs = -1000;
+
+    // Vertical scroll/swipe action on TRACK (cycle 3 sub-pages) and HSI (step route WPT, or toggle view if no route)
+    private function scrollNavVertical(dir as Number) as Void {
+        if (mV.mMode == 3) {
+            var step = dir > 0 ? 1 : 2;
+            mV.mTrk.mPage = (mV.mTrk.mPage + step) % 3;
+            WatchUi.requestUpdate();
+        } else if (mV.mMode == 4) {
+            if (mV.mTrk.mHsiAirport == null && mV.mTrk.mWpts.size() > 0) {
+                mV.mTrk.stepWpt(dir);
+            } else {
+                mV.mHsiDataPage = !mV.mHsiDataPage;
+            }
+            WatchUi.requestUpdate();
+        }
+    }
+
     function onDrag(evt) {
         if (mV.isGarminBrowsing()) { return false; }
         mTouchMs = System.getTimer();
@@ -231,6 +413,36 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             mDragY = t == WatchUi.DRAG_TYPE_STOP ? null : y;
             return true;
         }
+        if (mV.mMode == 0 || mV.mMode == 3 || mV.mMode == 4) {
+            if (t == WatchUi.DRAG_TYPE_START) {
+                mDragX = c[0];
+                mDragY = c[1];
+                mDragActed = false;
+            } else if (mDragX != null && mDragY != null && !mDragActed) {
+                var dx = c[0] - mDragX;
+                var dy = c[1] - mDragY;
+                var thresh = System.getDeviceSettings().screenWidth / 5;
+                if (thresh < 36) { thresh = 36; }
+                if (dx.abs() >= thresh && dx.abs() > dy.abs()) {
+                    mDragActed = true;
+                    mSwipeMs = System.getTimer();
+                    mV.movePage(dx < 0 ? 1 : -1);
+                } else if (dy.abs() >= thresh && dy.abs() > dx.abs()) {
+                    mDragActed = true;
+                    mSwipeMs = System.getTimer();
+                    if (!BM_ON && mV.mMode == 0 && dy < 0) {
+                        anfMenu(mV);
+                    } else if (mV.mMode == 3 || mV.mMode == 4) {
+                        scrollNavVertical(dy < 0 ? 1 : -1);
+                    }
+                }
+            }
+            if (t == WatchUi.DRAG_TYPE_STOP) {
+                mDragX = null;
+                mDragY = null;
+            }
+            return true;
+        }
         return false;
     }
 
@@ -246,7 +458,10 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     function onSwipe(evt) {
         if (mV.isGarminBrowsing()) { return false; }
-        mSwipeMs = System.getTimer();
+        var now = System.getTimer();
+        mTouchMs = now;
+        if (now - mSwipeMs < 350) { return true; } // already handled by onDrag
+        mSwipeMs = now;
         if (mV.isTopoPanning()) { return true; }
         var dir = evt.getDirection();
         if (!BM_ON && mV.mMode == 0 && dir == WatchUi.SWIPE_UP) {
@@ -265,15 +480,8 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             } else if (dir == WatchUi.SWIPE_RIGHT) { mV.closeAirport(); }
             return true;
         }
-        if (mV.mMode == 4 && (dir == WatchUi.SWIPE_UP || dir == WatchUi.SWIPE_DOWN)) {
-            mV.mHsiDataPage = !mV.mHsiDataPage;
-            WatchUi.requestUpdate();
-            return true;
-        }
-        if (mV.mMode == 3 && (dir == WatchUi.SWIPE_UP || dir == WatchUi.SWIPE_DOWN)) {
-            var step = dir == WatchUi.SWIPE_UP ? 1 : 2;
-            mV.mTrk.mPage = (mV.mTrk.mPage + step) % 3;
-            WatchUi.requestUpdate();
+        if ((mV.mMode == 3 || mV.mMode == 4) && (dir == WatchUi.SWIPE_UP || dir == WatchUi.SWIPE_DOWN)) {
+            scrollNavVertical(dir == WatchUi.SWIPE_UP ? 1 : -1);
             return true;
         }
         if (dir == WatchUi.SWIPE_LEFT || dir == WatchUi.SWIPE_RIGHT) {
@@ -283,23 +491,28 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Return false so SWIPE_RIGHT is NOT swallowed as Back and reaches onSwipe() instead;
-    // the physical BACK button (KEY_ESC / KEY_LAP) is handled in onKey() -> handleBack().
+    // Never return false on MAP/TRACK/HSI so a SWIPE_RIGHT back-gesture can NEVER exit the app;
+    // physical BACK button (KEY_ESC / KEY_LAP) is handled via handleBack().
     function onBack() {
-        if (mV.exitGarminBrowse()) { return true; }
-        return false;
+        var now = System.getTimer();
+        if (now - mTouchMs < 400) {
+            if (now - mSwipeMs >= 350 && !mV.isTopoPanning()
+                && (mV.mMode == 0 || mV.mMode == 3 || mV.mMode == 4)) {
+                mSwipeMs = now;
+                mV.movePage(-1);
+            }
+            return true;
+        }
+        return handleBack();
     }
 
     // Physical BACK key only:
-    // close INFO/NEAREST -> HSI goes to TRACK -> TRACK goes to MAP -> close pick / step back PAN -> EXIT APP? on MAP
+    // close INFO/NEAREST/pick/TOPO PAN first; on any main page (MAP / TRACK / HSI) show EXIT APP? on a single press.
     function handleBack() {
-        if (mV.exitGarminBrowse()) { return true; }
         if (mV.closeAirport() || mV.leaveNearest()) { return true; }
-        if (mV.mMode == 4) { mV.showTrack(); return true; }
-        if (mV.mMode != 0) { mV.showMap(); return true; }
         if (mV.closePick()) { return true; }
         if (mV.backTopoPan()) { return true; }
-        // last BACK on MAP: confirm so a stray press does not stop GPS and REC
+        // confirm so a stray press does not stop GPS and REC
         WatchUi.pushView(new WatchUi.Confirmation("EXIT APP?"), new AnfExitDelegate(), WatchUi.SLIDE_IMMEDIATE);
         return true;
     }
@@ -331,9 +544,10 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             // On fenix 7, SWIPE_RIGHT can arrive as a synthetic KEY_ESC right after onDrag:
             // never exit PAN or trigger EXIT APP? from a touch swipe; cycle page instead.
             var now = System.getTimer();
-            if (now - mTouchMs < 350) {
+            if (now - mTouchMs < 400) {
                 if (now - mSwipeMs >= 350 && !mV.isTopoPanning()
                     && (mV.mMode == 0 || mV.mMode == 3 || mV.mMode == 4)) {
+                    mSwipeMs = now;
                     mV.movePage(-1);
                 }
                 return true;
