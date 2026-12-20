@@ -1067,7 +1067,7 @@ test('country archive import/export round trip when starting in another pack', a
     }},
     savePacks:()=>{},switchPack:code=>{ctx.packCode=code;ctx.CHART_DB_URL=common;}
   };
-  const helpers=['packCacheSuffix','packSettings','packName','packChartsSite','chartDbUrl','localPackChartBases','packArchiveTargets','packChartIndexUrl','packChartFile','safePackChartName','chartPackMetadata','validatePackData'];
+  const helpers=['packCacheSuffix','packSettings','packName','packChartsSite','chartDbUrl','localPackChartBases','mergePackCharts','packArchiveTargets','packChartIndexUrl','packChartFile','safePackChartName','chartPackMetadata','validatePackData'];
   const local=APP_JS.slice(APP_JS.indexOf('async function readLocalPackCharts('),APP_JS.indexOf('function clearPackChartSlot('));
   const archive=APP_JS.slice(APP_JS.indexOf('async function readPackArchive('),APP_JS.indexOf('function setupPackArchive('));
   vm.runInNewContext(config+'\n'+helpers.map(n=>extractFunction(APP_JS,n)).join('\n')+'\n'+local+'\n'+archive,ctx);
