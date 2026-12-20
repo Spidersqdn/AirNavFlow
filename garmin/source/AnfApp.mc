@@ -490,16 +490,20 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Touch swipe-back NEVER triggers EXIT APP?; cycle page instead.
-    // The physical BACK button (KEY_ESC / KEY_LAP) is handled exclusively in onKey() -> handleBack().
+    // Touch swipe-back NEVER triggers EXIT APP?; cycle page (or close NEAREST/INFO) instead.
+    // Physical BACK press (no recent touch) calls handleBack() -> EXIT APP? on MAP/TRACK/HSI.
     function onBack() {
         var now = System.getTimer();
-        if (now - mSwipeMs >= 350 && !mV.isTopoPanning()
-            && (mV.mMode == 0 || mV.mMode == 3 || mV.mMode == 4)) {
-            mSwipeMs = now;
-            mV.movePage(-1);
+        if (now - mTouchMs < 700) {
+            if (mV.closeAirport() || mV.leaveNearest()) { return true; }
+            if (now - mSwipeMs >= 350 && !mV.isTopoPanning()
+                && (mV.mMode == 0 || mV.mMode == 3 || mV.mMode == 4)) {
+                mSwipeMs = now;
+                mV.movePage(-1);
+            }
+            return true;
         }
-        return true;
+        return handleBack();
     }
 
     // Physical BACK key only:

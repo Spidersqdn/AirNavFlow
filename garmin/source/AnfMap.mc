@@ -206,16 +206,16 @@ class AnfMap extends WatchUi.MapTrackView {
         mAsLon = mFlight.mLon;
         var all = mFlight.mAs as Array<Array>;
         if (all.size() == 0) { return; }
-        var nearR = RANGES[mFlight.mRange] * 3.0;
-        if (nearR < AS_NEAR_NM) { nearR = AS_NEAR_NM; }
-        if (nearR > 260.0) { nearR = 260.0; }
+        var nearR = mBrowse ? 90.0 : (RANGES[mFlight.mRange] * 2.5);
+        if (!mBrowse && nearR < 35.0) { nearR = 35.0; }
+        if (!mBrowse && nearR > 80.0) { nearR = 80.0; }
         var near = [];
         var total = 0.0;
         for (var i = 0; i < all.size(); i++) {
             var z = all[i];
             var d = z[4] as Array<Numeric>;
             var ctr = anfAirspaceCenter(z[3], d);
-            if (!mBrowse && nmBetween(lat0, lon0, ctr[0], ctr[1]) > nearR) { continue; }
+            if (nmBetween(lat0, lon0, ctr[0], ctr[1]) > nearR) { continue; }
             var pts = boundary(z[3], d);
             var per = 0.0;
             for (var j = 1; j < pts.size(); j++) { per += nmBetween(pts[j - 1][0], pts[j - 1][1], pts[j][0], pts[j][1]); }
@@ -224,8 +224,7 @@ class AnfMap extends WatchUi.MapTrackView {
         }
         if (near.size() == 0) { return; }
         var step = total / AS_MAX_DOTS;
-        var minStep = mBrowse ? 1.5 : 0.6;
-        if (step < minStep) { step = minStep; }
+        if (step < 0.5) { step = 0.5; }
         for (var a = 0; a < near.size(); a++) {
             var z = near[a][0];
             var pts = near[a][1] as Array<Array>;

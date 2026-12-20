@@ -99,7 +99,9 @@ function anfCodePicker(v) as Void {
 class AnfCodeDelegate extends WatchUi.BehaviorDelegate {
     var mV;
     var mView as AnfCodeView;
+    private var mDragX as Number or Null = null;
     private var mDragY as Number or Null = null;
+    private var mDragAxis as Number = 0; // 0=none, 1=horizontal, 2=vertical
     private var mDidDrag as Boolean = false;
 
     function initialize(v, view as AnfCodeView) {
@@ -145,31 +147,50 @@ class AnfCodeDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Finger drag up/down directly scrolls the touched digit column (wheel feel)
+    // Finger drag: vertical scrolls digit up/down, horizontal switches column left/right
     function onDrag(evt) as Boolean {
         var c = evt.getCoordinates();
         var t = evt.getType();
         if (t == WatchUi.DRAG_TYPE_START) {
-            mView.selectColAt(c[0]);
+            mDragX = c[0];
             mDragY = c[1];
+            mDragAxis = 0;
             mDidDrag = false;
         } else if (t == WatchUi.DRAG_TYPE_STOP) {
+            mDragX = null;
             mDragY = null;
-        } else if (mDragY != null) {
+            mDragAxis = 0;
+        } else if (mDragX != null && mDragY != null) {
+            var dx = c[0] - (mDragX as Number);
+            var dy = (mDragY as Number) - c[1];
+            var hThresh = mView.mW / 5;
+            if (hThresh < 36) { hThresh = 36; }
             var stepPx = mView.mH / 5;
             if (stepPx < 42) { stepPx = 42; }
-            var dy = (mDragY as Number) - c[1];
-            while (dy >= stepPx) {
-                mView.stepDigit(1);
-                mDragY = (mDragY as Number) - stepPx;
-                dy -= stepPx;
-                mDidDrag = true;
+            if (mDragAxis == 0) {
+                if (dx.abs() >= hThresh && dx.abs() > dy.abs()) {
+                    mDragAxis = 1;
+                    mDidDrag = true;
+                    if (dx < 0 && mView.mIdx < 3) { mView.mIdx += 1; WatchUi.requestUpdate(); }
+                    else if (dx > 0 && mView.mIdx > 0) { mView.mIdx -= 1; WatchUi.requestUpdate(); }
+                    mDragX = c[0];
+                } else if (dy.abs() >= stepPx && dy.abs() > dx.abs()) {
+                    mDragAxis = 2;
+                }
             }
-            while (dy <= -stepPx) {
-                mView.stepDigit(-1);
-                mDragY = (mDragY as Number) + stepPx;
-                dy += stepPx;
-                mDidDrag = true;
+            if (mDragAxis == 2) {
+                while (dy >= stepPx) {
+                    mView.stepDigit(1);
+                    mDragY = (mDragY as Number) - stepPx;
+                    dy -= stepPx;
+                    mDidDrag = true;
+                }
+                while (dy <= -stepPx) {
+                    mView.stepDigit(-1);
+                    mDragY = (mDragY as Number) + stepPx;
+                    dy += stepPx;
+                    mDidDrag = true;
+                }
             }
         }
         return true;
