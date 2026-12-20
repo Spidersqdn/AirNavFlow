@@ -4,7 +4,9 @@ import Toybox.System;
 // Data: data/garmin/index.json on the AirNavFlow Pages site, synced before flight, kept in Storage for offline use.
 import Toybox.Application;
 import Toybox.Attention;
+import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.Position;
 import Toybox.WatchUi;
 
@@ -78,13 +80,8 @@ function brightLabel() as String {
 
 function anfBrightMenu() as Void {
     var m = new WatchUi.Menu2({ :title => "BRIGHTNESS" });
-    m.addItem(new WatchUi.MenuItem("AUTO", gBright == null ? "ACTIVE" : "watch default", -1, {}));
-    var pcts = [10, 20, 40, 60, 80, 100];
-    for (var i = 0; i < pcts.size(); i++) {
-        var p = pcts[i];
-        var cur = gBright != null && (((gBright as Float) * 100.0 + 0.5).toNumber() == p);
-        m.addItem(new WatchUi.MenuItem(p.toString() + "%", cur ? "ACTIVE" : null, p, {}));
-    }
+    m.addItem(new WatchUi.MenuItem("AUTO", gBright == null ? "ACTIVE" : "watch default", 0, {}));
+    m.addItem(new WatchUi.MenuItem("MANUAL", gBright != null ? brightLabel() : "adjust", 1, {}));
     WatchUi.pushView(m, new AnfBrightDelegate(), WatchUi.SLIDE_UP);
 }
 
@@ -93,8 +90,175 @@ class AnfBrightDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item) {
         var id = item.getId() as Number;
         WatchUi.popView(WatchUi.SLIDE_DOWN);
-        setBright(id < 0 ? null : (id / 100.0));
+        if (id == 0) {
+            setBright(null);
+            WatchUi.requestUpdate();
+        } else {
+            if (gBright == null) { setBright(0.5); }
+            var view = new AnfBrightView();
+            WatchUi.pushView(view, new AnfBrightViewDelegate(view), WatchUi.SLIDE_UP);
+        }
+    }
+}
+
+// Native Garmin-style circular brightness adjuster (+ top, - bottom, sun + arc in center)
+class AnfBrightView extends WatchUi.View {
+    var mH as Number = 260;
+
+    function initialize() {
+        View.initialize();
+    }
+
+    function step(deltaPct as Number) as Void {
+        var cur = gBright == null ? 50 : ((gBright as Float) * 100.0 + 0.5).toNumber();
+        var next = cur + deltaPct;
+        if (next < 10) { next = 10; }
+        if (next > 100) { next = 100; }
+        setBright(next / 100.0);
         WatchUi.requestUpdate();
+    }
+
+    function onUpdate(dc as Graphics.Dc) as Void {
+        var w = dc.getWidth();
+        mH = dc.getHeight();
+        var cx = w / 2;
+        var cy = mH / 2;
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+
+        var pct = gBright == null ? 50 : ((gBright as Float) * 100.0 + 0.5).toNumber();
+        if (pct < 10) { pct = 10; }
+        if (pct > 100) { pct = 100; }
+
+        // Top '+' glyph
+        var plusY = mH * 17 / 100;
+        var arm = w * 45 / 1000;
+        if (arm < 8) { arm = 8; }
+        dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(3);
+        dc.drawLine(cx - arm, plusY, cx + arm, plusY);
+        dc.drawLine(cx, plusY - arm, cx, plusY + arm);
+
+        // Bottom '-' glyph
+        var minusY = mH * 83 / 100;
+        dc.drawLine(cx - arm, minusY, cx + arm, minusY);
+
+        // Center ring track
+        var r = w * 22 / 100;
+        dc.setColor(nc(0x555555), Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        dc.drawCircle(cx, cy, r);
+
+        // Active brightness arc sweeping clockwise from 12 o'clock (90 deg)
+        dc.setColor(nc(0xDDDDDD), Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(6);
+        if (pct >= 100) {
+            dc.drawCircle(cx, cy, r);
+        } else {
+            var endDeg = 90 - (pct * 360 / 100);
+            if (endDeg < 0) { endDeg += 360; }
+            dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, 90, endDeg);
+        }
+
+        // Center sun icon (filled core + 8 rays)
+        var coreR = w * 35 / 1000;
+        if (coreR < 6) { coreR = 6; }
+        var rayIn = coreR + 4;
+        var rayOut = coreR + 10;
+        dc.setColor(nc(0xCCCCCC), Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(cx, cy, coreR);
+        dc.setPenWidth(2);
+        for (var i = 0; i < 8; i++) {
+            var a = Math.toRadians(i * 45.0);
+            var ca = Math.cos(a);
+            var sa = Math.sin(a);
+            dc.drawLine(cx + (ca * rayIn).toNumber(), cy + (sa * rayIn).toNumber(),
+                        cx + (ca * rayOut).toNumber(), cy + (sa * rayOut).toNumber());
+        }
+        dc.setPenWidth(1);
+    }
+}
+
+class AnfBrightViewDelegate extends WatchUi.BehaviorDelegate {
+    private var mView as AnfBrightView;
+    private var mDragY as Number or Null = null;
+    private var mDidDrag as Boolean = false;
+
+    function initialize(view as AnfBrightView) {
+        BehaviorDelegate.initialize();
+        mView = view;
+    }
+
+    function onPreviousPage() as Boolean {
+        mView.step(10);
+        return true;
+    }
+
+    function onNextPage() as Boolean {
+        mView.step(-10);
+        return true;
+    }
+
+    function onSelect() as Boolean {
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        return true;
+    }
+
+    function onBack() as Boolean {
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        return true;
+    }
+
+    function onTap(evt) as Boolean {
+        var c = evt.getCoordinates();
+        if (c[1] < mView.mH / 2) {
+            mView.step(10);
+        } else {
+            mView.step(-10);
+        }
+        return true;
+    }
+
+    function onDrag(evt) as Boolean {
+        var c = evt.getCoordinates();
+        var t = evt.getType();
+        if (t == WatchUi.DRAG_TYPE_START) {
+            mDragY = c[1];
+            mDidDrag = false;
+        } else if (t == WatchUi.DRAG_TYPE_STOP) {
+            mDragY = null;
+        } else if (mDragY != null) {
+            var stepPx = mView.mH / 12;
+            if (stepPx < 16) { stepPx = 16; }
+            var dy = (mDragY as Number) - c[1];
+            while (dy >= stepPx) {
+                mView.step(10);
+                mDragY = (mDragY as Number) - stepPx;
+                dy -= stepPx;
+                mDidDrag = true;
+            }
+            while (dy <= -stepPx) {
+                mView.step(-10);
+                mDragY = (mDragY as Number) + stepPx;
+                dy += stepPx;
+                mDidDrag = true;
+            }
+        }
+        return true;
+    }
+
+    function onSwipe(evt) as Boolean {
+        if (mDidDrag) {
+            mDidDrag = false;
+            return true;
+        }
+        var dir = evt.getDirection();
+        if (dir == WatchUi.SWIPE_UP) {
+            mView.step(10);
+        } else if (dir == WatchUi.SWIPE_DOWN) {
+            mView.step(-10);
+        }
+        return true;
     }
 }
 
