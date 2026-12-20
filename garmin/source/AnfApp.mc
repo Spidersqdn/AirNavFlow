@@ -234,11 +234,25 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return false;
     }
 
+    // Long-press screen on GARMIN MAP (.iq): open AirNavFlow menu reliably
+    // (fenix 7 firmware intercepts Hold UP as native '+' zoom on MapTrackView).
+    function onHold(evt) as Boolean {
+        if (!BM_ON && mV.mMode == 0) {
+            anfMenu(mV);
+            return true;
+        }
+        return false;
+    }
+
     function onSwipe(evt) {
         if (mV.isGarminBrowsing()) { return false; }
         mSwipeMs = System.getTimer();
         if (mV.isTopoPanning()) { return true; }
         var dir = evt.getDirection();
+        if (!BM_ON && mV.mMode == 0 && dir == WatchUi.SWIPE_UP) {
+            anfMenu(mV);
+            return true;
+        }
         if (mV.mMode == 1) {
             if (dir == WatchUi.SWIPE_UP || dir == WatchUi.SWIPE_DOWN) {
                 mV.scrollNearest(dir == WatchUi.SWIPE_UP ? 1 : -1);

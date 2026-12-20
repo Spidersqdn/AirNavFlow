@@ -22,6 +22,7 @@ class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
 class AnfMap extends WatchUi.MapTrackView {
     private var mFlight as AnfView;
     private var mBrowse as Boolean;
+    private var mZoomActive = false; // true while +/- zoom or browse UI is visible; BACK clears it to clean map first
     private var mShown = false;
     private var mDirty = true;      // rebuild markers only when data/route changes or aircraft moves > 10 NM
     private var mAsLat = null;      // where the airspace dots were last built
@@ -51,8 +52,13 @@ class AnfMap extends WatchUi.MapTrackView {
         return mBrowse || getMapMode() == WatchUi.MAP_MODE_BROWSE;
     }
 
+    function hasZoomOverlay() as Boolean {
+        return mZoomActive || isBrowse();
+    }
+
     function setBrowse(on as Boolean) as Void {
         mBrowse = on;
+        mZoomActive = on;
         setMapMode(on ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
         if (!on) {
             if (mFlight.mLat != null) {
@@ -67,6 +73,7 @@ class AnfMap extends WatchUi.MapTrackView {
 
     function onShow() as Void {
         mShown = true;
+        mZoomActive = true;
         applyBright();
         setMapMode(mBrowse ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
         if (mFlight.mLat != null) {
@@ -82,10 +89,12 @@ class AnfMap extends WatchUi.MapTrackView {
 
     function onHide() as Void {
         mShown = false;
+        mZoomActive = false;
     }
 
     // Zoom changes only the visible bounding box; Garmin re-projects existing markers natively (instant).
     function updateZoom() as Void {
+        mZoomActive = true;
         if (mFlight.mLat != null) {
             updateArea(mFlight.mLat, mFlight.mLon);
         } else {
@@ -291,6 +300,7 @@ class AnfMap extends WatchUi.MapTrackView {
 
     // Native MAP_MODE_BROWSE draws its own +/-, ^/v, </>, 3 START dots, and scale bar.
     function onUpdate(dc as Graphics.Dc) as Void {
+        mBrowse = getMapMode() == WatchUi.MAP_MODE_BROWSE;
         MapView.onUpdate(dc);
         mFlight.drawAlerts(dc);
     }

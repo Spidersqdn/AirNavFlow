@@ -606,9 +606,11 @@ class AnfView extends WatchUi.View {
     }
 
     function exitGarminBrowse() as Boolean {
-        if (!isGarminBrowsing()) { return false; }
-        mGarminMap.setBrowse(false);
-        return true;
+        if (!BM_ON && mMode == 0 && mGarminMap != null && mGarminMap.hasZoomOverlay()) {
+            mGarminMap.setBrowse(false);
+            return true;
+        }
+        return false;
     }
 
     function isTopoPanned() as Boolean {
