@@ -228,8 +228,8 @@ class AnfBrightViewDelegate extends WatchUi.BehaviorDelegate {
         } else if (t == WatchUi.DRAG_TYPE_STOP) {
             mDragY = null;
         } else if (mDragY != null) {
-            var stepPx = mView.mH / 12;
-            if (stepPx < 16) { stepPx = 16; }
+            var stepPx = mView.mH / 5;
+            if (stepPx < 40) { stepPx = 40; }
             var dy = (mDragY as Number) - c[1];
             while (dy >= stepPx) {
                 mView.step(10);
@@ -337,12 +337,11 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // touch: on GARMIN MAP (.iq) tapping enters native 3-mode Pan/Zoom (MAP_MODE_BROWSE) like Garmin's Map app;
-    // on TOPO MAP (.prg) tapping an airport/Wpt opens the info box in the lower third.
+    // touch: on TOPO MAP (.prg) tapping an airport/Wpt opens the info box in the lower third.
+    // On GARMIN MAP (.iq), PAN / ZOOM is opened explicitly from the menu so a casual tap never traps Hold UP.
     function onTap(evt) {
         if (mV.isGarminBrowsing()) { return false; }
         if (!BM_ON && mV.mMode == 0) {
-            mV.openGarminMap();
             return true;
         }
         if (mV.isTopoPanning()) { return true; }
@@ -491,19 +490,16 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Never return false on MAP/TRACK/HSI so a SWIPE_RIGHT back-gesture can NEVER exit the app;
-    // physical BACK button (KEY_ESC / KEY_LAP) is handled via handleBack().
+    // Touch swipe-back NEVER triggers EXIT APP?; cycle page instead.
+    // The physical BACK button (KEY_ESC / KEY_LAP) is handled exclusively in onKey() -> handleBack().
     function onBack() {
         var now = System.getTimer();
-        if (now - mTouchMs < 400) {
-            if (now - mSwipeMs >= 350 && !mV.isTopoPanning()
-                && (mV.mMode == 0 || mV.mMode == 3 || mV.mMode == 4)) {
-                mSwipeMs = now;
-                mV.movePage(-1);
-            }
-            return true;
+        if (now - mSwipeMs >= 350 && !mV.isTopoPanning()
+            && (mV.mMode == 0 || mV.mMode == 3 || mV.mMode == 4)) {
+            mSwipeMs = now;
+            mV.movePage(-1);
         }
-        return handleBack();
+        return true;
     }
 
     // Physical BACK key only:
@@ -541,10 +537,10 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         }
         if (mV.isGarminBrowsing()) { return false; }
         if (key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP) {
-            // On fenix 7, SWIPE_RIGHT can arrive as a synthetic KEY_ESC right after onDrag:
+            // On fenix 7, a touch swipe can arrive as a synthetic KEY_ESC right after onDrag:
             // never exit PAN or trigger EXIT APP? from a touch swipe; cycle page instead.
             var now = System.getTimer();
-            if (now - mTouchMs < 400) {
+            if (now - mTouchMs < 700) {
                 if (now - mSwipeMs >= 350 && !mV.isTopoPanning()
                     && (mV.mMode == 0 || mV.mMode == 3 || mV.mMode == 4)) {
                     mSwipeMs = now;
