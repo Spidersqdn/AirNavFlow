@@ -156,57 +156,6 @@ class AnfDirectDelegate extends WatchUi.Menu2InputDelegate {
 }
 
 // ---------- AIRPORT: VT + 2-letter ICAO picker ----------
-class AnfLetterFactory extends WatchUi.PickerFactory {
-    function initialize() {
-        PickerFactory.initialize();
-    }
-
-    function getSize() as Number {
-        return 26;
-    }
-
-    function getValue(index as Number) as Object? {
-        return ICAO_CHARS.substring(index, index + 1);
-    }
-
-    function getDrawable(index as Number, selected as Boolean) as Drawable? {
-        return new WatchUi.Text({
-            :text => ICAO_CHARS.substring(index, index + 1),
-            :color => Graphics.COLOR_WHITE,
-            :font => Graphics.FONT_MEDIUM,
-            :locX => WatchUi.LAYOUT_HALIGN_CENTER,
-            :locY => WatchUi.LAYOUT_VALIGN_CENTER
-        });
-    }
-}
-
-class AnfPrefixFactory extends WatchUi.PickerFactory {
-    var mPrefixes as Array<String>;
-
-    function initialize(prefixes as Array<String>) {
-        PickerFactory.initialize();
-        mPrefixes = prefixes;
-    }
-
-    function getSize() as Number {
-        return mPrefixes.size();
-    }
-
-    function getValue(index as Number) as Object? {
-        return mPrefixes[index];
-    }
-
-    function getDrawable(index as Number, selected as Boolean) as Drawable? {
-        return new WatchUi.Text({
-            :text => mPrefixes[index],
-            :color => Graphics.COLOR_YELLOW,
-            :font => Graphics.FONT_MEDIUM,
-            :locX => WatchUi.LAYOUT_HALIGN_CENTER,
-            :locY => WatchUi.LAYOUT_VALIGN_CENTER
-        });
-    }
-}
-
 function anfIcaoPrefixes(v) as Array<String> {
     var out = [] as Array<String>;
     var aps = v.mAps as Array;
@@ -226,24 +175,151 @@ function anfIcaoPrefixes(v) as Array<String> {
     return ["VT"];
 }
 
-function anfDirectIcaoPicker(v, forInfo as Boolean) as Void {
-    var f = new AnfLetterFactory();
-    var prefixes = anfIcaoPrefixes(v);
-    var fixedPrefix = prefixes.size() == 1 ? prefixes[0] : null;
-    var firstWheel;
-    if (fixedPrefix != null) {
-        firstWheel = new WatchUi.Text({
-            :text => fixedPrefix,
-            :color => Graphics.COLOR_LT_GRAY,
-            :font => Graphics.FONT_MEDIUM,
-            :locX => WatchUi.LAYOUT_HALIGN_CENTER,
-            :locY => WatchUi.LAYOUT_VALIGN_CENTER
-        });
-    } else {
-        firstWheel = new AnfPrefixFactory(prefixes);
+class AnfIcaoView extends WatchUi.View {
+    var mPrefixes as Array<String>;
+    var mFixedPrefix as Boolean;
+    var mPrefixIdx as Number;
+    var mC1 as Number;
+    var mC2 as Number;
+    var mIdx as Number; // 0 = prefix (only when !mFixedPrefix), 1 = 3rd letter, 2 = 4th letter
+    var mW as Number = 260;
+    var mH as Number = 260;
+
+    function initialize(prefixes as Array<String>, defs as Array<Number>) {
+        View.initialize();
+        mPrefixes = prefixes;
+        mFixedPrefix = (prefixes.size() <= 1);
+        mPrefixIdx = defs[0];
+        mC1 = defs[1];
+        mC2 = defs[2];
+        mIdx = mFixedPrefix ? 1 : 0;
     }
+
+    function minIdx() as Number {
+        return mFixedPrefix ? 1 : 0;
+    }
+
+    function stepWheel(delta as Number) as Void {
+        if (mIdx == 0 && !mFixedPrefix) {
+            var n = mPrefixes.size();
+            mPrefixIdx = (mPrefixIdx + delta + n) % n;
+        } else if (mIdx == 1) {
+            mC1 = (mC1 + delta + 26) % 26;
+        } else {
+            mC2 = (mC2 + delta + 26) % 26;
+        }
+        WatchUi.requestUpdate();
+    }
+
+    function selectColAt(x as Number) as Void {
+        var colW = mW / 4;
+        var left = (mW - colW * 3) / 2;
+        var col = (x - left) / colW;
+        if (col < minIdx()) { col = minIdx(); }
+        if (col > 2) { col = 2; }
+        if (col != mIdx) {
+            mIdx = col;
+            WatchUi.requestUpdate();
+        }
+    }
+
+    function icaoString() as String {
+        return mPrefixes[mPrefixIdx]
+             + ICAO_CHARS.substring(mC1, mC1 + 1)
+             + ICAO_CHARS.substring(mC2, mC2 + 1);
+    }
+
+    private function drawWheelCol(dc as Graphics.Dc, x as Number, left as Number, colW as Number,
+                                  boxY as Number, boxH as Number, cy as Number, hintDy as Number,
+                                  label as String, prevLabel as String, nextLabel as String,
+                                  active as Boolean, mainColor as Number) as Void {
+        if (active) {
+            dc.setColor(nc(0x55AAFF), Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(2);
+            dc.drawRoundedRectangle(left + 2, boxY, colW - 4, boxH, 6);
+            dc.setPenWidth(1);
+            dc.setColor(nc(0x666666), Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x, cy - hintDy, Graphics.FONT_SMALL, prevLabel,
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(x, cy + hintDy, Graphics.FONT_SMALL, nextLabel,
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        } else {
+            dc.setColor(nc(0x666666), Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(left + 6, boxY + boxH - 2, left + colW - 6, boxY + boxH - 2);
+        }
+        dc.setColor(nc(mainColor), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, cy, Graphics.FONT_MEDIUM, label,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    function onUpdate(dc as Graphics.Dc) as Void {
+        mW = dc.getWidth();
+        mH = dc.getHeight();
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+
+        var cx = mW / 2;
+        var cy = mH / 2;
+        var pColW = mW * 28 / 100;
+        var lColW = mW * 22 / 100;
+        var totalW = pColW + lColW * 2;
+        var x0 = cx - totalW / 2;
+        var x1 = x0 + pColW;
+        var x2 = x1 + lColW;
+
+        // Header
+        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, mH * 11 / 100, Graphics.FONT_XTINY, "AIRPORT ICAO",
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        var boxH = mH * 28 / 100;
+        var boxY = cy - boxH / 2;
+        var hintDy = mH * 21 / 100;
+
+        // Prefix column (fixed grey when single prefix, yellow scrollable wheel when multi-prefix)
+        var pn = mPrefixes.size();
+        var pLabel = mPrefixes[mPrefixIdx];
+        var pNext = mPrefixes[(mPrefixIdx + 1) % pn];
+        var pPrev = mPrefixes[(mPrefixIdx + pn - 1) % pn];
+        drawWheelCol(dc, x0 + pColW / 2, x0, pColW, boxY, boxH, cy, hintDy,
+            pLabel, pNext, pPrev,
+            !mFixedPrefix && mIdx == 0,
+            mFixedPrefix ? 0xAAAAAA : Graphics.COLOR_YELLOW);
+
+        // 3rd letter wheel (A-Z)
+        var c1Next = ICAO_CHARS.substring((mC1 + 1) % 26, ((mC1 + 1) % 26) + 1);
+        var c1Prev = ICAO_CHARS.substring((mC1 + 25) % 26, ((mC1 + 25) % 26) + 1);
+        drawWheelCol(dc, x1 + lColW / 2, x1, lColW, boxY, boxH, cy, hintDy,
+            ICAO_CHARS.substring(mC1, mC1 + 1), c1Next, c1Prev,
+            mIdx == 1,
+            mIdx == 1 ? Graphics.COLOR_WHITE : 0xAAAAAA);
+
+        // 4th letter wheel (A-Z)
+        var c2Next = ICAO_CHARS.substring((mC2 + 1) % 26, ((mC2 + 1) % 26) + 1);
+        var c2Prev = ICAO_CHARS.substring((mC2 + 25) % 26, ((mC2 + 25) % 26) + 1);
+        drawWheelCol(dc, x2 + lColW / 2, x2, lColW, boxY, boxH, cy, hintDy,
+            ICAO_CHARS.substring(mC2, mC2 + 1), c2Next, c2Prev,
+            mIdx == 2,
+            mIdx == 2 ? Graphics.COLOR_WHITE : 0xAAAAAA);
+
+        // Bottom OK pill
+        var okW = mW * 32 / 100;
+        var okH = mH * 13 / 100;
+        var okY = mH * 85 / 100;
+        dc.setColor(nc(0x224466), Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(cx - okW / 2, okY - okH / 2, okW, okH, 10);
+        dc.setColor(nc(0x55AAFF), Graphics.COLOR_TRANSPARENT);
+        dc.drawRoundedRectangle(cx - okW / 2, okY - okH / 2, okW, okH, 10);
+        dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, okY, Graphics.FONT_XTINY, "OK",
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+}
+
+function anfDirectIcaoPicker(v, forInfo as Boolean) as Void {
+    var prefixes = anfIcaoPrefixes(v);
     var last = Application.Storage.getValue("directIcao");
-    var defs = [0, ICAO_CHARS.find("B"), ICAO_CHARS.find("D")];
+    var defs = [0, ICAO_CHARS.find("B"), ICAO_CHARS.find("D")] as Array<Number>;
     if (v.mAps.size() > 0) {
         var first = v.mAps[0][0] as String;
         if (first.length() == 4) {
@@ -265,32 +341,26 @@ function anfDirectIcaoPicker(v, forInfo as Boolean) as Void {
             if (i2 != null) { defs[2] = i2; }
         }
     }
-    var p = new WatchUi.Picker({
-        :title => new WatchUi.Text({ :text => "AIRPORT ICAO", :color => Graphics.COLOR_WHITE,
-                                     :locX => WatchUi.LAYOUT_HALIGN_CENTER, :locY => WatchUi.LAYOUT_VALIGN_BOTTOM }),
-        :pattern => [firstWheel, f, f],
-        :defaults => defs
-    });
-    WatchUi.pushView(p, new AnfIcaoDelegate(v, forInfo, fixedPrefix), WatchUi.SLIDE_UP);
+    var view = new AnfIcaoView(prefixes, defs);
+    WatchUi.pushView(view, new AnfIcaoDelegate(v, forInfo, view), WatchUi.SLIDE_UP);
 }
 
-class AnfIcaoDelegate extends WatchUi.PickerDelegate {
+class AnfIcaoDelegate extends WatchUi.BehaviorDelegate {
     var mV;
     var mForInfo as Boolean;
-    var mFixedPrefix as String or Null;
+    var mView as AnfIcaoView;
+    private var mDragY as Number or Null = null;
+    private var mDidDrag as Boolean = false;
 
-    function initialize(v, forInfo as Boolean, fixedPrefix as String or Null) {
-        PickerDelegate.initialize();
+    function initialize(v, forInfo as Boolean, view as AnfIcaoView) {
+        BehaviorDelegate.initialize();
         mV = v;
         mForInfo = forInfo;
-        mFixedPrefix = fixedPrefix;
+        mView = view;
     }
 
-    function onAccept(values as Array) as Boolean {
-        var icao = mFixedPrefix != null ? mFixedPrefix : "";
-        for (var i = 0; i < values.size(); i++) {
-            if (values[i] != null) { icao += values[i].toString(); }
-        }
+    private function submit() as Void {
+        var icao = mView.icaoString();
         Application.Storage.setValue("directIcao", icao);
         var found = null;
         for (var i = 0; i < mV.mAps.size(); i++) {
@@ -301,20 +371,112 @@ class AnfIcaoDelegate extends WatchUi.PickerDelegate {
         }
         if (found == null) {
             if (WatchUi has :showToast) { WatchUi.showToast(icao + " NOT FOUND", {}); }
-            return true;
+            return;
         }
         WatchUi.popView(WatchUi.SLIDE_DOWN);
         if (mForInfo) {
             mV.openAirportByIcao(icao);
-            return true;
+            return;
         }
         anfApplyDirect(mV, found, null);
         if (WatchUi has :showToast) { WatchUi.showToast("DIRECT " + icao, {}); }
+    }
+
+    function onPreviousPage() as Boolean {
+        mView.stepWheel(1);
         return true;
     }
 
-    function onCancel() as Boolean {
+    function onNextPage() as Boolean {
+        mView.stepWheel(-1);
+        return true;
+    }
+
+    function onSelect() as Boolean {
+        if (mView.mIdx < 2) {
+            mView.mIdx += 1;
+            WatchUi.requestUpdate();
+        } else {
+            submit();
+        }
+        return true;
+    }
+
+    function onBack() as Boolean {
+        if (mView.mIdx > mView.minIdx()) {
+            mView.mIdx -= 1;
+            WatchUi.requestUpdate();
+            return true;
+        }
         WatchUi.popView(WatchUi.SLIDE_DOWN);
+        return true;
+    }
+
+    // Finger drag up/down directly scrolls the touched ICAO column (wheel feel)
+    function onDrag(evt) as Boolean {
+        var c = evt.getCoordinates();
+        var t = evt.getType();
+        if (t == WatchUi.DRAG_TYPE_START) {
+            mView.selectColAt(c[0]);
+            mDragY = c[1];
+            mDidDrag = false;
+        } else if (t == WatchUi.DRAG_TYPE_STOP) {
+            mDragY = null;
+        } else if (mDragY != null) {
+            var stepPx = mView.mH / 12;
+            if (stepPx < 16) { stepPx = 16; }
+            var dy = (mDragY as Number) - c[1];
+            while (dy >= stepPx) {
+                mView.stepWheel(1);
+                mDragY = (mDragY as Number) - stepPx;
+                dy -= stepPx;
+                mDidDrag = true;
+            }
+            while (dy <= -stepPx) {
+                mView.stepWheel(-1);
+                mDragY = (mDragY as Number) + stepPx;
+                dy += stepPx;
+                mDidDrag = true;
+            }
+        }
+        return true;
+    }
+
+    function onSwipe(evt) as Boolean {
+        if (mDidDrag) {
+            mDidDrag = false;
+            return true;
+        }
+        var dir = evt.getDirection();
+        if (dir == WatchUi.SWIPE_UP) {
+            mView.stepWheel(1);
+        } else if (dir == WatchUi.SWIPE_DOWN) {
+            mView.stepWheel(-1);
+        } else if (dir == WatchUi.SWIPE_LEFT && mView.mIdx < 2) {
+            mView.mIdx += 1;
+            WatchUi.requestUpdate();
+        } else if (dir == WatchUi.SWIPE_RIGHT && mView.mIdx > mView.minIdx()) {
+            mView.mIdx -= 1;
+            WatchUi.requestUpdate();
+        }
+        return true;
+    }
+
+    function onTap(evt) as Boolean {
+        var c = evt.getCoordinates();
+        if (c[1] >= mView.mH * 75 / 100) {
+            submit();
+            return true;
+        }
+        var prevIdx = mView.mIdx;
+        mView.selectColAt(c[0]);
+        if (mView.mIdx == prevIdx) {
+            if (c[1] < mView.mH * 38 / 100) {
+                mView.stepWheel(1);
+            } else if (c[1] > mView.mH * 62 / 100) {
+                mView.stepWheel(-1);
+            }
+        }
         return true;
     }
 }
