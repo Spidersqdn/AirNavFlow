@@ -4,14 +4,15 @@
    - Province borders / fonts: stale-while-revalidate
    - lib/ (vendor CSS/JS + pdf.js): fetched once into its own cache, kept across app versions
    - map/*.pmtiles is NOT handled here: the app stores it in its own cache ('fp-offline-map-v1') */
-var APP_CACHE='fp-app-v257';
+var APP_CACHE='fp-app-v258';
 var RUNTIME_CACHE='fp-runtime-v1';
 var LIB_CACHE='fp-lib-v1';   /* rename when an existing file in lib/ is replaced */
 var CORE_LIB=['lib/leaflet.css','lib/leaflet.min.js','lib/jszip.min.js','lib/pmtiles.js','lib/protomaps-leaflet.min.js'];
 var LIB=['lib/pdf.min.js','lib/pdf.worker.min.js'];
 var SHELL=['./'];
 var DISTRICTS='data/packs/TH/districts.json';
-var OPTIONAL=[DISTRICTS,'index.html','manifest.webmanifest','icons/apple-touch-icon.png','icons/icon-192.png','icons/icon-512.png','icons/sqn201.png','icons/slide-bg.jpg'];
+var CIVIL_AIRPORTS='data/reference-airports.json';
+var OPTIONAL=[DISTRICTS,CIVIL_AIRPORTS,'index.html','manifest.webmanifest','icons/apple-touch-icon.png','icons/icon-192.png','icons/icon-512.png','icons/sqn201.png','icons/slide-bg.jpg'];
 var RUNTIME_HOSTS=['cdn.jsdelivr.net','raw.githubusercontent.com','fonts.googleapis.com','fonts.gstatic.com'];
 
 self.addEventListener('install',function(e){
@@ -53,7 +54,7 @@ self.addEventListener('fetch',function(e){
   if(url.origin===self.location.origin){
     if(/\.pmtiles$/i.test(url.pathname))return;
     if(/\/notam\//.test(url.pathname))return;   // daily NOTAM file: always from network (app keeps its own offline copy)
-    if(/\/data\//.test(url.pathname)&&!url.pathname.endsWith('/'+DISTRICTS))return;    // data/*.txt backup: same, app keeps its own offline copy
+    if(/\/data\//.test(url.pathname)&&!url.pathname.endsWith('/'+DISTRICTS)&&!url.pathname.endsWith('/'+CIVIL_AIRPORTS))return;    // data/*.txt backup: same, app keeps its own offline copy
     if(/\/DataBase\/CoWork\//.test(url.pathname))return;   // shared AD/RWY/สนามบิน ทบ. + places.json (DataBase repo): app keeps its own offline copy
     if(/\/DataBase\/AirNavFlow\/charts\//.test(url.pathname))return;   // built-in charts: app checks size vs index.json, keeps its own offline copy (fp-charts-db-v1)
     if(/\/DataBase\/AirNavFlow\/poc\//.test(url.pathname))return;      // encrypted POC contacts: app keeps its own encrypted offline copy (fp-poc-enc-v1)
