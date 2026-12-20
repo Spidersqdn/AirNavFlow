@@ -770,7 +770,11 @@ td button{padding:0 7px;line-height:22px;color:var(--red);background:none;border
 html.night-mode :is(#chartAirportDialog,#visiblePacks,.chart-airport-all){background:#120404}
 .off-row button:disabled{opacity:.5;cursor:not-allowed}
 #packOfflineFiles{border:0;padding:0;margin:0;min-inline-size:0}
-#downloadAllPackRow[hidden]{display:none}
+.pack-actions-row{gap:5px;flex-wrap:nowrap}
+.pack-actions-row button{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px 6px}
+#downloadAllPack[hidden]{display:none}
+.pack-action-status{display:flex;flex-direction:column;gap:2px}
+.pack-action-status .offline-info:empty{display:none}
 .offline-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
 .offline-head b{font-size:12px}
 .offline-head small{font:11px var(--mono);padding:2px 8px;border-radius:10px;background:#2f3338;border:1px solid var(--line)}
@@ -1756,13 +1760,13 @@ html.night-mode .app-dlg-box button.app-dlg-pri{background:#8f1d14!important;bor
       <button type="submit">เสร็จ</button>
     </form>
   </dialog>
-  <div class="off-row">
+  <div class="off-row pack-actions-row">
     <button type="button" id="exportPack">Export Pack</button>
     <button type="button" id="addPackManual">Add Manually</button>
-    <span class="offline-info" id="packArchiveStatus" role="status"></span>
-  </div>
-  <div class="off-row" id="downloadAllPackRow">
     <button type="button" id="downloadAllPack">Download All Pack</button>
+  </div>
+  <div class="pack-action-status">
+    <span class="offline-info" id="packArchiveStatus" role="status"></span>
     <span class="offline-info" id="downloadAllPackStatus" role="status"></span>
   </div>
   <fieldset id="packOfflineFiles">
@@ -2079,7 +2083,8 @@ var packSuffix=packCacheSuffix(packCode);
 var countryPack=packSettings(packCode);
 var localPack=!countryPack.mapSite, localChartsOnly=!packChartsSite(packCode);
 var localDatabaseOnly=!packHasOnlineDatabase(packCode);
-const MAP_SITE=packMapSite(packCode)||COUNTRY_PACKS.TH.mapSite;
+var MAP_SITE=packMapSite(packCode)||COUNTRY_PACKS.TH.mapSite;
+const TH_PACK_VERSION=document.getElementById('activePackVersion').textContent;
 const visibleAirports=[];
 let packRefresh=0;
 let extraOSM=[];
@@ -2087,25 +2092,51 @@ let extraElevation=[];
 let primaryElevation=null;
 let extraEnroute=[];
 
-
+function syncPackGlobals(code){
+  packCode=code;
+  packSuffix=packCacheSuffix(packCode);
+  countryPack=packSettings(packCode);
+  localPack=!countryPack.mapSite;
+  localChartsOnly=!packChartsSite(packCode);
+  localDatabaseOnly=!packHasOnlineDatabase(packCode);
+  MAP_SITE=packMapSite(packCode)||COUNTRY_PACKS.TH.mapSite;
+  if(typeof OFFLINE_MAP_URL!=='undefined'){
+    OFFLINE_MAP_URL='map/'+countryPack.basemap;
+    OFFLINE_CACHE='fp-offline-map-v1'+packSuffix;
+  }
+  if(typeof ELEV_URL!=='undefined'){
+    ELEV_URL='map/'+countryPack.terrain;
+    ELEV_CACHE='fp-offline-elev-v1'+packSuffix;
+  }
+  if(typeof PLACES_URL!=='undefined'){
+    PLACES_URL=countryPack.places;
+    PLACES_CACHE='fp-places-v1'+packSuffix;
+  }
+  if(typeof CHART_DB_URL!=='undefined'){
+    CHART_DB_URL=packChartsSite(packCode)||CHART_CONF_URL;
+    CHART_DB_CACHE='fp-charts-db-v1'+packSuffix;
+  }
+}
+function renderActivePackVersion(){
+  const el=document.getElementById('activePackVersion');
+  if(!el)return;
+  el.textContent=packCode==='TH'?TH_PACK_VERSION:
+    packName(packCode)+(packMapsOnly(packCode)?' • MAP/TERRAIN ONLY — AIP NOT INCLUDED':localPack?' • IMPORTED DATA — VERIFY AIP / NOTAM':' • REVIEW DATA — VERIFY AIP / NOTAM');
+}
 
 function setupCountries(){
   const select=document.getElementById('dataPackSelect');
   for(const code of packCodes)select.add(new Option(packName(code),code));
-  if(packCode!=='TH')document.getElementById('activePackVersion').textContent=packName(packCode)+(packMapsOnly(packCode)?' • MAP/TERRAIN ONLY — AIP NOT INCLUDED':localPack?' • IMPORTED DATA — VERIFY AIP / NOTAM':' • REVIEW DATA — VERIFY AIP / NOTAM');
+  renderActivePackVersion();
   select.value=packCode;
   function activate(code){
     select.value=packCode;
     if(code===packCode)return;
-    if(gpsTrackWatch!=null||navTrackSince!=null||offlineState.busy||elevState.busy||userMaps.some(m=>m._copying)||chartDownloading||countryImports){
-      alert('หยุดติดตามตำแหน่งและรอดาวน์โหลดเสร็จก่อนเปลี่ยนประเทศ');return;
+    if(offlineState.busy||elevState.busy||userMaps.some(m=>m._copying)||chartDownloading||countryImports){
+      alert('รอดาวน์โหลดเสร็จก่อนเปลี่ยนประเทศ');return;
     }
-    if(!confirm('เปลี่ยนเป็น '+packName(code)+' และโหลดแอปใหม่?'))return;
     try{
-      const codes=[...new Set([...packCodes,code])];
-      const visible=[...new Set([...visiblePackCodes,code])];
-      savePacks(codes,code,visible);
-      setTimeout(()=>location.reload(),80);
+      switchPack(code,{moveMap:gpsTrackWatch==null&&navTrackSince==null});
     }catch(e){alert('บันทึกประเทศไม่ได้');}
   }
   select.onchange=()=>{const next=select.value;select.blur();setTimeout(()=>activate(next),50);};
@@ -10987,9 +11018,11 @@ async function fetchPackChartIndex(code){
   return [];
 }
 function chartDbLoadIndex(){
-  const pubP=packChartsSite(packCode)?fetchPackChartIndex(packCode):Promise.resolve([]);
+  const targetCode=packCode;
+  const pubP=packChartsSite(targetCode)?fetchPackChartIndex(targetCode):Promise.resolve([]);
   const confP=fetch(CHART_CONF_URL+'index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null);
   return Promise.all([pubP,confP]).then(function([pub,conf]){
+    if(targetCode!==packCode)return;
     const confCharts=conf&&Array.isArray(conf.charts)?conf.charts.filter(e=>e&&typeof e.f==='string'&&e.u).map(e=>({...e,base:CHART_CONF_URL,pack:'TH'})):
       (chartDbIdx&&Array.isArray(chartDbIdx.charts)?chartDbIdx.charts.filter(e=>e&&e.u):[]);
     const enc=(conf&&conf.enc)||(chartDbIdx&&chartDbIdx.enc)||undefined;
@@ -10998,12 +11031,13 @@ function chartDbLoadIndex(){
       try{localStorage.setItem('fp-charts-db-idx'+packSuffix,JSON.stringify(chartDbIdx));}catch(e){}
     }
     return chartKeyRestore().then(function(){
+      if(targetCode!==packCode)return;
       updateVisibleCharts();
       var had=!!chartCur();chartDbMerge();chartRender();
       if(!had)chartSelect(chartCur(),false);
       chartDbOfflineState();
     });
-  }).catch(function(){chartDbOfflineState();}); /* offline: keep the last list */
+  }).catch(function(){if(targetCode===packCode)chartDbOfflineState();}); /* offline: keep the last list */
 }
 function chartFileCache(c){
   const country=/^local\/([A-Z]{2})\//.exec(c.db);
@@ -11096,12 +11130,14 @@ chartAirportOptions.onchange=function(event){
 };
 function chartDbOfflineState(){
   if(localChartsOnly){
+    if(chartAirportPicker)chartAirportPicker.hidden=true;
     document.getElementById('chartDbInfo').textContent=localCharts.length+' PDF';
     document.getElementById('chartDbDel').disabled=!localCharts.length;
     return;
   }
   var btn=document.getElementById('chartDbBtn');if(!btn)return;
   if(chartDownloading)return;
+  const targetCode=packCode;
   const entries=currentPackCharts();
   refreshChartAirports(entries);
   const list=selectedOfflineCharts(entries);
@@ -11114,7 +11150,7 @@ function chartDbOfflineState(){
   var tot=list.reduce(function(s,e){return s+(e.bytes||0);},0),mb=(tot/1048576).toFixed(0)+' MB';
   const selection=[...selectedChartAirports].join("|");
   caches.open(CHART_DB_CACHE).then(function(k){return k.keys();}).then(function(ks){
-    if([...selectedChartAirports].join("|")!==selection||chartDownloading||!list.length)return;
+    if(targetCode!==packCode||[...selectedChartAirports].join("|")!==selection||chartDownloading||!list.length)return;
     var urls=new Set(ks.map(function(req){return req.url;}));
     var count=list.filter(function(e){return urls.has(chartDbUrl(e.u||e.f,e.u?CHART_CONF_URL:e.base));}).length;
     del.disabled=count===0;
@@ -11955,21 +11991,26 @@ function deleteOfflineMap(){
   }).then(function(){renderOfflineInfo();});
 }
 function initOfflineMap(){
+  const targetCode=packCode;
   setNetStatus();renderOfflineInfo();
-  useStoredOfflineMap().then(function(stored){
+  return useStoredOfflineMap().then(function(stored){
+    if(targetCode!==packCode)return;
     if(stored){
       map.removeLayer(sat);offlineBase.addTo(map);
       if(localPack||!PLACES_URL)return;
       /* map downloaded before the place index existed: fetch the small index once */
       caches.open(PLACES_CACHE).then(function(c){return c.match(PLACES_URL);}).then(function(r){
-        if(r)return loadPlaces().then(function(){renderOfflineInfo();});
+        if(targetCode!==packCode)return;
+        if(r)return loadPlaces().then(function(){if(targetCode===packCode)renderOfflineInfo();});
         return savePlaces();
       }).catch(function(){});
       return;
     }
-    return mapSrc(countryPack.basemap).then(setOfflineSource).then(function(){offlineState.onServer=true;})
-      .catch(function(){offlineState.onServer=navigator.onLine?false:null;});
-  }).then(function(){renderOfflineInfo();});
+    return mapSrc(countryPack.basemap,targetCode).then(function(src){
+      if(targetCode!==packCode)return;
+      return setOfflineSource(src).then(function(){if(targetCode===packCode)offlineState.onServer=true;});
+    }).catch(function(){if(targetCode===packCode)offlineState.onServer=navigator.onLine?false:null;});
+  }).then(function(){if(targetCode===packCode)renderOfflineInfo();});
 }
 document.getElementById('offlineDl').onclick=()=>downloadOfflineMap();
 document.getElementById('offlineDel').onclick=deleteOfflineMap;
@@ -12055,12 +12096,15 @@ function deleteElev(){
   }).then(function(){renderElevInfo();});
 }
 function initElev(){
+  const targetCode=packCode;
   renderElevInfo();
-  useStoredElev().then(function(stored){
-    if(stored)return;
-    return mapSrc(countryPack.terrain).then(setElevSource).then(function(){elevState.onServer=true;})
-      .catch(function(){elevState.onServer=navigator.onLine?false:null;});
-  }).then(function(){renderElevInfo();});
+  return useStoredElev().then(function(stored){
+    if(targetCode!==packCode||stored)return;
+    return mapSrc(countryPack.terrain,targetCode).then(function(src){
+      if(targetCode!==packCode)return;
+      return setElevSource(src).then(function(){if(targetCode===packCode)elevState.onServer=true;});
+    }).catch(function(){if(targetCode===packCode)elevState.onServer=navigator.onLine?false:null;});
+  }).then(function(){if(targetCode===packCode)renderElevInfo();});
 }
 document.getElementById('elevDl').onclick=()=>downloadElev();
 document.getElementById('elevDel').onclick=deleteElev;
@@ -12298,13 +12342,24 @@ loadOffRoute();
 loadImportedRoute();
 // Extra countries use local vector, terrain and raster PMTiles, plus public PDF charts.
 async function loadCountryCharts(){
-  localCharts=await readLocalPackCharts(packCode);
+  const targetCode=packCode;
+  const loaded=await readLocalPackCharts(targetCode);
+  if(targetCode!==packCode)return;
+  localCharts=loaded;
   chartDbMerge();
   chartRender();
   cbRender();
   chartDbOfflineState();
 }
+function resetLocalFiles(){
+  document.querySelectorAll('.pack-local-import').forEach(btn=>btn.remove());
+  for(const id of ['offlineDl','elevDl','umapEnrBtn','chartDbBtn']){
+    const el=document.getElementById(id);
+    if(el){el.hidden=false;el.style.display='';}
+  }
+}
 function setupLocalFiles(kinds=['MAP','TERRAIN','ENROUTE','CHART']){
+  resetLocalFiles();
   const resources=[
     ['offlineDl','MAP',OFFLINE_CACHE,OFFLINE_MAP_URL],
     ['elevDl','TERRAIN',ELEV_CACHE,ELEV_URL],
@@ -12317,6 +12372,7 @@ function setupLocalFiles(kinds=['MAP','TERRAIN','ENROUTE','CHART']){
     original.style.display='none';
     const button=document.createElement('button');
     button.type='button';
+    button.className='pack-local-import';
     button.textContent='Import';
     button.title=kind==='CHART'?'PDF':kind+' · PMTiles';
     original.after(button);
@@ -12357,14 +12413,16 @@ function setupLocalFiles(kinds=['MAP','TERRAIN','ENROUTE','CHART']){
             await useStoredElev();
             renderElevInfo();
           }else{
-            const entry=userMaps.find(m=>m.builtin);
-            if(entry.layer)umapGroup.removeLayer(entry.layer);
-            entry.layer=null;
-            entry.stored=true;
-            entry.bytes=file.size;
-            umapSave();
-            umapRender();
-            if(entry.on)await umapBuiltinOpen(entry).then(m=>umapShow(m,true));
+            const entry=userMaps.find(m=>m.builtin&&(m.code||packCode)===packCode);
+            if(entry){
+              if(entry.layer)umapGroup.removeLayer(entry.layer);
+              entry.layer=null;
+              entry.stored=true;
+              entry.bytes=file.size;
+              umapSave();
+              umapRender();
+              if(entry.on)await umapBuiltinOpen(entry).then(m=>umapShow(m,true));
+            }
           }
         }catch(err){
           if(kind==='CHART')await loadCountryCharts().catch(()=>{});
@@ -12376,9 +12434,12 @@ function setupLocalFiles(kinds=['MAP','TERRAIN','ENROUTE','CHART']){
   }
   loadCountryCharts().catch(()=>{document.getElementById('chartDbInfo').textContent='เปิดพื้นที่เก็บไฟล์ไม่ได้';});
 }
-if(localPack)setupLocalFiles();
-else if(localChartsOnly)setupLocalFiles(packEnrouteSite(packCode)?['CHART']:['ENROUTE','CHART']);
-else loadCountryCharts().catch(()=>{});
+function syncLocalFilesUI(){
+  if(localPack)setupLocalFiles();
+  else if(localChartsOnly)setupLocalFiles(packEnrouteSite(packCode)?['CHART']:['ENROUTE','CHART']);
+  else{resetLocalFiles();loadCountryCharts().catch(()=>{});}
+}
+syncLocalFilesUI();
 /* Country data is individually cacheable. Additional countries use user-supplied files. */
 const COUNTRY_DATA_CACHE='fp-country-data-v1';
 const DATABASE_PARTS=['provinces','airports','airspace'];
@@ -12491,13 +12552,15 @@ async function saveCountryDatabase(){
   return true;
 }
 async function renderPackDatabase(){
+  const targetCode=packCode;
   const info=document.getElementById('packDatabaseInfo');
   const download=document.getElementById('packDatabaseDl');
   const del=document.getElementById('packDatabaseDel');
-  const bundled=await storedPackResponse(packCode,'database').catch(()=>null);
-  const responses=bundled?[bundled]:await Promise.all(DATABASE_PARTS.map(kind=>storedPackResponse(packCode,kind).catch(()=>null)));
+  const bundled=await storedPackResponse(targetCode,'database').catch(()=>null);
+  const responses=bundled?[bundled]:await Promise.all(DATABASE_PARTS.map(kind=>storedPackResponse(targetCode,kind).catch(()=>null)));
   const stored=responses.filter(Boolean);
   const bytes=(await Promise.all(stored.map(async response=>(await response.blob()).size))).reduce((sum,n)=>sum+n,0);
+  if(targetCode!==packCode)return;
   const size=bytes>=1048576?(bytes/1048576).toFixed(1)+' MB':Math.ceil(bytes/1024)+' KB';
   info.textContent=bundled||stored.length===DATABASE_PARTS.length?'✓ '+size:stored.length?'เก็บแล้ว '+stored.length+'/3 · '+size:'ยังไม่โหลด';
   download.textContent=localDatabaseOnly?'Import':stored.length?'Update':'Download';
@@ -12522,17 +12585,21 @@ function setupCountryDatabase(){
   for(const event of ['online','offline'])window.addEventListener(event,renderPackDatabase);
   renderPackDatabase();
 }
+var renderDownloadAllPack=function(){};
 function setupDownloadAllPack(){
-  const row=document.getElementById('downloadAllPackRow');
   const button=document.getElementById('downloadAllPack');
   const status=document.getElementById('downloadAllPackStatus');
   const fields=document.getElementById('packOfflineFiles');
   let running=false;
-  row.hidden=localPack;
-  if(packMapsOnly(packCode))button.textContent='Download Map + Terrain';
   const update=()=>{button.disabled=running||!('caches' in window)||!navigator.onLine;};
+  renderDownloadAllPack=()=>{
+    button.hidden=localPack;
+    button.textContent=packMapsOnly(packCode)?'Download Map + Terrain':'Download All Pack';
+    if(!running)status.textContent='';
+    update();
+  };
   for(const event of ['online','offline'])window.addEventListener(event,update);
-  update();
+  renderDownloadAllPack();
   button.onclick=async()=>{
     if(running||localPack||!navigator.onLine)return;
     if(offlineState.busy||elevState.busy||chartDownloading||countryImports||userMaps.some(m=>m._copying)){
@@ -12567,19 +12634,24 @@ function setupDownloadAllPack(){
     }
   };
 }
+var renderVisiblePackOptions=function(){};
 function setupVisiblePacks(){
   const dialog=document.getElementById('visiblePacks');
   document.getElementById('visiblePacksBtn').onclick=()=>dialog.showModal();
   const root=document.getElementById('visiblePackOptions');
-  const options=document.getElementById('dataPackSelect').options;
-  for(const option of options){
-    const row=document.createElement('label');
-    const box=document.createElement('input');
-    box.type='checkbox';box.value=option.value;
-    box.checked=visiblePackCodes.includes(option.value);
-    row.append(box,option.textContent);
-    root.append(row);
-  }
+  renderVisiblePackOptions=()=>{
+    root.replaceChildren();
+    const options=document.getElementById('dataPackSelect').options;
+    for(const option of options){
+      const row=document.createElement('label');
+      const box=document.createElement('input');
+      box.type='checkbox';box.value=option.value;
+      box.checked=visiblePackCodes.includes(option.value);
+      row.append(box,option.textContent);
+      root.append(row);
+    }
+  };
+  renderVisiblePackOptions();
   dialog.onclose=function(){
     const next=[...root.querySelectorAll('input:checked')].map(input=>input.value);
     if(next.join()===visiblePackCodes.join())return;
@@ -12589,6 +12661,64 @@ function setupVisiblePacks(){
       refreshCountryLayers();
     }catch(err){alert('บันทึก Pack ที่แสดงไม่ได้');}
   };
+}
+function switchPack(code,{moveMap=true}={}){
+  const nextCodes=[...new Set([...packCodes,code])];
+  const nextVisible=[...new Set([...visiblePackCodes,code])];
+  savePacks(nextCodes,code,nextVisible);
+  packCodes=nextCodes;
+  visiblePackCodes=nextVisible;
+  syncPackGlobals(code);
+  const select=document.getElementById('dataPackSelect');
+  if(select){
+    if(![...select.options].some(o=>o.value===code))select.add(new Option(packName(code),code));
+    select.value=packCode;
+  }
+  renderActivePackVersion();
+  renderVisiblePackOptions();
+  renderDownloadAllPack();
+  syncLocalFilesUI();
+  offlinePM=null;offlineHeader=null;offlineMaxZ=12;
+  offlineState={stored:false,bytes:0,savedAt:0,onServer:null,busy:false};
+  placesIdx=null;placesLoading=null;placesState={stored:false,count:0};
+  refreshOfflineStyle();
+  initOfflineMap();
+  primaryElevation=null;
+  elevState={stored:false,bytes:0,savedAt:0,onServer:null,busy:false};
+  refreshElevationSources();
+  initElev();
+  const enrId='aip-enroute'+packCacheSuffix(code);
+  let enr=userMaps.find(m=>m.builtin&&(m.code||packCode)===code);
+  if(!enr){
+    enr={id:enrId,code,name:'ENROUTE ('+code+')',file:'enroute.pmtiles',type:4,minZ:5,maxZ:10,opacity:0.85,on:false,builtin:true,stored:false,bounds:null,layer:null};
+    userMaps.unshift(enr);
+  }
+  umapRender();
+  if('caches' in window){
+    caches.open(UMAP_CACHE).then(c=>c.match(umapKey(enr.id))).then(r=>{
+      if(packCode!==code)return;
+      if(r){
+        return r.blob().then(b=>{
+          if(packCode!==code)return;
+          enr.stored=true;enr.bytes=b.size;umapRender();
+        });
+      }
+      enr.stored=false;enr.bytes=0;umapRender();
+    }).catch(()=>{});
+  }
+  const confCharts=chartDbIdx&&Array.isArray(chartDbIdx.charts)?chartDbIdx.charts.filter(e=>e&&e.u):[];
+  const enc=chartDbIdx&&chartDbIdx.enc||undefined;
+  let savedIdx=null;
+  try{savedIdx=JSON.parse(localStorage.getItem('fp-charts-db-idx'+packSuffix)||'null');}catch(e){}
+  const pubSaved=savedIdx&&Array.isArray(savedIdx.charts)?savedIdx.charts.filter(e=>e&&typeof e.f==='string'&&!e.u):[];
+  chartDbIdx=(pubSaved.length||confCharts.length||enc)?{charts:[...pubSaved,...confCharts],enc}:null;
+  selectedChartAirports.clear();
+  chartAirportGroups=[];
+  if(!localChartsOnly)chartDbLoadIndex();
+  else chartDbOfflineState();
+  renderPackDatabase();
+  refreshCountryLayers();
+  if(moveMap)map.setView(countryPack.center,countryPack.zoom);
 }
 async function countryStoredTiles(code,kind){
   const config=packSettings(code);
@@ -12841,7 +12971,8 @@ async function installPackArchive(file,status){
     }
     throw err;
   }
-  location.reload();
+  switchPack(code);
+  status.textContent='✓ นำเข้า '+packName(code)+' แล้ว';
 }
 
 async function makePackArchive(code,status){

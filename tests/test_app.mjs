@@ -973,3 +973,47 @@ test('four new countries offer map and terrain only; no Thai database or ENROUTE
   assert.match(APP_JS,/MAP\/TERRAIN ONLY — AIP NOT INCLUDED/);
   assert.match(APP_JS,/\['OSM','TERRAIN'\]\.includes\(label\)/);
 });
+
+test('live pack switching updates all pack globals without location.reload()', () => {
+  const config = APP_JS.slice(APP_JS.indexOf('const ANF_SITE='), APP_JS.indexOf('let packCodes='));
+  const helpers = ['packName','packMapSite','packTerrainSite','packEnrouteSite','packChartsSite','packHasOnlineDatabase','packMapsOnly','packSettings','packCacheSuffix','syncPackGlobals'];
+  const ctx = {
+    packCode:'TH', packSuffix:'', countryPack:null, localPack:false, localChartsOnly:false, localDatabaseOnly:false,
+    MAP_SITE:'', OFFLINE_MAP_URL:'', OFFLINE_CACHE:'', ELEV_URL:'', ELEV_CACHE:'', PLACES_URL:'', PLACES_CACHE:'',
+    CHART_CONF_URL:'https://spidersqdn.github.io/DataBase/AirNavFlow/charts/', CHART_DB_URL:'', CHART_DB_CACHE:'',
+    localStorage:{getItem:()=>null},
+  };
+  vm.runInNewContext(config+'\n'+helpers.map(n=>extractFunction(APP_JS,n)).join('\n'),ctx);
+
+  ctx.syncPackGlobals('MY');
+  assert.equal(ctx.packCode,'MY');
+  assert.equal(ctx.packSuffix,'-MY');
+  assert.equal(ctx.localPack,false);
+  assert.equal(ctx.localChartsOnly,false);
+  assert.equal(ctx.localDatabaseOnly,false);
+  assert.equal(ctx.OFFLINE_CACHE,'fp-offline-map-v1-MY');
+  assert.equal(ctx.ELEV_CACHE,'fp-offline-elev-v1-MY');
+  assert.equal(ctx.CHART_DB_CACHE,'fp-charts-db-v1-MY');
+
+  ctx.syncPackGlobals('MM');
+  assert.equal(ctx.packCode,'MM');
+  assert.equal(ctx.packSuffix,'-MM');
+  assert.equal(ctx.localPack,false);
+  assert.equal(ctx.localChartsOnly,true);
+  assert.equal(ctx.localDatabaseOnly,true);
+  assert.equal(ctx.OFFLINE_MAP_URL,'map/MM.pmtiles');
+  assert.equal(ctx.ELEV_URL,'map/MM-terrain.pmtiles');
+
+  ctx.syncPackGlobals('TH');
+  assert.equal(ctx.packCode,'TH');
+  assert.equal(ctx.packSuffix,'');
+  assert.equal(ctx.localPack,false);
+  assert.equal(ctx.localChartsOnly,false);
+  assert.equal(ctx.localDatabaseOnly,false);
+  assert.equal(ctx.OFFLINE_CACHE,'fp-offline-map-v1');
+  assert.equal(ctx.ELEV_CACHE,'fp-offline-elev-v1');
+  assert.equal(ctx.CHART_DB_CACHE,'fp-charts-db-v1');
+
+  assert.doesNotMatch(APP_JS,/location\.reload\(/);
+});
+
