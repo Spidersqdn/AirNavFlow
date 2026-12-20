@@ -770,7 +770,11 @@ td button{padding:0 7px;line-height:22px;color:var(--red);background:none;border
 html.night-mode :is(#chartAirportDialog,#visiblePacks,.chart-airport-all){background:#120404}
 .off-row button:disabled{opacity:.5;cursor:not-allowed}
 #packOfflineFiles{border:0;padding:0;margin:0;min-inline-size:0}
-#downloadAllPackRow[hidden]{display:none}
+.pack-actions-row{gap:5px;flex-wrap:nowrap}
+.pack-actions-row button{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px 6px}
+#downloadAllPack[hidden]{display:none}
+.pack-action-status{display:flex;flex-direction:column;gap:2px}
+.pack-action-status .offline-info:empty{display:none}
 .offline-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
 .offline-head b{font-size:12px}
 .offline-head small{font:11px var(--mono);padding:2px 8px;border-radius:10px;background:#2f3338;border:1px solid var(--line)}
@@ -1756,13 +1760,13 @@ html.night-mode .app-dlg-box button.app-dlg-pri{background:#8f1d14!important;bor
       <button type="submit">เสร็จ</button>
     </form>
   </dialog>
-  <div class="off-row">
+  <div class="off-row pack-actions-row">
     <button type="button" id="exportPack">Export Pack</button>
     <button type="button" id="addPackManual">Add Manually</button>
-    <span class="offline-info" id="packArchiveStatus" role="status"></span>
-  </div>
-  <div class="off-row" id="downloadAllPackRow">
     <button type="button" id="downloadAllPack">Download All Pack</button>
+  </div>
+  <div class="pack-action-status">
+    <span class="offline-info" id="packArchiveStatus" role="status"></span>
     <span class="offline-info" id="downloadAllPackStatus" role="status"></span>
   </div>
   <fieldset id="packOfflineFiles">
@@ -12583,14 +12587,13 @@ function setupCountryDatabase(){
 }
 var renderDownloadAllPack=function(){};
 function setupDownloadAllPack(){
-  const row=document.getElementById('downloadAllPackRow');
   const button=document.getElementById('downloadAllPack');
   const status=document.getElementById('downloadAllPackStatus');
   const fields=document.getElementById('packOfflineFiles');
   let running=false;
   const update=()=>{button.disabled=running||!('caches' in window)||!navigator.onLine;};
   renderDownloadAllPack=()=>{
-    row.hidden=localPack;
+    button.hidden=localPack;
     button.textContent=packMapsOnly(packCode)?'Download Map + Terrain':'Download All Pack';
     if(!running)status.textContent='';
     update();
