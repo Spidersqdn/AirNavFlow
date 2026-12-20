@@ -12599,13 +12599,14 @@ async function renderPackDatabase(){
   const bundled=await storedPackResponse(targetCode,'database').catch(()=>null);
   const responses=bundled?[bundled]:await Promise.all(DATABASE_PARTS.map(kind=>storedPackResponse(targetCode,kind).catch(()=>null)));
   const stored=responses.filter(Boolean);
+  const reference=packReferenceUrl(targetCode)?await storedPackResponse(targetCode,'reference').catch(()=>null):null;
   const bytes=(await Promise.all(stored.map(async response=>(await response.blob()).size))).reduce((sum,n)=>sum+n,0);
   if(targetCode!==packCode)return;
   const size=bytes>=1048576?(bytes/1048576).toFixed(1)+' MB':Math.ceil(bytes/1024)+' KB';
-  info.textContent=bundled||stored.length===DATABASE_PARTS.length?'✓ '+size:stored.length?'เก็บแล้ว '+stored.length+'/3 · '+size:'ยังไม่โหลด';
+  info.textContent=bundled||stored.length===DATABASE_PARTS.length?'✓ '+size:stored.length?'เก็บแล้ว '+stored.length+'/3 · '+size:reference?'✓ จังหวัดออฟไลน์ · ยังไม่มี AIP':'ยังไม่โหลด';
   download.textContent=localDatabaseOnly?'Import':stored.length?'Update':'Download';
   download.disabled=!('caches' in window)||(!localDatabaseOnly&&!navigator.onLine);
-  del.disabled=!stored.length;
+  del.disabled=!stored.length&&!reference;
 }
 function setupCountryDatabase(){
   const download=document.getElementById('packDatabaseDl');
@@ -12619,7 +12620,7 @@ function setupCountryDatabase(){
   download.onclick=()=>operate(saveCountryDatabase);
   del.onclick=()=>operate(async()=>{
     const cache=await caches.open(COUNTRY_DATA_CACHE);
-    await Promise.all(['database',...DATABASE_PARTS].map(kind=>cache.delete(packDataUrl(packCode,kind))));
+    await Promise.all(['database','reference',...DATABASE_PARTS].map(kind=>cache.delete(packDataUrl(packCode,kind))));
     refreshCountryLayers();
   });
   for(const event of ['online','offline'])window.addEventListener(event,renderPackDatabase);
