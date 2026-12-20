@@ -1086,3 +1086,32 @@ test('country archive import/export round trip when starting in another pack', a
   assert.equal(result.sections.size,4);
   assert.equal(await result.charts[0].contents.text(),'%PDF-synthetic test');
 });
+
+test('MM and LA geographic reference is not an aviation database and caches separately', async () => {
+  const config=APP_JS.slice(APP_JS.indexOf('const ANF_SITE='),APP_JS.indexOf('let packCodes='));
+  const source=APP_JS.slice(APP_JS.indexOf('async function loadPackReference('),APP_JS.indexOf('function pickDatabaseFiles('));
+  const saved=new Map();
+  const data={format:'AirNavFlow geographic reference',code:'LA',notForNavigation:true,releaseReady:false,
+    provinces:{type:'FeatureCollection',features:Array.from({length:18},()=>({type:'Feature',geometry:{type:'Polygon'}}))},
+    airportNamesReference:[{name:'Example',icao:'TEST'}]};
+  let online=true;
+  const ctx={Response,packCode:'LA',COUNTRY_DATA_CACHE:'country-db',DATABASE_PARTS:['provinces','airports','airspace'],
+    packDataUrl:(code,kind)=>code+'/'+kind,storedPackResponse:async(code,kind)=>saved.get(code+'/'+kind)?.clone(),
+    caches:{open:async()=>({put:async(key,value)=>saved.set(key,value.clone())})},
+    fetch:async()=>{if(!online)throw Error('offline');return {ok:true,json:async()=>data};},refreshCountryLayers:()=>{}};
+  const funcs=['packReferenceUrl','packHasOnlineDatabase','validatePackReference','validatePackData'];
+  vm.runInNewContext(config+'\n'+funcs.map(n=>extractFunction(APP_JS,n)).join('\n')+'\n'+source,ctx);
+  assert.equal(ctx.packReferenceUrl('KH'),'');
+  assert.equal(ctx.packHasOnlineDatabase('LA'),false);
+  assert.equal((await ctx.countryDatabase('LA'))[0].value.features.length,18);
+  assert.equal(await ctx.savePackReference(),true);
+  assert.equal(saved.has('LA/reference'),true);
+  assert.equal(saved.has('LA/database'),false);
+  online=false;
+  const result=await ctx.countryDatabase('LA');
+  assert.equal(result[0].value.features.length,18);
+  assert.equal(result[1].value,null);
+  assert.equal(result[2].value,null);
+  assert.throws(()=>ctx.validatePackReference('MM',data));
+  assert.throws(()=>ctx.validatePackReference('LA',{...data,releaseReady:true}));
+});
