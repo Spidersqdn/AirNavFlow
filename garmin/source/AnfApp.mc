@@ -308,6 +308,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     function onKey(evt) {
         var key = evt.getKey();
         if (key == WatchUi.KEY_MENU) {
+            mV.exitGarminBrowse();
             anfMenu(mV);
             return true;
         }
@@ -330,6 +331,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     // hold UP (MENU) on any page: NIGHT MODE, BRIGHTNESS, PACK, SYNC DATA (+ EXPORT / RESET on TRACK)
     function onMenu() {
+        mV.exitGarminBrowse();
         anfMenu(mV);
         return true;
     }
