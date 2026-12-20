@@ -48,8 +48,12 @@ class AnfMap extends WatchUi.MapTrackView {
         refreshOverlays();
     }
 
+    // Always trust Garmin's actual MapMode so exiting MAP_MODE_BROWSE natively
+    // (clearing the back-triangle overlay) immediately unlocks START / UP / DOWN / Hold UP / BACK.
     function isBrowse() as Boolean {
-        return mBrowse || getMapMode() == WatchUi.MAP_MODE_BROWSE;
+        var b = (getMapMode() == WatchUi.MAP_MODE_BROWSE);
+        mBrowse = b;
+        return b;
     }
 
     function hasZoomOverlay() as Boolean {
@@ -75,7 +79,11 @@ class AnfMap extends WatchUi.MapTrackView {
         mShown = true;
         mZoomActive = true;
         applyBright();
-        setMapMode(mBrowse ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
+        if (!mBrowse) {
+            setMapMode(WatchUi.MAP_MODE_PREVIEW);
+        } else {
+            mBrowse = (getMapMode() == WatchUi.MAP_MODE_BROWSE);
+        }
         if (mFlight.mLat != null) {
             updateArea(mFlight.mLat, mFlight.mLon);
         } else {
@@ -107,7 +115,7 @@ class AnfMap extends WatchUi.MapTrackView {
     function onPosition() as Void {
         if (!mShown || mFlight.mLat == null) { return; }
         // In PREVIEW mode re-center only after moving > 0.15 NM (avoids 1 Hz full-map redraws when stationary).
-        if (!mBrowse && (mViewLat == null || nmBetween(mViewLat, mViewLon, mFlight.mLat, mFlight.mLon) > 0.15)) {
+        if (!isBrowse() && (mViewLat == null || nmBetween(mViewLat, mViewLon, mFlight.mLat, mFlight.mLon) > 0.15)) {
             updateArea(mFlight.mLat, mFlight.mLon);
         }
         // Rebuild local airspace dots only after flying 10 NM from where they were built.
