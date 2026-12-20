@@ -175,11 +175,17 @@ function anfIcaoPrefixes(v) as Array<String> {
     return ["VT"];
 }
 
+function anfCharRank(s as String) as Number {
+    var idx = ICAO_CHARS.find(s);
+    return idx == null ? 99 : (idx as Number);
+}
+
 function anfSortStrings(arr as Array<String>) as Array<String> {
     for (var i = 1; i < arr.size(); i++) {
         var key = arr[i];
+        var keyR = anfCharRank(key);
         var j = i - 1;
-        while (j >= 0 && arr[j].compareTo(key) > 0) {
+        while (j >= 0 && anfCharRank(arr[j]) > keyR) {
             arr[j + 1] = arr[j];
             j -= 1;
         }
@@ -283,11 +289,14 @@ class AnfIcaoView extends WatchUi.View {
     }
 
     function selectColAt(x as Number) as Void {
-        var colW = mW / 4;
-        var left = (mW - colW * 3) / 2;
-        var col = (x - left) / colW;
+        var cx = mW / 2;
+        var pColW = mW * 28 / 100;
+        var lColW = mW * 22 / 100;
+        var x0 = cx - (pColW + lColW * 2) / 2;
+        var x1 = x0 + pColW;
+        var x2 = x1 + lColW;
+        var col = x < x1 ? 0 : (x < x2 ? 1 : 2);
         if (col < minIdx()) { col = minIdx(); }
-        if (col > 2) { col = 2; }
         if (col != mIdx) {
             mIdx = col;
             WatchUi.requestUpdate();
@@ -370,7 +379,9 @@ class AnfIcaoDelegate extends WatchUi.BehaviorDelegate {
     var mV;
     var mForInfo as Boolean;
     var mView as AnfIcaoView;
+    private var mDragX as Number or Null = null;
     private var mDragY as Number or Null = null;
+    private var mDragAxis as Number = 0; // 0=none, 1=horizontal, 2=vertical
     private var mDidDrag as Boolean = false;
 
     function initialize(v, forInfo as Boolean, view as AnfIcaoView) {
@@ -433,31 +444,50 @@ class AnfIcaoDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Finger drag up/down directly scrolls the touched ICAO column (wheel feel)
+    // Finger drag: vertical scrolls wheel up/down, horizontal switches column left/right
     function onDrag(evt) as Boolean {
         var c = evt.getCoordinates();
         var t = evt.getType();
         if (t == WatchUi.DRAG_TYPE_START) {
-            mView.selectColAt(c[0]);
+            mDragX = c[0];
             mDragY = c[1];
+            mDragAxis = 0;
             mDidDrag = false;
         } else if (t == WatchUi.DRAG_TYPE_STOP) {
+            mDragX = null;
             mDragY = null;
-        } else if (mDragY != null) {
-            var stepPx = mView.mH / 12;
-            if (stepPx < 16) { stepPx = 16; }
+            mDragAxis = 0;
+        } else if (mDragX != null && mDragY != null) {
+            var dx = c[0] - (mDragX as Number);
             var dy = (mDragY as Number) - c[1];
-            while (dy >= stepPx) {
-                mView.stepWheel(1);
-                mDragY = (mDragY as Number) - stepPx;
-                dy -= stepPx;
-                mDidDrag = true;
+            var hThresh = mView.mW / 5;
+            if (hThresh < 36) { hThresh = 36; }
+            var stepPx = mView.mH / 5;
+            if (stepPx < 42) { stepPx = 42; }
+            if (mDragAxis == 0) {
+                if (dx.abs() >= hThresh && dx.abs() > dy.abs()) {
+                    mDragAxis = 1;
+                    mDidDrag = true;
+                    if (dx < 0 && mView.mIdx < 2) { mView.mIdx += 1; WatchUi.requestUpdate(); }
+                    else if (dx > 0 && mView.mIdx > mView.minIdx()) { mView.mIdx -= 1; WatchUi.requestUpdate(); }
+                    mDragX = c[0];
+                } else if (dy.abs() >= stepPx && dy.abs() > dx.abs()) {
+                    mDragAxis = 2;
+                }
             }
-            while (dy <= -stepPx) {
-                mView.stepWheel(-1);
-                mDragY = (mDragY as Number) + stepPx;
-                dy += stepPx;
-                mDidDrag = true;
+            if (mDragAxis == 2) {
+                while (dy >= stepPx) {
+                    mView.stepWheel(1);
+                    mDragY = (mDragY as Number) - stepPx;
+                    dy -= stepPx;
+                    mDidDrag = true;
+                }
+                while (dy <= -stepPx) {
+                    mView.stepWheel(-1);
+                    mDragY = (mDragY as Number) + stepPx;
+                    dy += stepPx;
+                    mDidDrag = true;
+                }
             }
         }
         return true;

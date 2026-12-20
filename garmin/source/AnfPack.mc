@@ -88,7 +88,7 @@ class AnfPackMenuDelegate extends WatchUi.Menu2InputDelegate {
         if (id instanceof Number && id >= 0 && id < packs.size()) {
             var pack = packs[id];
             var view = new AnfPackDetailView(mV, pack);
-            WatchUi.pushView(view, new AnfPackDetailDelegate(mV, pack, view), WatchUi.SLIDE_LEFT);
+            WatchUi.switchToView(view, new AnfPackDetailDelegate(mV, pack, view), WatchUi.SLIDE_LEFT);
         }
     }
 }
@@ -174,7 +174,6 @@ class AnfPackDetailDelegate extends WatchUi.BehaviorDelegate {
     }
 
     private function confirmSync() as Void {
-        WatchUi.popView(WatchUi.SLIDE_DOWN);
         WatchUi.popView(WatchUi.SLIDE_DOWN);
         mV.selectPack(mPack, true);
     }
