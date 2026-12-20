@@ -1017,3 +1017,72 @@ test('live pack switching updates all pack globals without location.reload()', (
   assert.doesNotMatch(APP_JS,/location\.reload\(/);
 });
 
+
+test('local chart keys are stable across packs and legacy imports remain readable', async () => {
+  const config = APP_JS.slice(APP_JS.indexOf('const ANF_SITE='), APP_JS.indexOf('let packCodes='));
+  const common='https://spidersqdn.github.io/DataBase/AirNavFlow/charts/';
+  const th='https://spidersqdn.github.io/AirNavFlow/charts/';
+  const my='https://spidersqdn.github.io/DataBase/AirNavFlow/packs/MY/charts/';
+  const keys=[{url:common+'local/LA/new.pdf'},{url:th+'local/LA/old.pdf'},{url:my+'local/LA/old.pdf'},{url:my+'local/MM/other.pdf'}];
+  const cache={keys:async()=>keys,match:async()=>({json:async()=>[{f:'local/LA/old.pdf',title:'Old chart'}]})};
+  const ctx={CHART_CONF_URL:common,CHART_DB_URL:th,window:{caches:true},caches:{open:async()=>cache},packChartIndexUrl:code=>code+'/chart-index'};
+  const read=APP_JS.slice(APP_JS.indexOf('async function readLocalPackCharts('),APP_JS.indexOf('async function listCountryCharts('));
+  const helpers=['chartDbUrl','localPackChartBases','packCacheSuffix','packChartFile'];
+  vm.runInNewContext(config+'\n'+helpers.map(n=>extractFunction(APP_JS,n)).join('\n')+'\n'+read,ctx);
+  assert.equal(ctx.chartDbUrl('local/LA/chart 1.pdf'),common+'local/LA/chart%201.pdf');
+  ctx.CHART_DB_URL=my;
+  assert.equal(ctx.chartDbUrl('local/LA/chart 1.pdf'),common+'local/LA/chart%201.pdf');
+  const charts=await ctx.readLocalPackCharts('LA');
+  assert.equal(charts.length,2);
+  assert.equal(charts[0].f,'local/LA/new.pdf');
+  assert.equal(charts[0].base,common);
+  assert.equal(charts[1].title,'Old chart');
+  assert.equal(ctx.chartDbUrl(charts[1].f,charts[1].base),th+'local/LA/old.pdf');
+  assert.match(APP_JS,/cache\.match\(chartDbUrl\(chart\.f,chart\.base\)\)/);
+});
+
+test('country archive import/export round trip when starting in another pack', async () => {
+  const config=APP_JS.slice(APP_JS.indexOf('const ANF_SITE='),APP_JS.indexOf('let packCodes='));
+  const common='https://spidersqdn.github.io/DataBase/AirNavFlow/charts/';
+  const th='https://spidersqdn.github.io/AirNavFlow/charts/';
+  const state=new Map(), stores=new Map();
+  const absolute=key=>new URL(key,'https://spidersqdn.github.io/AirNavFlow/').href;
+  const caches={open:async name=>{
+    if(!stores.has(name))stores.set(name,new Map());
+    const entries=stores.get(name);
+    return {match:async key=>entries.get(absolute(key))?.clone(),
+      put:async(key,response)=>entries.set(absolute(key),response.clone()),
+      delete:async key=>entries.delete(absolute(key)),
+      keys:async()=>Array.from(entries.keys(),url=>({url}))};
+  }};
+  const ctx={Blob,File,Response,TextDecoder,Uint8Array,caches,window:{caches},CHART_CONF_URL:common,CHART_DB_URL:th,
+    packCode:'TH',packCodes:['TH','LA'],visiblePackCodes:['TH'],COUNTRY_DATA_CACHE:'country-db',UMAP_CACHE:'user-maps',
+    PACK_ARCHIVE_FORMAT:'AirNavFlow Country Pack',PACK_MANIFEST_LIMIT:4*1024*1024,
+    PACK_ARCHIVE_SECTIONS:['database','osm','terrain','enroute'],DATABASE_PARTS:['provinces','airports','airspace'],
+    packDataUrl:(code,kind)=>'data/packs/'+code+'/'+kind+'.json',umapKey:id=>'user-maps/'+id+'.pmtiles',
+    localStorage:{getItem:key=>state.get(key)??null,setItem:(key,value)=>state.set(key,value),removeItem:key=>state.delete(key)},
+    pmtiles:{FileSource:class{constructor(file){this.file=file;}},PMTiles:class{
+      constructor(source){this.source=source;}
+      async getHeader(){return {tileType:this.source.file.name==='osm.pmtiles'?1:2,centerLat:18,centerLon:104};}
+    }},
+    savePacks:()=>{},switchPack:code=>{ctx.packCode=code;ctx.CHART_DB_URL=common;}
+  };
+  const helpers=['packCacheSuffix','packSettings','packName','packChartsSite','chartDbUrl','localPackChartBases','mergePackCharts','packArchiveTargets','packChartIndexUrl','packChartFile','safePackChartName','chartPackMetadata','validatePackData'];
+  const local=APP_JS.slice(APP_JS.indexOf('async function readLocalPackCharts('),APP_JS.indexOf('function clearPackChartSlot('));
+  const archive=APP_JS.slice(APP_JS.indexOf('async function readPackArchive('),APP_JS.indexOf('function setupPackArchive('));
+  vm.runInNewContext(config+'\n'+helpers.map(n=>extractFunction(APP_JS,n)).join('\n')+'\n'+local+'\n'+archive,ctx);
+  const parts=[new Blob([JSON.stringify({provinces:{type:'FeatureCollection',features:[]},airports:{airports:[]},airspace:{airspace:[]}})]),
+    new Blob(['osm']),new Blob(['terrain']),new Blob(['enroute']),new Blob(['%PDF-synthetic test'])];
+  const entries=['database','osm','terrain','enroute','chart'].map((kind,i)=>({kind,size:parts[i].size,...(kind==='chart'?{name:'test.pdf',meta:{title:'Test'}}:{})}));
+  const file=new Blob([JSON.stringify({format:ctx.PACK_ARCHIVE_FORMAT,version:1,code:'LA',entries})+'\n',...parts]);
+  await ctx.installPackArchive(file,{textContent:''});
+  assert.equal(ctx.packCode,'LA');
+  assert.equal((await ctx.readLocalPackCharts('LA')).length,1);
+  // Export while another country's chart URL is active, with no online chart index.
+  ctx.CHART_DB_URL=th;
+  const exported=await ctx.makePackArchive('LA',{textContent:''});
+  const result=await ctx.readPackArchive(exported);
+  assert.equal(result.code,'LA');
+  assert.equal(result.sections.size,4);
+  assert.equal(await result.charts[0].contents.text(),'%PDF-synthetic test');
+});

@@ -10928,7 +10928,12 @@ function confidentialCharts(){
   return chartKey&&chartDbIdx?chartDbIdx.charts.filter(e=>e.u):[];
 }
 function chartDbUrl(path,base){
-  return (base||CHART_DB_URL)+path.split('/').map(encodeURIComponent).join('/');
+  // Imported chart keys must not change when the active country changes.
+  return (base||(path.startsWith('local/')?CHART_CONF_URL:CHART_DB_URL))+path.split('/').map(encodeURIComponent).join('/');
+}
+function localPackChartBases(){
+  // Read legacy imports created using a previously active country's chart site.
+  return [...new Set([CHART_CONF_URL,...Object.values(COUNTRY_PACKS).map(p=>p.chartsSite).filter(Boolean)])];
 }
 let extraPackCharts=[];
 function mergePackCharts(imported,online){
@@ -11183,9 +11188,9 @@ function chartDbOffline(list=selectedOfflineCharts(chartDbEntries()),quiet=false
     }
     const current=new Set(chartDbIdx.charts.map(e=>chartDbUrl(e.u||e.f,e.u?CHART_CONF_URL:e.base)));
     const cached=await cache.keys();
-    const localPrefix=chartDbUrl('local/'+packCode+'/');
+    const localPrefixes=localPackChartBases().map(base=>chartDbUrl('local/'+packCode+'/',base));
     const localIndex=new URL(packChartIndexUrl(packCode),location.href).href;
-    await Promise.all(cached.filter(req=>!current.has(req.url)&&!req.url.startsWith(localPrefix)&&req.url!==localIndex).map(req=>cache.delete(req)));
+    await Promise.all(cached.filter(req=>!current.has(req.url)&&!localPrefixes.some(prefix=>req.url.startsWith(prefix))&&req.url!==localIndex).map(req=>cache.delete(req)));
   }).then(function(){if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();return true;})
   .catch(function(e){if(!quiet)alert('เก็บออฟไลน์ไม่สำเร็จ: '+((e&&e.message)||e));return false;})
   .finally(function(){chartDownloading=false;chartDbOfflineState();});
@@ -12766,14 +12771,20 @@ async function countryStoredTiles(code,kind){
 async function readLocalPackCharts(code){
   if(!('caches' in window))return [];
   const cache=await caches.open('fp-charts-db-v1'+packCacheSuffix(code));
-  const prefix=chartDbUrl('local/'+code+'/');
   const indexResponse=await cache.match(packChartIndexUrl(code));
   const index=indexResponse?await indexResponse.json():[];
-  const fromIndex=new Map(index.map(chart=>[chartDbUrl(chart.f),chart]));
-  return (await cache.keys()).filter(req=>req.url.startsWith(prefix)).map(req=>{
-    const name=decodeURIComponent(req.url.slice(prefix.length));
-    return fromIndex.get(req.url)||{f:packChartFile(code,name),title:code+' · '+name};
-  });
+  const fromIndex=new Map(index.map(chart=>[chart.f,chart]));
+  const keys=await cache.keys(), found=new Map();
+  for(const base of localPackChartBases()){
+    const prefix=chartDbUrl('local/'+code+'/',base);
+    for(const req of keys){
+      if(!req.url.startsWith(prefix))continue;
+      const name=decodeURIComponent(req.url.slice(prefix.length));
+      const f=packChartFile(code,name);
+      if(!found.has(f))found.set(f,{...(fromIndex.get(f)||{f,title:code+' · '+name}),base});
+    }
+  }
+  return [...found.values()];
 }
 async function listCountryCharts(code){
   const imported=await readLocalPackCharts(code);
@@ -13012,7 +13023,7 @@ async function makePackArchive(code,status){
   const cache=await caches.open('fp-charts-db-v1'+packCacheSuffix(code));
   const names=new Set();
   for(const chart of charts){
-    const response=await cache.match(chartDbUrl(chart.f));
+    const response=await cache.match(chartDbUrl(chart.f,chart.base));
     if(!response)continue;
     const base=chart.f.split('/').pop();
     if(!safePackChartName(base))continue;
