@@ -1063,11 +1063,11 @@ test('country archive import/export round trip when starting in another pack', a
     localStorage:{getItem:key=>state.get(key)??null,setItem:(key,value)=>state.set(key,value),removeItem:key=>state.delete(key)},
     pmtiles:{FileSource:class{constructor(file){this.file=file;}},PMTiles:class{
       constructor(source){this.source=source;}
-      async getHeader(){return {tileType:this.source.file.name==='osm.pmtiles'?1:2,centerLat:18,centerLon:104};}
+      async getHeader(){return {tileType:this.source.file.name==='osm.pmtiles'?1:2,maxZoom:this.source.file.name==='osm.pmtiles'?13:10,centerLat:18,centerLon:104};}
     }},
     savePacks:()=>{},switchPack:code=>{ctx.packCode=code;ctx.CHART_DB_URL=common;}
   };
-  const helpers=['packCacheSuffix','packSettings','packName','packChartsSite','chartDbUrl','localPackChartBases','mergePackCharts','packArchiveTargets','packChartIndexUrl','packChartFile','safePackChartName','chartPackMetadata','validatePackData'];
+  const helpers=['packCacheSuffix','packSettings','packName','packChartsSite','chartDbUrl','localPackChartBases','mergePackCharts','packArchiveTargets','packChartIndexUrl','packChartFile','safePackChartName','chartPackMetadata','validatePackData','validatePackReference'];
   const local=APP_JS.slice(APP_JS.indexOf('async function readLocalPackCharts('),APP_JS.indexOf('function clearPackChartSlot('));
   const archive=APP_JS.slice(APP_JS.indexOf('async function readPackArchive('),APP_JS.indexOf('function setupPackArchive('));
   vm.runInNewContext(config+'\n'+helpers.map(n=>extractFunction(APP_JS,n)).join('\n')+'\n'+local+'\n'+archive,ctx);
@@ -1085,6 +1085,23 @@ test('country archive import/export round trip when starting in another pack', a
   assert.equal(result.code,'LA');
   assert.equal(result.sections.size,4);
   assert.equal(await result.charts[0].contents.text(),'%PDF-synthetic test');
+  // Geographic MM package contains no aviation database, charts or enroute.
+  const reference={format:'AirNavFlow geographic reference',code:'MM',notForNavigation:true,releaseReady:false,
+    provinces:{type:'FeatureCollection',features:Array.from({length:15},()=>({type:'Feature',geometry:{type:'Polygon'}}))}};
+  const geoParts=[new Blob([JSON.stringify(reference)]),new Blob(['osm']),new Blob(['terrain'])];
+  const geoEntries=['reference','osm','terrain'].map((kind,i)=>({kind,size:geoParts[i].size}));
+  const geoManifest={format:ctx.PACK_ARCHIVE_FORMAT,version:1,scope:'geographic',code:'MM',entries:geoEntries};
+  const geo=new Blob([JSON.stringify(geoManifest)+'\n',...geoParts]);
+  await ctx.installPackArchive(geo,{textContent:''});
+  assert.equal(ctx.packCode,'MM');
+  const geoResult=await ctx.readPackArchive(await ctx.makePackArchive('MM',{textContent:''}));
+  assert.equal(geoResult.geographic,true);
+  assert.equal(geoResult.sections.size,3);
+  assert.equal(geoResult.charts.length,0);
+  assert.equal(state.has('fp-user-maps-bi-MM'),false);
+  assert.equal(await (await caches.open('country-db')).match('data/packs/MM/database.json'),undefined);
+  await ctx.installPackArchive(geo,{textContent:''});
+  await assert.rejects(ctx.readPackArchive(new Blob([JSON.stringify({...geoManifest,code:'TH'})+'\n',...geoParts])));
 });
 
 test('MM and LA geographic reference is not an aviation database and caches separately', async () => {
