@@ -45,7 +45,9 @@ class AnfMap extends WatchUi.MapTrackView {
         mFlight = flight;
         mBrowse = browse;
         var screen = System.getDeviceSettings();
-        setScreenVisibleArea(0, 0, screen.screenWidth, screen.screenHeight);
+        // In PREVIEW mode focus [H/3 .. H] so the own-ship arrow sits 1/3 up from the bottom (2/3 down)
+        // showing 2/3 ahead; in BROWSE mode keep full screen centered for Pan/Zoom.
+        setScreenVisibleArea(0, mBrowse ? 0 : (screen.screenHeight / 3), screen.screenWidth, screen.screenHeight);
         setMapMode(mBrowse ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
         if (mFlight.mLat != null) {
             updateArea(mFlight.mLat, mFlight.mLon);
