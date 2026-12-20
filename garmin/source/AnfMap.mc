@@ -46,6 +46,7 @@ class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
 // Garmin draws the installed map in PREVIEW (primary MAP in garmin-iq) or native Pan/Zoom (MAP_MODE_BROWSE) with aviation overlays.
 class AnfMap extends WatchUi.MapTrackView {
     private var mFlight as AnfView;
+    private var mPreviewOnly as Boolean;
     private var mBrowse as Boolean;
     private var mZoomActive = false; // true while +/- zoom or browse UI is visible; BACK clears it to clean map first
     private var mShown = false;
@@ -60,6 +61,7 @@ class AnfMap extends WatchUi.MapTrackView {
     function initialize(flight as AnfView, browse as Boolean) {
         MapTrackView.initialize();
         mFlight = flight;
+        mPreviewOnly = !browse;
         mBrowse = browse;
         var screen = System.getDeviceSettings();
         // Always fill the full screen (clipping top Y left a black NO GPS band on fenix 7).
@@ -74,12 +76,15 @@ class AnfMap extends WatchUi.MapTrackView {
         refreshOverlays();
     }
 
-    // Always trust Garmin's actual MapMode so exiting MAP_MODE_BROWSE natively
-    // (clearing the back-triangle overlay) immediately unlocks START / UP / DOWN / Hold UP / BACK.
+    // Only the separate PAN / ZOOM view may follow Garmin into browse mode.
+    // Check both before drawing and before routing button/swipe events.
     function isBrowse() as Boolean {
-        var b = (getMapMode() == WatchUi.MAP_MODE_BROWSE);
-        mBrowse = b;
-        return b;
+        mBrowse = getMapMode() == WatchUi.MAP_MODE_BROWSE;
+        if (mPreviewOnly && mBrowse) {
+            setMapMode(WatchUi.MAP_MODE_PREVIEW);
+            mBrowse = false;
+        }
+        return mBrowse;
     }
 
     function hasZoomOverlay() as Boolean {
@@ -87,6 +92,7 @@ class AnfMap extends WatchUi.MapTrackView {
     }
 
     function setBrowse(on as Boolean) as Void {
+        if (mPreviewOnly && on) { return; }
         mBrowse = on;
         mZoomActive = on;
         setMapMode(on ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
@@ -104,7 +110,7 @@ class AnfMap extends WatchUi.MapTrackView {
     function onShow() as Void {
         mShown = true;
         applyBright();
-        if (mBrowse) {
+        if (!mPreviewOnly && mBrowse) {
             setMapMode(WatchUi.MAP_MODE_BROWSE);
         } else {
             mZoomActive = false;
@@ -339,7 +345,7 @@ class AnfMap extends WatchUi.MapTrackView {
 
     // Native MAP_MODE_BROWSE draws its own +/-, ^/v, </>, 3 START dots, and scale bar.
     function onUpdate(dc as Graphics.Dc) as Void {
-        mBrowse = getMapMode() == WatchUi.MAP_MODE_BROWSE;
+        isBrowse();
         MapView.onUpdate(dc);
         mFlight.drawAlerts(dc);
     }
