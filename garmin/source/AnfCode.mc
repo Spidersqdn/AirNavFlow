@@ -84,18 +84,6 @@ class AnfCodeView extends WatchUi.View {
             dc.drawText(x, cy, Graphics.FONT_NUMBER_MEDIUM, d.toString(),
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
-
-        // Bottom OK pill (tappable; START also advances / confirms)
-        var okW = mW * 32 / 100;
-        var okH = mH * 13 / 100;
-        var okY = mH * 85 / 100;
-        dc.setColor(nc(0x224466), Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(cx - okW / 2, okY - okH / 2, okW, okH, 10);
-        dc.setColor(nc(0x55AAFF), Graphics.COLOR_TRANSPARENT);
-        dc.drawRoundedRectangle(cx - okW / 2, okY - okH / 2, okW, okH, 10);
-        dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, okY, Graphics.FONT_XTINY, "OK",
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 }
 
@@ -213,10 +201,6 @@ class AnfCodeDelegate extends WatchUi.BehaviorDelegate {
 
     function onTap(evt) as Boolean {
         var c = evt.getCoordinates();
-        if (c[1] >= mView.mH * 75 / 100) {
-            submit();
-            return true;
-        }
         var prevIdx = mView.mIdx;
         mView.selectColAt(c[0]);
         if (mView.mIdx == prevIdx) {

@@ -16,6 +16,23 @@ class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
         mFlight = flight;
     }
 
+    function onMenu() as Boolean {
+        if (!BM_ON) {
+            mFlight.closeGarminBrowse();
+        } else {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+        }
+        anfMenu(mFlight);
+        return true;
+    }
+
+    function onKey(evt) as Boolean {
+        if (evt.getKey() == WatchUi.KEY_MENU) {
+            return onMenu();
+        }
+        return false;
+    }
+
     function onBack() as Boolean {
         if (!BM_ON) {
             mFlight.closeGarminBrowse();
@@ -37,17 +54,16 @@ class AnfMap extends WatchUi.MapTrackView {
     private var mAsLon = null;
     private var mViewLat = null;    // where setMapVisibleArea was last centered
     private var mViewLon = null;
-    private const AS_MAX_DOTS = 180;   // balanced marker budget for snappy fenix 7 MIP rendering
-    private const AS_NEAR_NM = 25.0;   // tight local radius so nearby P/R/D boundaries stay dense
+    private const AS_MAX_DOTS = 220;   // balanced marker budget for snappy fenix 7 MIP rendering
+    private const AS_NEAR_NM = 90.0;   // wide default radius so panned / zoomed-out areas keep airspace plotted
 
     function initialize(flight as AnfView, browse as Boolean) {
         MapTrackView.initialize();
         mFlight = flight;
         mBrowse = browse;
         var screen = System.getDeviceSettings();
-        // In PREVIEW mode focus [H/3 .. H] so the own-ship arrow sits 1/3 up from the bottom (2/3 down)
-        // showing 2/3 ahead; in BROWSE mode keep full screen centered for Pan/Zoom.
-        setScreenVisibleArea(0, mBrowse ? 0 : (screen.screenHeight / 3), screen.screenWidth, screen.screenHeight);
+        // Always fill the full screen (clipping top Y left a black NO GPS band on fenix 7).
+        setScreenVisibleArea(0, 0, screen.screenWidth, screen.screenHeight);
         setMapMode(mBrowse ? WatchUi.MAP_MODE_BROWSE : WatchUi.MAP_MODE_PREVIEW);
         if (mFlight.mLat != null) {
             updateArea(mFlight.mLat, mFlight.mLon);
@@ -189,13 +205,17 @@ class AnfMap extends WatchUi.MapTrackView {
         mAsLat = mFlight.mLat;
         mAsLon = mFlight.mLon;
         var all = mFlight.mAs as Array<Array>;
+        if (all.size() == 0) { return; }
+        var nearR = RANGES[mFlight.mRange] * 3.0;
+        if (nearR < AS_NEAR_NM) { nearR = AS_NEAR_NM; }
+        if (nearR > 260.0) { nearR = 260.0; }
         var near = [];
         var total = 0.0;
         for (var i = 0; i < all.size(); i++) {
             var z = all[i];
             var d = z[4] as Array<Numeric>;
             var ctr = anfAirspaceCenter(z[3], d);
-            if (nmBetween(lat0, lon0, ctr[0], ctr[1]) > AS_NEAR_NM) { continue; }
+            if (!mBrowse && nmBetween(lat0, lon0, ctr[0], ctr[1]) > nearR) { continue; }
             var pts = boundary(z[3], d);
             var per = 0.0;
             for (var j = 1; j < pts.size(); j++) { per += nmBetween(pts[j - 1][0], pts[j - 1][1], pts[j][0], pts[j][1]); }
@@ -204,7 +224,8 @@ class AnfMap extends WatchUi.MapTrackView {
         }
         if (near.size() == 0) { return; }
         var step = total / AS_MAX_DOTS;
-        if (step < 0.45) { step = 0.45; }
+        var minStep = mBrowse ? 1.5 : 0.6;
+        if (step < minStep) { step = minStep; }
         for (var a = 0; a < near.size(); a++) {
             var z = near[a][0];
             var pts = near[a][1] as Array<Array>;

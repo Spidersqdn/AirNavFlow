@@ -175,23 +175,86 @@ function anfIcaoPrefixes(v) as Array<String> {
     return ["VT"];
 }
 
+function anfSortStrings(arr as Array<String>) as Array<String> {
+    for (var i = 1; i < arr.size(); i++) {
+        var key = arr[i];
+        var j = i - 1;
+        while (j >= 0 && arr[j].compareTo(key) > 0) {
+            arr[j + 1] = arr[j];
+            j -= 1;
+        }
+        arr[j + 1] = key;
+    }
+    return arr;
+}
+
+function anfAllLetters() as Array<String> {
+    var out = [] as Array<String>;
+    for (var i = 0; i < 26; i++) {
+        out.add(ICAO_CHARS.substring(i, i + 1));
+    }
+    return out;
+}
+
+function anfIcaoC1Opts(aps as Array, prefix as String) as Array<String> {
+    var out = [] as Array<String>;
+    for (var i = 0; i < aps.size(); i++) {
+        var icao = aps[i][0] as String;
+        if (icao.length() >= 4 && icao.substring(0, 2).equals(prefix)) {
+            var ch = icao.substring(2, 3);
+            if (out.indexOf(ch) < 0) { out.add(ch); }
+        }
+    }
+    return out.size() > 0 ? anfSortStrings(out) : anfAllLetters();
+}
+
+function anfIcaoC2Opts(aps as Array, prefix as String, c1 as String) as Array<String> {
+    var out = [] as Array<String>;
+    for (var i = 0; i < aps.size(); i++) {
+        var icao = aps[i][0] as String;
+        if (icao.length() >= 4 && icao.substring(0, 2).equals(prefix) && icao.substring(2, 3).equals(c1)) {
+            var ch = icao.substring(3, 4);
+            if (out.indexOf(ch) < 0) { out.add(ch); }
+        }
+    }
+    return out.size() > 0 ? anfSortStrings(out) : anfAllLetters();
+}
+
 class AnfIcaoView extends WatchUi.View {
+    var mAps as Array;
     var mPrefixes as Array<String>;
     var mFixedPrefix as Boolean;
     var mPrefixIdx as Number;
-    var mC1 as Number;
-    var mC2 as Number;
+    var mC1Opts as Array<String>;
+    var mC2Opts as Array<String>;
+    var mC1Idx as Number;
+    var mC2Idx as Number;
     var mIdx as Number; // 0 = prefix (only when !mFixedPrefix), 1 = 3rd letter, 2 = 4th letter
     var mW as Number = 260;
     var mH as Number = 260;
 
-    function initialize(prefixes as Array<String>, defs as Array<Number>) {
+    function initialize(aps as Array, prefixes as Array<String>, initIcao as String) {
         View.initialize();
+        mAps = aps;
         mPrefixes = prefixes;
         mFixedPrefix = (prefixes.size() <= 1);
-        mPrefixIdx = defs[0];
-        mC1 = defs[1];
-        mC2 = defs[2];
+        mPrefixIdx = 0;
+        if (initIcao.length() >= 2) {
+            var p0 = mPrefixes.indexOf(initIcao.substring(0, 2));
+            if (p0 >= 0) { mPrefixIdx = p0; }
+        }
+        mC1Opts = anfIcaoC1Opts(mAps, mPrefixes[mPrefixIdx]);
+        mC1Idx = 0;
+        if (initIcao.length() >= 3) {
+            var i1 = mC1Opts.indexOf(initIcao.substring(2, 3));
+            if (i1 >= 0) { mC1Idx = i1; }
+        }
+        mC2Opts = anfIcaoC2Opts(mAps, mPrefixes[mPrefixIdx], mC1Opts[mC1Idx]);
+        mC2Idx = 0;
+        if (initIcao.length() >= 4) {
+            var i2 = mC2Opts.indexOf(initIcao.substring(3, 4));
+            if (i2 >= 0) { mC2Idx = i2; }
+        }
         mIdx = mFixedPrefix ? 1 : 0;
     }
 
@@ -203,10 +266,18 @@ class AnfIcaoView extends WatchUi.View {
         if (mIdx == 0 && !mFixedPrefix) {
             var n = mPrefixes.size();
             mPrefixIdx = (mPrefixIdx + delta + n) % n;
+            mC1Opts = anfIcaoC1Opts(mAps, mPrefixes[mPrefixIdx]);
+            mC1Idx = 0;
+            mC2Opts = anfIcaoC2Opts(mAps, mPrefixes[mPrefixIdx], mC1Opts[mC1Idx]);
+            mC2Idx = 0;
         } else if (mIdx == 1) {
-            mC1 = (mC1 + delta + 26) % 26;
+            var n1 = mC1Opts.size();
+            mC1Idx = (mC1Idx + delta + n1) % n1;
+            mC2Opts = anfIcaoC2Opts(mAps, mPrefixes[mPrefixIdx], mC1Opts[mC1Idx]);
+            mC2Idx = 0;
         } else {
-            mC2 = (mC2 + delta + 26) % 26;
+            var n2 = mC2Opts.size();
+            mC2Idx = (mC2Idx + delta + n2) % n2;
         }
         WatchUi.requestUpdate();
     }
@@ -224,9 +295,7 @@ class AnfIcaoView extends WatchUi.View {
     }
 
     function icaoString() as String {
-        return mPrefixes[mPrefixIdx]
-             + ICAO_CHARS.substring(mC1, mC1 + 1)
-             + ICAO_CHARS.substring(mC2, mC2 + 1);
+        return mPrefixes[mPrefixIdx] + mC1Opts[mC1Idx] + mC2Opts[mC2Idx];
     }
 
     private function drawWheelCol(dc as Graphics.Dc, left as Number, colW as Number,
@@ -284,60 +353,35 @@ class AnfIcaoView extends WatchUi.View {
             !mFixedPrefix && mIdx == 0,
             mFixedPrefix ? 0xAAAAAA : Graphics.COLOR_YELLOW);
 
-        // 3rd letter wheel (A-Z)
-        var c1Next = ICAO_CHARS.substring((mC1 + 1) % 26, ((mC1 + 1) % 26) + 1);
-        var c1Prev = ICAO_CHARS.substring((mC1 + 25) % 26, ((mC1 + 25) % 26) + 1);
-        drawWheelCol(dc, x1, lColW, ICAO_CHARS.substring(mC1, mC1 + 1), c1Next, c1Prev,
+        // 3rd letter wheel (database airports only)
+        var n1 = mC1Opts.size();
+        var c1Next = mC1Opts[(mC1Idx + 1) % n1];
+        var c1Prev = mC1Opts[(mC1Idx + n1 - 1) % n1];
+        drawWheelCol(dc, x1, lColW, mC1Opts[mC1Idx], c1Next, c1Prev,
             mIdx == 1,
             mIdx == 1 ? Graphics.COLOR_WHITE : 0xAAAAAA);
 
-        // 4th letter wheel (A-Z)
-        var c2Next = ICAO_CHARS.substring((mC2 + 1) % 26, ((mC2 + 1) % 26) + 1);
-        var c2Prev = ICAO_CHARS.substring((mC2 + 25) % 26, ((mC2 + 25) % 26) + 1);
-        drawWheelCol(dc, x2, lColW, ICAO_CHARS.substring(mC2, mC2 + 1), c2Next, c2Prev,
+        // 4th letter wheel (database airports only)
+        var n2 = mC2Opts.size();
+        var c2Next = mC2Opts[(mC2Idx + 1) % n2];
+        var c2Prev = mC2Opts[(mC2Idx + n2 - 1) % n2];
+        drawWheelCol(dc, x2, lColW, mC2Opts[mC2Idx], c2Next, c2Prev,
             mIdx == 2,
             mIdx == 2 ? Graphics.COLOR_WHITE : 0xAAAAAA);
-
-        // Bottom OK pill
-        var okW = mW * 32 / 100;
-        var okH = mH * 13 / 100;
-        var okY = mH * 85 / 100;
-        dc.setColor(nc(0x224466), Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(cx - okW / 2, okY - okH / 2, okW, okH, 10);
-        dc.setColor(nc(0x55AAFF), Graphics.COLOR_TRANSPARENT);
-        dc.drawRoundedRectangle(cx - okW / 2, okY - okH / 2, okW, okH, 10);
-        dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, okY, Graphics.FONT_XTINY, "OK",
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 }
 
 function anfDirectIcaoPicker(v, forInfo as Boolean) as Void {
     var prefixes = anfIcaoPrefixes(v);
-    var last = Application.Storage.getValue("directIcao");
-    var defs = [0, ICAO_CHARS.find("B"), ICAO_CHARS.find("D")] as Array<Number>;
+    var initIcao = prefixes[0] + "BD";
     if (v.mAps.size() > 0) {
-        var first = v.mAps[0][0] as String;
-        if (first.length() == 4) {
-            var p0 = prefixes.indexOf(first.substring(0, 2));
-            var c1 = ICAO_CHARS.find(first.substring(2, 3));
-            var c2 = ICAO_CHARS.find(first.substring(3, 4));
-            if (p0 >= 0) { defs[0] = p0; }
-            if (c1 != null) { defs[1] = c1; }
-            if (c2 != null) { defs[2] = c2; }
-        }
+        initIcao = v.mAps[0][0] as String;
     }
-    if (last instanceof String && last.length() == 4) {
-        var lp = prefixes.indexOf(last.substring(0, 2));
-        if (lp >= 0) {
-            defs[0] = lp;
-            var i1 = ICAO_CHARS.find(last.substring(2, 3));
-            var i2 = ICAO_CHARS.find(last.substring(3, 4));
-            if (i1 != null) { defs[1] = i1; }
-            if (i2 != null) { defs[2] = i2; }
-        }
+    var last = Application.Storage.getValue("directIcao");
+    if (last instanceof String && last.length() == 4 && prefixes.indexOf(last.substring(0, 2)) >= 0) {
+        initIcao = last;
     }
-    var view = new AnfIcaoView(prefixes, defs);
+    var view = new AnfIcaoView(v.mAps as Array, prefixes, initIcao);
     WatchUi.pushView(view, new AnfIcaoDelegate(v, forInfo, view), WatchUi.SLIDE_UP);
 }
 
@@ -460,10 +504,6 @@ class AnfIcaoDelegate extends WatchUi.BehaviorDelegate {
 
     function onTap(evt) as Boolean {
         var c = evt.getCoordinates();
-        if (c[1] >= mView.mH * 75 / 100) {
-            submit();
-            return true;
-        }
         var prevIdx = mView.mIdx;
         mView.selectColAt(c[0]);
         if (mView.mIdx == prevIdx) {

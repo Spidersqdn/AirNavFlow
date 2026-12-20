@@ -145,8 +145,8 @@ class AnfPackDetailView extends WatchUi.View {
         dc.drawText(cx, mH * 66 / 100, Graphics.FONT_XTINY, "Requires phone BT",
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
-        // Bottom CONFIRM SYNC button pill
-        var btnW = w * 54 / 100;
+        // Bottom CONFIRM button pill
+        var btnW = w * 50 / 100;
         var btnH = mH * 15 / 100;
         var btnY = mH * 82 / 100;
         dc.setColor(nc(0x224466), Graphics.COLOR_TRANSPARENT);
@@ -156,7 +156,7 @@ class AnfPackDetailView extends WatchUi.View {
         dc.drawRoundedRectangle(cx - btnW / 2, btnY - btnH / 2, btnW, btnH, 10);
         dc.setPenWidth(1);
         dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, btnY, Graphics.FONT_TINY, "CONFIRM SYNC",
+        dc.drawText(cx, btnY, Graphics.FONT_TINY, "CONFIRM",
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 }

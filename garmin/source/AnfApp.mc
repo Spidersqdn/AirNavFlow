@@ -337,12 +337,11 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // touch: on GARMIN MAP (.iq) tapping enters native 3-mode Pan/Zoom (MAP_MODE_BROWSE) like Garmin's Map app;
-    // on TOPO MAP (.prg) tapping an airport/Wpt opens the info box in the lower third.
+    // touch: on TOPO MAP (.prg) tapping an airport/Wpt opens the info box in the lower third.
+    // On GARMIN MAP (.iq), PAN / ZOOM is opened explicitly from the menu so a casual tap never traps Hold UP.
     function onTap(evt) {
         if (mV.isGarminBrowsing()) { return false; }
         if (!BM_ON && mV.mMode == 0) {
-            mV.openGarminMap();
             return true;
         }
         if (mV.isTopoPanning()) { return true; }
