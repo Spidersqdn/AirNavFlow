@@ -1,6 +1,7 @@
 // Country pack catalogue and selector (Hold UP > PACK) for multi-country Garmin builds.
 // Keeps one active pack in Application.Storage at a time to stay within Connect IQ RAM/Storage limits.
 import Toybox.Application;
+import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.WatchUi;
 
@@ -61,8 +62,8 @@ function anfPackMenu(v as AnfView) as Void {
         var p = packs[i];
         var code = p["code"] as String;
         var name = p["name"] instanceof String ? (p["name"] as String) : code;
-        var sub = code.equals(v.mPackCode) ? (name + " (ACTIVE)") : name;
-        m.addItem(new WatchUi.MenuItem(code, sub, i, {}));
+        var sub = code.equals(v.mPackCode) ? (code + " · ACTIVE") : code;
+        m.addItem(new WatchUi.MenuItem(name, sub, i, {}));
     }
     m.addItem(new WatchUi.MenuItem("REFRESH LIST", "fetch index.json", :refreshPacks, {}));
     WatchUi.pushView(m, new AnfPackMenuDelegate(v), WatchUi.SLIDE_UP);
@@ -78,14 +79,121 @@ class AnfPackMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     function onSelect(item) {
         var id = item.getId();
-        WatchUi.popView(WatchUi.SLIDE_DOWN);
         if (id == :refreshPacks) {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
             mV.fetchPackIndex(false);
             return;
         }
         var packs = mV.getPacks();
         if (id instanceof Number && id >= 0 && id < packs.size()) {
-            mV.selectPack(packs[id], true);
+            var pack = packs[id];
+            var view = new AnfPackDetailView(mV, pack);
+            WatchUi.pushView(view, new AnfPackDetailDelegate(mV, pack, view), WatchUi.SLIDE_LEFT);
         }
+    }
+}
+
+class AnfPackDetailView extends WatchUi.View {
+    private var mV as AnfView;
+    private var mPack as Dictionary;
+    var mH as Number = 260;
+
+    function initialize(v as AnfView, pack as Dictionary) {
+        View.initialize();
+        mV = v;
+        mPack = pack;
+    }
+
+    function onUpdate(dc as Graphics.Dc) as Void {
+        var w = dc.getWidth();
+        mH = dc.getHeight();
+        var cx = w / 2;
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+
+        var code = (mPack["code"] as String).toUpper();
+        var name = mPack["name"] instanceof String ? (mPack["name"] as String) : code;
+        var isActive = code.equals(mV.mPackCode);
+
+        // Title: full country name
+        dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, mH * 19 / 100, Graphics.FONT_MEDIUM, name,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Pack code & status details
+        var statusLine;
+        if (isActive && mV.mAps.size() > 0) {
+            statusLine = "ACTIVE · " + mV.mAps.size().toString() + " AP · " + mV.mAs.size().toString() + " AS";
+        } else if (isActive) {
+            statusLine = "ACTIVE · NO DATA";
+        } else {
+            statusLine = "NOT LOADED";
+        }
+        dc.setColor(nc(isActive ? 0x55FF55 : 0xFFAA00), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, mH * 36 / 100, Graphics.FONT_XTINY, "CODE: " + code,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, mH * 47 / 100, Graphics.FONT_XTINY, statusLine,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        var noteLine = isActive ? "Update airports + airspace" : ("Replaces " + mV.mPackCode + " data");
+        dc.drawText(cx, mH * 57 / 100, Graphics.FONT_XTINY, noteLine,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        dc.setColor(nc(0x888888), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, mH * 66 / 100, Graphics.FONT_XTINY, "Requires phone BT",
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Bottom CONFIRM SYNC button pill
+        var btnW = w * 54 / 100;
+        var btnH = mH * 15 / 100;
+        var btnY = mH * 82 / 100;
+        dc.setColor(nc(0x224466), Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(cx - btnW / 2, btnY - btnH / 2, btnW, btnH, 10);
+        dc.setColor(nc(0x55AAFF), Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        dc.drawRoundedRectangle(cx - btnW / 2, btnY - btnH / 2, btnW, btnH, 10);
+        dc.setPenWidth(1);
+        dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, btnY, Graphics.FONT_TINY, "CONFIRM SYNC",
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+}
+
+class AnfPackDetailDelegate extends WatchUi.BehaviorDelegate {
+    private var mV as AnfView;
+    private var mPack as Dictionary;
+    private var mView as AnfPackDetailView;
+
+    function initialize(v as AnfView, pack as Dictionary, view as AnfPackDetailView) {
+        BehaviorDelegate.initialize();
+        mV = v;
+        mPack = pack;
+        mView = view;
+    }
+
+    private function confirmSync() as Void {
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        mV.selectPack(mPack, true);
+    }
+
+    function onSelect() as Boolean {
+        confirmSync();
+        return true;
+    }
+
+    function onTap(evt) as Boolean {
+        var c = evt.getCoordinates();
+        if (c[1] >= mView.mH / 2) {
+            confirmSync();
+        }
+        return true;
+    }
+
+    function onBack() as Boolean {
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        return true;
     }
 }
