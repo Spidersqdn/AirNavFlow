@@ -229,10 +229,14 @@ class AnfIcaoView extends WatchUi.View {
              + ICAO_CHARS.substring(mC2, mC2 + 1);
     }
 
-    private function drawWheelCol(dc as Graphics.Dc, x as Number, left as Number, colW as Number,
-                                  boxY as Number, boxH as Number, cy as Number, hintDy as Number,
+    private function drawWheelCol(dc as Graphics.Dc, left as Number, colW as Number,
                                   label as String, prevLabel as String, nextLabel as String,
                                   active as Boolean, mainColor as Number) as Void {
+        var cy = mH / 2;
+        var boxH = mH * 28 / 100;
+        var boxY = cy - boxH / 2;
+        var hintDy = mH * 21 / 100;
+        var x = left + colW / 2;
         if (active) {
             dc.setColor(nc(0x55AAFF), Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(2);
@@ -259,7 +263,6 @@ class AnfIcaoView extends WatchUi.View {
         dc.clear();
 
         var cx = mW / 2;
-        var cy = mH / 2;
         var pColW = mW * 28 / 100;
         var lColW = mW * 22 / 100;
         var totalW = pColW + lColW * 2;
@@ -272,33 +275,26 @@ class AnfIcaoView extends WatchUi.View {
         dc.drawText(cx, mH * 11 / 100, Graphics.FONT_XTINY, "AIRPORT ICAO",
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
-        var boxH = mH * 28 / 100;
-        var boxY = cy - boxH / 2;
-        var hintDy = mH * 21 / 100;
-
         // Prefix column (fixed grey when single prefix, yellow scrollable wheel when multi-prefix)
         var pn = mPrefixes.size();
         var pLabel = mPrefixes[mPrefixIdx];
         var pNext = mPrefixes[(mPrefixIdx + 1) % pn];
         var pPrev = mPrefixes[(mPrefixIdx + pn - 1) % pn];
-        drawWheelCol(dc, x0 + pColW / 2, x0, pColW, boxY, boxH, cy, hintDy,
-            pLabel, pNext, pPrev,
+        drawWheelCol(dc, x0, pColW, pLabel, pNext, pPrev,
             !mFixedPrefix && mIdx == 0,
             mFixedPrefix ? 0xAAAAAA : Graphics.COLOR_YELLOW);
 
         // 3rd letter wheel (A-Z)
         var c1Next = ICAO_CHARS.substring((mC1 + 1) % 26, ((mC1 + 1) % 26) + 1);
         var c1Prev = ICAO_CHARS.substring((mC1 + 25) % 26, ((mC1 + 25) % 26) + 1);
-        drawWheelCol(dc, x1 + lColW / 2, x1, lColW, boxY, boxH, cy, hintDy,
-            ICAO_CHARS.substring(mC1, mC1 + 1), c1Next, c1Prev,
+        drawWheelCol(dc, x1, lColW, ICAO_CHARS.substring(mC1, mC1 + 1), c1Next, c1Prev,
             mIdx == 1,
             mIdx == 1 ? Graphics.COLOR_WHITE : 0xAAAAAA);
 
         // 4th letter wheel (A-Z)
         var c2Next = ICAO_CHARS.substring((mC2 + 1) % 26, ((mC2 + 1) % 26) + 1);
         var c2Prev = ICAO_CHARS.substring((mC2 + 25) % 26, ((mC2 + 25) % 26) + 1);
-        drawWheelCol(dc, x2 + lColW / 2, x2, lColW, boxY, boxH, cy, hintDy,
-            ICAO_CHARS.substring(mC2, mC2 + 1), c2Next, c2Prev,
+        drawWheelCol(dc, x2, lColW, ICAO_CHARS.substring(mC2, mC2 + 1), c2Next, c2Prev,
             mIdx == 2,
             mIdx == 2 ? Graphics.COLOR_WHITE : 0xAAAAAA);
 
