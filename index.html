@@ -2023,13 +2023,15 @@ const COUNTRY_PACKS={
     name:'ANF-Myanmar',center:[19.8,96.2],zoom:5,basemap:'MM.pmtiles',terrain:'MM-terrain.pmtiles',
     mapSite:'https://spidersqdn.github.io/MapData/',
     terrainSite:'https://spidersqdn.github.io/TerrainData/',
-    enrouteSite:'',mapsOnly:true
+    enrouteSite:'',mapsOnly:true,
+    referenceUrl:DB_SITE+'packs/MM/reference.json'
   },
   LA:{
     name:'ANF-Laos',center:[18.2,103.8],zoom:6,basemap:'LA.pmtiles',terrain:'LA-terrain.pmtiles',
     mapSite:'https://spidersqdn.github.io/MapData/',
     terrainSite:'https://spidersqdn.github.io/TerrainData/',
-    enrouteSite:'',mapsOnly:true
+    enrouteSite:'',mapsOnly:true,
+    referenceUrl:DB_SITE+'packs/LA/reference.json'
   },
   KH:{
     name:'ANF-Cambodia',center:[12.6,104.9],zoom:7,basemap:'KH.pmtiles',terrain:'KH-terrain.pmtiles',
@@ -2059,6 +2061,7 @@ function packTerrainSite(code){return COUNTRY_PACKS[code]?.terrainSite||packMapS
 function packEnrouteSite(code){return COUNTRY_PACKS[code]?.enrouteSite??packMapSite(code);}
 function packHasOnlineDatabase(code){return code==='TH'||!!COUNTRY_PACKS[code]?.databaseUrl;}
 function packMapsOnly(code){return COUNTRY_PACKS[code]?.mapsOnly===true;}
+function packReferenceUrl(code){return COUNTRY_PACKS[code]?.referenceUrl||'';}
 function packTileSite(name,code){
   if(name==='enroute.pmtiles')return packEnrouteSite(code);
   if(name===COUNTRY_PACKS[code]?.terrain)return packTerrainSite(code);
@@ -2121,7 +2124,7 @@ function renderActivePackVersion(){
   const el=document.getElementById('activePackVersion');
   if(!el)return;
   el.textContent=packCode==='TH'?TH_PACK_VERSION:
-    packName(packCode)+(packMapsOnly(packCode)?' • MAP/TERRAIN ONLY — AIP NOT INCLUDED':localPack?' • IMPORTED DATA — VERIFY AIP / NOTAM':' • REVIEW DATA — VERIFY AIP / NOTAM');
+    packName(packCode)+(packMapsOnly(packCode)?(packReferenceUrl(packCode)?' • MAP/TERRAIN + GEOGRAPHIC REFERENCE — AIP NOT INCLUDED':' • MAP/TERRAIN ONLY — AIP NOT INCLUDED'):localPack?' • IMPORTED DATA — VERIFY AIP / NOTAM':' • REVIEW DATA — VERIFY AIP / NOTAM');
 }
 
 function setupCountries(){
@@ -12503,6 +12506,38 @@ async function storedPackResponse(code,kind){
   const cache=await caches.open(COUNTRY_DATA_CACHE);
   return cache.match(packDataUrl(code,kind));
 }
+function validatePackReference(code, data){
+  const expected={MM:15,LA:18}[code];
+  if(!expected||data?.format!=='AirNavFlow geographic reference'||data.code!==code||
+     data.notForNavigation!==true||data.releaseReady!==false||
+     data.provinces?.features?.length!==expected)throw Error('Invalid geographic reference');
+  return validatePackData('provinces',data.provinces);
+}
+async function loadPackReference(code,refresh=false){
+  const url=packReferenceUrl(code);
+  if(!url)return null;
+  if(!refresh){
+    const saved=await storedPackResponse(code,'reference').catch(()=>null);
+    if(saved){
+      try{return validatePackReference(code,await saved.json());}catch(err){}
+    }
+  }
+  const response=await fetch(url,{cache:'no-cache'});
+  if(!response.ok)throw Error('โหลดขอบเขตจังหวัดไม่สำเร็จ');
+  const data=await response.json();
+  const provinces=validatePackReference(code,data);
+  if(refresh){
+    const cache=await caches.open(COUNTRY_DATA_CACHE);
+    await cache.put(packDataUrl(code,'reference'),new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}}));
+  }
+  return provinces;
+}
+async function savePackReference(){
+  const result=await loadPackReference(packCode,true);
+  if(!result)return false;
+  refreshCountryLayers();
+  return true;
+}
 async function countryDatabase(code){
   const saved=await storedPackResponse(code,'database').catch(()=>null);
   if(saved){
@@ -12513,7 +12548,7 @@ async function countryDatabase(code){
   return Promise.allSettled(DATABASE_PARTS.map(async kind=>{
     const cached=await storedPackResponse(code,kind).catch(()=>null);
     if(cached)return validatePackData(kind,await cached.json());
-    return packHasOnlineDatabase(code)?fetchPackData(kind,code):null;
+    return packHasOnlineDatabase(code)?fetchPackData(kind,code):kind==='provinces'&&packReferenceUrl(code)?loadPackReference(code):null;
   }));
 }
 function pickDatabaseFiles(){
@@ -12599,7 +12634,7 @@ function setupDownloadAllPack(){
   const update=()=>{button.disabled=running||!('caches' in window)||!navigator.onLine;};
   renderDownloadAllPack=()=>{
     button.hidden=localPack;
-    button.textContent=packMapsOnly(packCode)?'Download Map + Terrain':'Download All Pack';
+    button.textContent=packMapsOnly(packCode)?(packReferenceUrl(packCode)?'Download Map + Terrain + Provinces':'Download Map + Terrain'):'Download All Pack';
     if(!running)status.textContent='';
     update();
   };
@@ -12615,6 +12650,7 @@ function setupDownloadAllPack(){
       ['Database',saveCountryDatabase],
       ['OSM',()=>downloadOfflineMap(true)],
       ['TERRAIN',()=>downloadElev(true)],
+      ...(packReferenceUrl(packCode)?[['PROVINCES',savePackReference]]:[]),
       ['ENROUTE',()=>downloadPackEnroute(true)],
       ['CHART',async()=>{
         if(!chartDbEntries().length)await chartDbLoadIndex();
@@ -12624,7 +12660,7 @@ function setupDownloadAllPack(){
         syncChartAirportPicker();
         return chartDbOffline(entries,true);
       }]
-    ].filter(([label])=>!packMapsOnly(packCode)||['OSM','TERRAIN'].includes(label));
+    ].filter(([label])=>!packMapsOnly(packCode)||['OSM','TERRAIN'].includes(label)||label==='PROVINCES');
     const failed=[];
     running=true;countryImports++;fields.disabled=true;update();
     try{
@@ -12633,7 +12669,7 @@ function setupDownloadAllPack(){
         try{if(!await download())failed.push(label);}
         catch(error){failed.push(label);}
       }
-      status.textContent=failed.length?'โหลดไม่สำเร็จ: '+failed.join(', '):packMapsOnly(packCode)?'✓ OSM + Terrain · ยังไม่รวม AIP':'✓ ดาวน์โหลด Pack ครบแล้ว';
+      status.textContent=failed.length?'โหลดไม่สำเร็จ: '+failed.join(', '):packMapsOnly(packCode)?(packReferenceUrl(packCode)?'✓ OSM + Terrain + Provinces · ยังไม่รวม AIP':'✓ OSM + Terrain · ยังไม่รวม AIP'):'✓ ดาวน์โหลด Pack ครบแล้ว';
     }finally{
       running=false;countryImports--;fields.disabled=false;update();
     }
