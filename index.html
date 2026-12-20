@@ -12872,6 +12872,24 @@ async function refreshOtherTiles(ticket){
   refreshOfflineStyle();
   refreshElevationSources();
 }
+/* Civil-airport reference markers are deliberately outside APX and visibleAirports.
+   These points are geographic only, not the AIP airport database. */
+async function loadCivilAirportReference(code){
+  if(!['MM','LA'].includes(code))return [];
+  const r=await fetch('data/reference-airports.json');
+  if(!r.ok)throw Error('Civil airport reference unavailable');
+  const d=await r.json();
+  if(d?.notForNavigation!==true||d.source!=='OurAirports'||!Array.isArray(d.countries?.[code]))throw Error('Invalid airport reference');
+  return d.countries[code].filter(a=>a&&/^[A-Z]{3}$/.test(a.iata)&&
+    typeof a.name==='string'&&a.name.length>0&&a.name.length<=200&&
+    Number.isFinite(a.lat)&&Math.abs(a.lat)<=90&&Number.isFinite(a.lon)&&Math.abs(a.lon)<=180);
+}
+function drawCivilAirportReference(a){
+  const label=esc(a.iata);
+  L.marker([a.lat,a.lon],{
+    icon:L.divIcon({className:'',html:'<span class="apt" style="color:#ffca70">✈ '+label+' · REF</span>',iconSize:[0,0]})
+  }).addTo(aptLayer).bindPopup('<strong>'+esc(a.name)+' ('+label+')</strong><br>OurAirports · geographic reference only<br><strong>NOT FOR NAVIGATION · VERIFY AIP</strong>');
+}
 async function refreshCountryLayers(){
   const ticket=++packRefresh;
   extraOSM=extraOSM.filter(({code})=>visiblePackCodes.includes(code));
@@ -12890,6 +12908,9 @@ async function refreshCountryLayers(){
     countryDatabase(code).catch(()=>[])
   );
   const packs=await Promise.all(requests);
+  const refs=await Promise.all(visiblePackCodes.map((code,j)=>
+    packs[j]?.[1]?.value?[]:loadCivilAirportReference(code).catch(err=>{console.warn('Civil airport reference',err);return [];})
+  ));
   if(ticket!==packRefresh)return;
   for(const group of [aptLayer,provLayer,prohibLayer,restrictLayer,dangerLayer,traLayer,lightRptLayer,heliRptLayer])group.clearLayers();
   visibleAirports.length=aptMarkers.length=0;
@@ -12917,6 +12938,7 @@ async function refreshCountryLayers(){
       drawTrainingAreas(zones.value.training||[]);
     }
   }
+  for(const list of refs)for(const a of list)drawCivilAirportReference(a);
   populateAirportList();
   refreshOpenAirportPopups();
   refresh();
