@@ -299,30 +299,25 @@ class AnfIcaoView extends WatchUi.View {
     }
 
     private function drawWheelCol(dc as Graphics.Dc, left as Number, colW as Number,
-                                  label as String, prevLabel as String, nextLabel as String,
-                                  active as Boolean, mainColor as Number) as Void {
-        var cy = mH / 2;
-        var boxH = mH * 28 / 100;
-        var boxY = cy - boxH / 2;
-        var hintDy = mH * 21 / 100;
+                                  label as String, active as Boolean, mainColor as Number) as Void {
+        var cy = mH * 56 / 100;
         var x = left + colW / 2;
-        if (active) {
-            dc.setColor(nc(0x55AAFF), Graphics.COLOR_TRANSPARENT);
-            dc.setPenWidth(2);
-            dc.drawRoundedRectangle(left + 2, boxY, colW - 4, boxH, 6);
-            dc.setPenWidth(1);
-            dc.setColor(nc(0x666666), Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x, cy - hintDy, Graphics.FONT_SMALL, prevLabel,
-                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-            dc.drawText(x, cy + hintDy, Graphics.FONT_SMALL, nextLabel,
-                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        } else {
-            dc.setColor(nc(0x666666), Graphics.COLOR_TRANSPARENT);
-            dc.drawLine(left + 6, boxY + boxH - 2, left + colW - 6, boxY + boxH - 2);
-        }
         dc.setColor(nc(mainColor), Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, cy, Graphics.FONT_MEDIUM, label,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        if (active) {
+            var chevW = mW * 6 / 100;
+            var chevH = mH * 4 / 100;
+            var upTipY = mH * 36 / 100;
+            var dnTipY = mH * 77 / 100;
+            dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(3);
+            dc.drawLine(x - chevW, upTipY + chevH, x, upTipY);
+            dc.drawLine(x, upTipY, x + chevW, upTipY + chevH);
+            dc.drawLine(x - chevW, dnTipY - chevH, x, dnTipY);
+            dc.drawLine(x, dnTipY, x + chevW, dnTipY - chevH);
+            dc.setPenWidth(1);
+        }
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
@@ -339,35 +334,21 @@ class AnfIcaoView extends WatchUi.View {
         var x1 = x0 + pColW;
         var x2 = x1 + lColW;
 
-        // Header
-        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, mH * 11 / 100, Graphics.FONT_XTINY, "AIRPORT ICAO",
+        // Native-style bold white title at top (IMG_1955)
+        dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, mH * 21 / 100, Graphics.FONT_MEDIUM, "AIRPORT ICAO",
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
-        // Prefix column (fixed grey when single prefix, yellow scrollable wheel when multi-prefix)
-        var pn = mPrefixes.size();
-        var pLabel = mPrefixes[mPrefixIdx];
-        var pNext = mPrefixes[(mPrefixIdx + 1) % pn];
-        var pPrev = mPrefixes[(mPrefixIdx + pn - 1) % pn];
-        drawWheelCol(dc, x0, pColW, pLabel, pNext, pPrev,
+        // Prefix column (fixed white when single prefix, yellow when multi-prefix)
+        drawWheelCol(dc, x0, pColW, mPrefixes[mPrefixIdx],
             !mFixedPrefix && mIdx == 0,
-            mFixedPrefix ? 0xAAAAAA : Graphics.COLOR_YELLOW);
+            mFixedPrefix ? Graphics.COLOR_WHITE : Graphics.COLOR_YELLOW);
 
         // 3rd letter wheel (database airports only)
-        var n1 = mC1Opts.size();
-        var c1Next = mC1Opts[(mC1Idx + 1) % n1];
-        var c1Prev = mC1Opts[(mC1Idx + n1 - 1) % n1];
-        drawWheelCol(dc, x1, lColW, mC1Opts[mC1Idx], c1Next, c1Prev,
-            mIdx == 1,
-            mIdx == 1 ? Graphics.COLOR_WHITE : 0xAAAAAA);
+        drawWheelCol(dc, x1, lColW, mC1Opts[mC1Idx], mIdx == 1, Graphics.COLOR_WHITE);
 
         // 4th letter wheel (database airports only)
-        var n2 = mC2Opts.size();
-        var c2Next = mC2Opts[(mC2Idx + 1) % n2];
-        var c2Prev = mC2Opts[(mC2Idx + n2 - 1) % n2];
-        drawWheelCol(dc, x2, lColW, mC2Opts[mC2Idx], c2Next, c2Prev,
-            mIdx == 2,
-            mIdx == 2 ? Graphics.COLOR_WHITE : 0xAAAAAA);
+        drawWheelCol(dc, x2, lColW, mC2Opts[mC2Idx], mIdx == 2, Graphics.COLOR_WHITE);
     }
 }
 

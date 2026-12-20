@@ -49,40 +49,36 @@ class AnfCodeView extends WatchUi.View {
         dc.clear();
 
         var cx = mW / 2;
-        var cy = mH / 2;
+        var cy = mH * 56 / 100;
         var colW = mW / 5;
         var left = cx - colW * 2;
 
-        // Header
-        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, mH * 11 / 100, Graphics.FONT_XTINY, "ROUTE CODE",
+        // Native-style bold white title at top (IMG_1954)
+        dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, mH * 21 / 100, Graphics.FONT_MEDIUM, "ROUTE CODE",
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
-        // 4 digit wheels
-        var boxH = mH * 28 / 100;
-        var boxY = cy - boxH / 2;
-        var hintDy = mH * 21 / 100;
+        // Clean digits + crisp ^ / v chevrons on active column only
+        var chevW = mW * 6 / 100;
+        var chevH = mH * 4 / 100;
+        var upTipY = mH * 36 / 100;
+        var dnTipY = mH * 77 / 100;
         for (var i = 0; i < 4; i++) {
             var x = left + i * colW + colW / 2;
             var d = mDigits[i];
-            if (i == mIdx) {
-                dc.setColor(nc(0x55AAFF), Graphics.COLOR_TRANSPARENT);
-                dc.setPenWidth(2);
-                dc.drawRoundedRectangle(left + i * colW + 2, boxY, colW - 4, boxH, 6);
-                dc.setPenWidth(1);
-                // Dim neighbour digits above / below active wheel
-                dc.setColor(nc(0x666666), Graphics.COLOR_TRANSPARENT);
-                dc.drawText(x, cy - hintDy, Graphics.FONT_SMALL, ((d + 1) % 10).toString(),
-                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-                dc.drawText(x, cy + hintDy, Graphics.FONT_SMALL, ((d + 9) % 10).toString(),
-                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-                dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
-            } else {
-                dc.setColor(nc(0xAAAAAA), Graphics.COLOR_TRANSPARENT);
-                dc.drawLine(left + i * colW + 6, boxY + boxH - 2, left + (i + 1) * colW - 6, boxY + boxH - 2);
-            }
+            dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
             dc.drawText(x, cy, Graphics.FONT_NUMBER_MEDIUM, d.toString(),
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            if (i == mIdx) {
+                dc.setPenWidth(3);
+                // Up chevron ^
+                dc.drawLine(x - chevW, upTipY + chevH, x, upTipY);
+                dc.drawLine(x, upTipY, x + chevW, upTipY + chevH);
+                // Down chevron v
+                dc.drawLine(x - chevW, dnTipY - chevH, x, dnTipY);
+                dc.drawLine(x, dnTipY, x + chevW, dnTipY - chevH);
+                dc.setPenWidth(1);
+            }
         }
     }
 }
@@ -160,8 +156,8 @@ class AnfCodeDelegate extends WatchUi.BehaviorDelegate {
         } else if (t == WatchUi.DRAG_TYPE_STOP) {
             mDragY = null;
         } else if (mDragY != null) {
-            var stepPx = mView.mH / 11;
-            if (stepPx < 18) { stepPx = 18; }
+            var stepPx = mView.mH / 5;
+            if (stepPx < 42) { stepPx = 42; }
             var dy = (mDragY as Number) - c[1];
             while (dy >= stepPx) {
                 mView.stepDigit(1);

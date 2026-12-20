@@ -228,8 +228,8 @@ class AnfBrightViewDelegate extends WatchUi.BehaviorDelegate {
         } else if (t == WatchUi.DRAG_TYPE_STOP) {
             mDragY = null;
         } else if (mDragY != null) {
-            var stepPx = mView.mH / 12;
-            if (stepPx < 16) { stepPx = 16; }
+            var stepPx = mView.mH / 5;
+            if (stepPx < 40) { stepPx = 40; }
             var dy = (mDragY as Number) - c[1];
             while (dy >= stepPx) {
                 mView.step(10);
@@ -490,19 +490,16 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Never return false on MAP/TRACK/HSI so a SWIPE_RIGHT back-gesture can NEVER exit the app;
-    // physical BACK button (KEY_ESC / KEY_LAP) is handled via handleBack().
+    // Touch swipe-back NEVER triggers EXIT APP?; cycle page instead.
+    // The physical BACK button (KEY_ESC / KEY_LAP) is handled exclusively in onKey() -> handleBack().
     function onBack() {
         var now = System.getTimer();
-        if (now - mTouchMs < 400) {
-            if (now - mSwipeMs >= 350 && !mV.isTopoPanning()
-                && (mV.mMode == 0 || mV.mMode == 3 || mV.mMode == 4)) {
-                mSwipeMs = now;
-                mV.movePage(-1);
-            }
-            return true;
+        if (now - mSwipeMs >= 350 && !mV.isTopoPanning()
+            && (mV.mMode == 0 || mV.mMode == 3 || mV.mMode == 4)) {
+            mSwipeMs = now;
+            mV.movePage(-1);
         }
-        return handleBack();
+        return true;
     }
 
     // Physical BACK key only:
@@ -540,10 +537,10 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         }
         if (mV.isGarminBrowsing()) { return false; }
         if (key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP) {
-            // On fenix 7, SWIPE_RIGHT can arrive as a synthetic KEY_ESC right after onDrag:
+            // On fenix 7, a touch swipe can arrive as a synthetic KEY_ESC right after onDrag:
             // never exit PAN or trigger EXIT APP? from a touch swipe; cycle page instead.
             var now = System.getTimer();
-            if (now - mTouchMs < 400) {
+            if (now - mTouchMs < 700) {
                 if (now - mSwipeMs >= 350 && !mV.isTopoPanning()
                     && (mV.mMode == 0 || mV.mMode == 3 || mV.mMode == 4)) {
                     mSwipeMs = now;
