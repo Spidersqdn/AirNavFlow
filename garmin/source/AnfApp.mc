@@ -494,7 +494,6 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     // Never return false on MAP/TRACK/HSI so a SWIPE_RIGHT back-gesture can NEVER exit the app;
     // physical BACK button (KEY_ESC / KEY_LAP) is handled via handleBack().
     function onBack() {
-        if (mV.exitGarminBrowse()) { return true; }
         var now = System.getTimer();
         if (now - mTouchMs < 400) {
             if (now - mSwipeMs >= 350 && !mV.isTopoPanning()
@@ -508,15 +507,12 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     }
 
     // Physical BACK key only:
-    // close INFO/NEAREST -> HSI goes to TRACK -> TRACK goes to MAP -> close pick / step back PAN -> EXIT APP? on MAP
+    // close INFO/NEAREST/pick/TOPO PAN first; on any main page (MAP / TRACK / HSI) show EXIT APP? on a single press.
     function handleBack() {
-        if (mV.exitGarminBrowse()) { return true; }
         if (mV.closeAirport() || mV.leaveNearest()) { return true; }
-        if (mV.mMode == 4) { mV.showTrack(); return true; }
-        if (mV.mMode != 0) { mV.showMap(); return true; }
         if (mV.closePick()) { return true; }
         if (mV.backTopoPan()) { return true; }
-        // last BACK on MAP: confirm so a stray press does not stop GPS and REC
+        // confirm so a stray press does not stop GPS and REC
         WatchUi.pushView(new WatchUi.Confirmation("EXIT APP?"), new AnfExitDelegate(), WatchUi.SLIDE_IMMEDIATE);
         return true;
     }
