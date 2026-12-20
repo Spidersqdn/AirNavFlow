@@ -12887,7 +12887,7 @@ async function loadCivilAirportReference(code){
 function drawCivilAirportReference(a){
   const label=esc(a.iata);
   L.marker([a.lat,a.lon],{
-    icon:L.divIcon({className:'',html:'<span class="apt" style="color:#ffca70">✈ '+label+' · REF</span>',iconSize:[0,0]})
+    icon:L.divIcon({className:'',html:'<span class="apt" style="color:#ffca70">✈ '+label+'</span>',iconSize:[0,0]})
   }).addTo(aptLayer).bindPopup('<strong>'+esc(a.name)+' ('+label+')</strong><br>OurAirports · geographic reference only<br><strong>NOT FOR NAVIGATION · VERIFY AIP</strong>');
 }
 async function refreshCountryLayers(){
