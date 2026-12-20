@@ -1750,7 +1750,7 @@ html.night-mode .app-dlg-box button.app-dlg-pri{background:#8f1d14!important;bor
     <label for="dataPackSelect">PACK</label>
     <select id="dataPackSelect"></select>
     <button type="button" id="addPack">Add Pack</button>
-    <input type="file" id="packArchiveFile" accept=".airnavpack" hidden>
+    <input type="file" id="packArchiveFile" accept=".airnavpack,.airnavflow" hidden>
     <button type="button" id="visiblePacksBtn" aria-haspopup="dialog">Show Pack</button>
   </div>
   <dialog id="visiblePacks" aria-labelledby="visiblePacksTitle">
@@ -12893,12 +12893,11 @@ const PACK_ARCHIVE_FORMAT='AirNavFlow Country Pack';
 const PACK_ARCHIVE_SECTIONS=['database','osm','terrain','enroute'];
 const PACK_MANIFEST_LIMIT=4*1024*1024;
 
-function packArchiveTargets(code){
+function packArchiveTargets(code,geographic=false){
   const suffix=packCacheSuffix(code),config=packSettings(code);
-  return {
-    database:[COUNTRY_DATA_CACHE,packDataUrl(code,'database')],
-    osm:['fp-offline-map-v1'+suffix,'map/'+config.basemap],
-    terrain:['fp-offline-elev-v1'+suffix,'map/'+config.terrain],
+  const tiles={osm:['fp-offline-map-v1'+suffix,'map/'+config.basemap],terrain:['fp-offline-elev-v1'+suffix,'map/'+config.terrain]};
+  return geographic?{reference:[COUNTRY_DATA_CACHE,packDataUrl(code,'reference')],...tiles}:{
+    database:[COUNTRY_DATA_CACHE,packDataUrl(code,'database')],...tiles,
     enroute:[UMAP_CACHE,umapKey('aip-enroute'+suffix)]
   };
 }
@@ -12931,45 +12930,50 @@ async function readPackArchive(file){
   const {code,entries}=manifest||{};
   if(manifest?.format!==PACK_ARCHIVE_FORMAT||manifest?.version!==1||typeof code!=='string'||
      !/^[A-Z]{2}$/.test(code)||code==='ZZ'||!Array.isArray(entries)||entries.length>2048)throw Error('ไฟล์ Pack หรือเวอร์ชันไม่ถูกต้อง');
+  const geographic=manifest.scope==='geographic';
+  if((manifest.scope!==undefined&&!geographic)||(geographic&&!COUNTRY_PACKS[code]?.referenceUrl))throw Error('ประเภท Pack ไม่ถูกต้อง');
+  const required=geographic?['reference','osm','terrain']:PACK_ARCHIVE_SECTIONS;
   const sections=new Map(),charts=[],names=new Set();
   let offset=newline+1;
   for(const entry of entries){
     if(!entry||!Number.isSafeInteger(entry.size)||entry.size<=0||entry.size>file.size-offset)throw Error('ขนาดไฟล์ใน Pack ไม่ถูกต้อง');
     const contents=file.slice(offset,offset+entry.size);
     offset+=entry.size;
-    if(entry.kind==='chart'){
+    if(entry.kind==='chart'&&!geographic){
       if(!safePackChartName(entry.name)||names.has(entry.name.toLowerCase())||
          await contents.slice(0,5).text()!=='%PDF-')throw Error('ไฟล์ชาร์ตใน Pack ไม่ถูกต้องหรือชื่อซ้ำ');
       names.add(entry.name.toLowerCase());
       charts.push({name:entry.name,contents,meta:chartPackMetadata(entry.meta||{},entry.meta?.sourceFile)});
-    }else if(PACK_ARCHIVE_SECTIONS.includes(entry.kind)&&!sections.has(entry.kind)){
+    }else if(required.includes(entry.kind)&&!sections.has(entry.kind)){
       sections.set(entry.kind,contents);
     }else throw Error('รายการใน Pack ไม่ถูกต้องหรือซ้ำ');
   }
-  if(offset!==file.size||sections.size!==PACK_ARCHIVE_SECTIONS.length||!charts.length)throw Error('ไฟล์ Pack ไม่ครบทั้งห้ารายการ');
-  const db=sections.get('database');
-  if(db.size>16*1024*1024)throw Error('Database ใน Pack ใหญ่เกินกำหนด');
+  if(offset!==file.size||sections.size!==required.length||(!geographic&&!charts.length))throw Error('ไฟล์ Pack ไม่ครบตามประเภท');
+  const db=sections.get(geographic?'reference':'database');
+  if(db.size>16*1024*1024)throw Error('ข้อมูลใน Pack ใหญ่เกินกำหนด');
   const data=JSON.parse(await db.text());
-  for(const kind of DATABASE_PARTS)validatePackData(kind,data?.[kind]);
+  if(geographic)validatePackReference(code,data);
+  else for(const kind of DATABASE_PARTS)validatePackData(kind,data?.[kind]);
   let center;
-  for(const kind of ['osm','terrain','enroute']){
+  for(const kind of geographic?['osm','terrain']:['osm','terrain','enroute']){
     const source=new pmtiles.FileSource(new File([sections.get(kind)],kind+'.pmtiles'));
     const header=await new pmtiles.PMTiles(source).getHeader();
     if(kind==='osm'?header.tileType!==1:![2,3,4].includes(header.tileType))throw Error('ไฟล์ '+kind.toUpperCase()+' มีชนิด PMTiles ไม่ถูกต้อง');
+    if(geographic&&(header.maxZoom!==(kind==='osm'?13:10)||(kind==='terrain'&&header.tileType!==2)))throw Error('ระดับ Zoom หรือชนิด Terrain ไม่ถูกต้อง');
     if(kind==='osm'&&Number.isFinite(header.centerLat)&&Math.abs(header.centerLat)<=90&&
        Number.isFinite(header.centerLon)&&Math.abs(header.centerLon)<=180)center=[header.centerLat,header.centerLon];
   }
-  return {code,sections,charts,center};
+  return {code,sections,charts,center,geographic};
 }
 
 async function installPackArchive(file,status){
-  const {code,sections,charts,center}=await readPackArchive(file);
-  const targets=packArchiveTargets(code);
+  const {code,sections,charts,center,geographic}=await readPackArchive(file);
+  const targets=packArchiveTargets(code,geographic);
   const chartCache='fp-charts-db-v1'+packCacheSuffix(code);
   const records=[];
   for(const [kind,blob] of sections){
     const [cacheName,key]=targets[kind];
-    records.push({cacheName,key,blob,label:kind.toUpperCase(),mime:kind==='database'?'application/json':'application/octet-stream'});
+    records.push({cacheName,key,blob,label:kind.toUpperCase(),mime:['database','reference'].includes(kind)?'application/json':'application/octet-stream'});
   }
   const chartIndex=[];
   for(const chart of charts){
@@ -12977,14 +12981,18 @@ async function installPackArchive(file,status){
     records.push({cacheName:chartCache,key:chartDbUrl(f),blob:chart.contents,label:chart.name,mime:'application/pdf'});
     chartIndex.push({...chart.meta,f,bytes:chart.contents.size});
   }
-  records.push({
+  if(!geographic)records.push({
     cacheName:chartCache,key:packChartIndexUrl(code),label:'CHART',
     blob:new Blob([JSON.stringify(chartIndex)]),mime:'application/json'
   });
   const opened=new Map();
+  let kept=0;
   for(const record of records){
     if(!opened.has(record.cacheName))opened.set(record.cacheName,await caches.open(record.cacheName));
-    if(await opened.get(record.cacheName).match(record.key))throw Error('Pack '+code+' มีไฟล์เก็บไว้แล้ว กรุณาใช้ Pack เดิมหรือลบไฟล์เดิมก่อนนำเข้า');
+    if(await opened.get(record.cacheName).match(record.key)){
+      if(!geographic)throw Error('Pack '+code+' มีไฟล์เก็บไว้แล้ว กรุณาใช้ Pack เดิมหรือลบไฟล์เดิมก่อนนำเข้า');
+      record.keep=true;kept++;
+    }
   }
   // The current storage keys are shared with the individual offline controls. Do not replace
   // any existing files; if a write fails, delete only the entries created by this import.
@@ -12995,6 +13003,7 @@ async function installPackArchive(file,status){
   };
   try{
     for(const [i,record] of records.entries()){
+      if(record.keep)continue;
       status.textContent='กำลังนำเข้า '+(i+1)+'/'+records.length+' · '+record.label;
       const cache=opened.get(record.cacheName);
       await cache.put(record.key,new Response(record.blob,{headers:{
@@ -13003,12 +13012,14 @@ async function installPackArchive(file,status){
       written.push([cache,record.key]);
     }
     if(center&&code!=='TH')storeSetting('fp-center-'+code,JSON.stringify(center));
-    const id='aip-enroute'+packCacheSuffix(code);
-    const key='fp-user-maps-bi'+packCacheSuffix(code);
-    let mapPrefs={};
-    try{mapPrefs=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(err){}
-    mapPrefs[id]={...mapPrefs[id],stored:true};
-    storeSetting(key,JSON.stringify(mapPrefs));
+    if(!geographic){
+      const id='aip-enroute'+packCacheSuffix(code);
+      const key='fp-user-maps-bi'+packCacheSuffix(code);
+      let mapPrefs={};
+      try{mapPrefs=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(err){}
+      mapPrefs[id]={...mapPrefs[id],stored:true};
+      storeSetting(key,JSON.stringify(mapPrefs));
+    }
     savePacks([...new Set([...packCodes,code])],code,[...new Set([...visiblePackCodes,code])]);
   }catch(err){
     await Promise.allSettled(written.map(([cache,key])=>cache.delete(key)));
@@ -13021,17 +13032,23 @@ async function installPackArchive(file,status){
     throw err;
   }
   switchPack(code);
-  status.textContent='✓ นำเข้า '+packName(code)+' แล้ว';
+  status.textContent='✓ นำเข้า '+packName(code)+' แล้ว'+(geographic?' · ภูมิศาสตร์เท่านั้น ไม่รวม AIP':'')+(kept?' · คงไฟล์เดิม '+kept+' รายการ':'');
 }
 
 async function makePackArchive(code,status){
   const entries=[],contents=[];
+  const dbCache=await caches.open(COUNTRY_DATA_CACHE);
+  const geographic=!!COUNTRY_PACKS[code]?.referenceUrl&&!await dbCache.match(packDataUrl(code,'database'));
   const add=(entry,blob)=>{entries.push({...entry,size:blob.size});contents.push(blob);};
-  for(const [kind,[cacheName,key]] of Object.entries(packArchiveTargets(code))){
+  for(const [kind,[cacheName,key]] of Object.entries(packArchiveTargets(code,geographic))){
     status.textContent='กำลังเตรียม '+kind.toUpperCase();
     const response=await (await caches.open(cacheName)).match(key);
     if(!response)throw Error('ดาวน์โหลด '+kind.toUpperCase()+' ก่อนส่งออก');
     add({kind},await response.blob());
+  }
+  if(geographic){
+    const manifest=JSON.stringify({format:PACK_ARCHIVE_FORMAT,version:1,scope:'geographic',code,name:packName(code),entries})+'\n';
+    return new Blob([manifest,...contents],{type:'application/octet-stream'});
   }
   const charts=await listCountryCharts(code);
   const cache=await caches.open('fp-charts-db-v1'+packCacheSuffix(code));
