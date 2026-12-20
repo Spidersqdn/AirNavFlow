@@ -714,14 +714,12 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
             mV.mTrk.save();
         } else if (id == :reset) {
             mV.mTrk.reset();
-        } else if (id == :pack) {
+        } else if (id == :pack || id == :sync) {
             anfPackMenu(mV);
             return;
         } else if (id == :dataMenu) {
             anfDataSubMenu(mV);
             return;
-        } else if (id == :sync) {
-            mV.sync();
         }
         mV.changePage(previous);
     }
@@ -732,8 +730,7 @@ function anfDataSubMenu(v) as Void {
     m.addItem(new WatchUi.MenuItem("BRIGHTNESS", brightLabel(), :bright, {}));
     m.addItem(new WatchUi.MenuItem("AIRPORT DATA", "NEAREST / ICAO", :airportData, {}));
     m.addItem(new WatchUi.MenuItem("IMPORT ROUTE", "code from phone", :importCode, {}));
-    m.addItem(new WatchUi.MenuItem("PACK", v.packLabel(), :pack, {}));
-    m.addItem(new WatchUi.MenuItem("SYNC DATA", v.mPackCode + " airports + airspace", :sync, {}));
+    m.addItem(new WatchUi.MenuItem("SYNC DATA", v.packLabel(), :sync, {}));
     WatchUi.pushView(m, new AnfTrackMenuDelegate(v), WatchUi.SLIDE_UP);
 }
 
@@ -780,14 +777,13 @@ function anfMenu(v) {
     var navPage = v.mMode == 3 || v.mMode == 4;   // SPD 14 DEC: no IMPORT ROUTE / SYNC DATA on TRACK and HSI
     if (!navPage) {
         m.addItem(new WatchUi.MenuItem("IMPORT ROUTE", "code from phone", :importCode, {}));
-        m.addItem(new WatchUi.MenuItem("PACK", v.packLabel(), :pack, {}));
     }
     if (v.mMode == 3) {
         m.addItem(new WatchUi.MenuItem("EXPORT", "save to Garmin Connect", :export, {}));
         m.addItem(new WatchUi.MenuItem("RESET", "clear track", :reset, {}));
     }
     if (!navPage) {
-        m.addItem(new WatchUi.MenuItem("SYNC DATA", v.mPackCode + " airports + airspace", :sync, {}));
+        m.addItem(new WatchUi.MenuItem("SYNC DATA", v.packLabel(), :sync, {}));
     } else if (!BM_ON) {
         // Button-only fallback in .iq (where fenix 7 MapTrackView intercepts Hold UP as '+' zoom)
         m.addItem(new WatchUi.MenuItem("MAP / DATA", v.packLabel(), :dataMenu, {}));

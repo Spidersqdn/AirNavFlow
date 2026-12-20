@@ -56,7 +56,7 @@ function anfPackUrlForCode(packs as Array, code as String) as String {
 
 function anfPackMenu(v as AnfView) as Void {
     var packs = v.getPacks();
-    var m = new WatchUi.Menu2({ :title => "COUNTRY PACK" });
+    var m = new WatchUi.Menu2({ :title => "SYNC DATA" });
     for (var i = 0; i < packs.size(); i++) {
         var p = packs[i];
         var code = p["code"] as String;
