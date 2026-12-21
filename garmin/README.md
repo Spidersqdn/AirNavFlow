@@ -6,7 +6,7 @@
 ## ข้อมูลเข้านาฬิกา
 | ข้อมูล | ที่มา | วิธีส่ง |
 |---|---|---|
-| สนามบิน + Airspace P/R/D (หลายประเทศ: TH, MY, ...) | สารบัญ `data/garmin/index.json` + `data/garmin/TH.json` (สร้างตอน deploy โดย `tools/garmin_airports.py`; คง `data/garmin-airports.json` ไว้ให้ `.prg` เก่า) และ `DataBase/AirNavFlow/packs/<CODE>/garmin.json` | กดค้าง UP > **PACK** เลือกประเทศ (หรือตั้ง `COUNTRY PACK` ใน Garmin Connect Settings) แล้ว **SYNC DATA** เก็บทีละ 1 ประเทศใน Storage |
+| สนามบิน + Airspace P/R/D (หลายประเทศ: TH, MY, ...) | สารบัญ `data/garmin/index.json` + `data/garmin/TH.json` (สร้างตอน deploy โดย `tools/garmin_airports.py`; คง `data/garmin-airports.json` ไว้ให้ `.prg` เก่า) และ `DataBase/AirNavFlow/packs/<CODE>/garmin.json` | MAP → กด UP ค้าง → **SYNC DATA** เลือกประเทศเดียว หรือ **TH + MY** สำหรับรุ่น `.prg` → **CONFIRM** |
 | เส้นทาง + Off-Route ไม่ใช้คอม | เว็บ AirNavFlow > EXPORT > **GARMIN** ได้รหัส 4 หลัก (เก็บ 7 วัน) | นาฬิกา UP ค้าง → **IMPORT ROUTE** ใส่รหัส ดึงผ่าน iPhone ที่จับคู่ Garmin Connect |
 | เส้นทาง + Off-Route (.prg) | เว็บ AirNavFlow > EXPORT > **.SET** หรือ `.gpx` ผ่าน `gpx-import.html` | USB ตามขั้นตอนด้านล่าง |
 | เส้นทาง + Off-Route (Store Beta) | เว็บ AirNavFlow > EXPORT > GARMIN (copy ข้อความ) | มือถือ Connect IQ app > AirNavFlow > Settings > ROUTE |
@@ -32,7 +32,11 @@
 | TRACK | วน Parameters → Next Waypoint → Nearest Airport | `START/PAUSE REC`, `BACK TRACK` (กลับลำดับเส้นทาง กดซ้ำ = กลับเดิม), `BAROMETER SET`, `DIRECT TO` (ตั้งเป้าหน้า 3), `EXPORT`, `RESET` |
 | HSI | ปัดขึ้น/ลงสลับวงเข็มกับ NAV DATA; UP/DOWN เลื่อน Wpt | `HSI VIEW`, `FLIGHT PLAN`, `DIRECT TO` (`NEAREST` 10 แห่ง / `WAYPOINT` จาก ROUTE / `AIRPORT` คีย์ ICAO) |
 
-เมนูร่วม (หน้า MAP) มี `IMPORT ROUTE` (รหัสจาก EXPORT > GARMIN), `PACK` (เลือก Country Pack + `REFRESH LIST` จาก `index.json`), `NIGHT MODE` และ `SYNC DATA` (แสดงรหัสประเทศและจำนวนสนามบิน เช่น `MY · 40 AP`) | กดปุ่ม **BACK** จริงเพื่อย้อนขั้น **HSI → TRACK → MAP → `EXIT APP?`** (การปัดนิ้วใช้วนเปลี่ยนหน้าอย่างเดียว ไม่ออกแอป)
+**ซิงก์สองประเทศบน .prg** เลือก `SYNC DATA → TH + MY → CONFIRM` ระหว่างเชื่อมโทรศัพท์ แอปโหลดไทยแล้วตามด้วยมาเลเซีย เมื่อสำเร็จทั้งคู่จะเก็บสนามบินและ Airspace ไว้ใช้ร่วมกันแบบออฟไลน์ รวมถึง NEAREST, AIRPORT DATA และ DIRECT TO วันที่เตือนข้อมูลเก่าใช้วันที่เก่ากว่าของทั้งสองชุด หากโหลดไม่ครบจะคงข้อมูลเดิมไว้ เลือกประเทศเดียวแล้วกด CONFIRM เพื่อกลับไปใช้ประเทศเดียว แผนที่พื้นหลัง TOPO ที่มากับไฟล์ยังครอบคลุมเฉพาะไทย
+
+**กรอกรหัสบน .prg** เลือก IMPORT ROUTE เพื่อใส่รหัส 4 หลัก หรือ AIRPORT DATA → AIRPORT เพื่อใส่ ICAO ใช้ UP/DOWN เลือกค่าและ START ยืนยันแต่ละช่อง เมื่อมีหลายกลุ่มรหัสให้เลือกสองตัวแรกก่อน เช่น VT, WM หรือ WB
+
+เมนูร่วม (หน้า MAP) มี `IMPORT ROUTE` (รหัสจาก EXPORT > GARMIN), `NIGHT MODE` และ `SYNC DATA` (แสดงรหัสประเทศและจำนวนสนามบิน เช่น `MY · 40 AP`) | กดปุ่ม **BACK** จริงเพื่อย้อนขั้น **HSI → TRACK → MAP → `EXIT APP?`** (การปัดนิ้วใช้วนเปลี่ยนหน้าอย่างเดียว ไม่ออกแอป)
 
 ### MAP
 
@@ -84,7 +88,10 @@ source/AnfQnh.mc      QNH picker + ความสูงจากความก
 source/AnfView.mc     AIRSPACE MAP / NEAREST / INFO, SYNC หลายประเทศ, แตะจุด
 source/AnfTrack.mc    TRACK, เส้นทางจาก Settings, เมนู
 source/AnfHsi.mc      HSI
-source/AnfCode.mc     IMPORT ROUTE ด้วยรหัส (Apps Script gas/Code.js doPost/doGet ?route=)
+source/AnfCode.mc     รับเส้นทางจาก Apps Script ด้วยรหัส 4 หลัก
+source-basemap/AnfEntry.mc    ตัวเลือก ROUTE CODE / AIRPORT ICAO ของ Garmin สำหรับ .prg
+source-iq/AnfEntry.mc         ตัวเลือกแบบสัมผัสของ .iq
+source-basemap/AnfUsbSync.mc  ซิงก์และจัดเก็บข้อมูล .prg แบบประเทศเดียวหรือ TH + MY
 source-basemap/       AnfBaseIds.mc (BM_ON = true สำหรับ .prg)
 source-iq/            AnfBaseIds.mc stub (BM_ON = false สำหรับ .iq Store build)
 resources/            ไอคอน, heli.png / heli_red.png, settings PACK + ROUTE
