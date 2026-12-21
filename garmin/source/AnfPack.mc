@@ -1,5 +1,5 @@
 // Country pack catalogue and selector (Hold UP > PACK) for multi-country Garmin builds.
-// Keeps one active pack in Application.Storage at a time to stay within Connect IQ RAM/Storage limits.
+// USB slots are independent. The IQ build has one active country.
 import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
@@ -29,10 +29,18 @@ function anfDefaultPacks() as Array<Dictionary> {
 }
 
 function anfLoadPacks() as Array<Dictionary> {
-    var stored = Application.Storage.getValue("packList");
-    if (stored instanceof Array && stored.size() > 0) {
-        return stored as Array<Dictionary>;
-    }
+    try {
+        var stored = Application.Storage.getValue("packList");
+        if (stored instanceof Array && stored.size() > 0) {
+            for (var i = 0; i < stored.size(); i++) {
+                var item = stored[i];
+                if (!(item instanceof Dictionary) || !(item["code"] instanceof String) ||
+                    !(item["url"] instanceof String) || item["code"].length() < 2 ||
+                    item["url"].length() == 0) { return anfDefaultPacks(); }
+            }
+            return stored as Array<Dictionary>;
+        }
+    } catch (ex) { return anfDefaultPacks(); }
     return anfDefaultPacks();
 }
 
@@ -55,26 +63,37 @@ function anfPackUrlForCode(packs as Array, code as String) as String {
     return ANF_DB_PACKS_BASE + code + "/garmin.json";
 }
 
-function anfPackMenu(v as AnfView) as Void {
+function anfPackMenu(v as AnfView, slot as Number) as Void {
     var packs = v.getPacks();
-    var m = new WatchUi.Menu2({ :title => "SYNC DATA" });
+    var title = BM_ON ? "SYNC DATA " + (slot + 1).toString() : "SYNC DATA";
+    var active = BM_ON ? v.mUsbSync.code(slot) : v.mPackCode;
+    var other = BM_ON ? v.mUsbSync.code(1 - slot) : "";
+    var m = new WatchUi.Menu2({ :title => title });
     for (var i = 0; i < packs.size(); i++) {
         var p = packs[i];
         var code = p["code"] as String;
         var name = p["name"] instanceof String ? (p["name"] as String) : code;
-        var sub = code.equals(v.mPackCode) ? (code + " · ACTIVE") : code;
+        if (code.equals(other)) { continue; }
+        var sub = code.equals(active) ? (code + " · ACTIVE") : code;
         m.addItem(new WatchUi.MenuItem(name, sub, i, {}));
     }
+    if (BM_ON && active.length() > 0 && other.length() > 0) {
+        m.addItem(new WatchUi.MenuItem("REMOVE PACK", active, :removePack, {}));
+    }
     m.addItem(new WatchUi.MenuItem("REFRESH LIST", "fetch index.json", :refreshPacks, {}));
-    WatchUi.pushView(m, new AnfPackMenuDelegate(v), WatchUi.SLIDE_UP);
+    WatchUi.pushView(m, new AnfPackMenuDelegate(v, slot), WatchUi.SLIDE_UP);
 }
 
 class AnfPackMenuDelegate extends WatchUi.Menu2InputDelegate {
     var mV as AnfView;
+    private var mCatalogue;
+    private var mSlot as Number;
 
-    function initialize(v as AnfView) {
+    function initialize(v as AnfView, slot as Number) {
         Menu2InputDelegate.initialize();
+        mSlot = slot;
         mV = v;
+        mCatalogue = v.getPacks();
     }
 
     function onSelect(item) {
@@ -84,22 +103,54 @@ class AnfPackMenuDelegate extends WatchUi.Menu2InputDelegate {
             mV.fetchPackIndex(false);
             return;
         }
+        if (BM_ON && id == :removePack) {
+            var code = mV.mUsbSync.code(mSlot);
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            WatchUi.pushView(new WatchUi.Confirmation("REMOVE " + code + "?"),
+                new AnfRemovePackDelegate(mV, mSlot, code), WatchUi.SLIDE_IMMEDIATE);
+            return;
+        }
         var packs = mV.getPacks();
+        if (packs != mCatalogue) {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            if (WatchUi has :showToast) { WatchUi.showToast("REOPEN SYNC DATA", {}); }
+            return;
+        }
         if (id instanceof Number && id >= 0 && id < packs.size()) {
             var pack = packs[id];
-            var view = new AnfPackDetailView(mV, pack);
+            var view = new AnfPackDetailView(mV, pack, mSlot);
             WatchUi.pushView(view, new AnfPackDetailDelegate(mV, pack, view), WatchUi.SLIDE_LEFT);
         }
     }
 }
 
+class AnfRemovePackDelegate extends WatchUi.ConfirmationDelegate {
+    private var mV;
+    private var mSlot;
+    private var mCode;
+
+    function initialize(v, slot, code) {
+        ConfirmationDelegate.initialize();
+        mV = v;
+        mSlot = slot;
+        mCode = code;
+    }
+
+    function onResponse(response) {
+        if (response == WatchUi.CONFIRM_YES) { mV.mUsbSync.removePack(mSlot, mCode); }
+        return true;
+    }
+}
+
 class AnfPackDetailView extends WatchUi.View {
+    var mSlot as Number;
     private var mV as AnfView;
     private var mPack as Dictionary;
     var mH as Number = 260;
 
-    function initialize(v as AnfView, pack as Dictionary) {
+    function initialize(v as AnfView, pack as Dictionary, slot as Number) {
         View.initialize();
+        mSlot = slot;
         mV = v;
         mPack = pack;
     }
@@ -113,16 +164,22 @@ class AnfPackDetailView extends WatchUi.View {
 
         var code = (mPack["code"] as String).toUpper();
         var name = mPack["name"] instanceof String ? (mPack["name"] as String) : code;
-        var isActive = code.equals(mV.mPackCode);
+        var current = BM_ON ? mV.mUsbSync.code(mSlot) : mV.mPackCode;
+        var isActive = code.equals(current);
 
-        // Title: full country name
+        name = name.toUpper();
+        if (code.equals("TH")) { name = "THAILAND"; }
+        if (code.equals("MY")) { name = "MALAYSIA"; }
+        // Same font as CONFIRM, inside the safe area of a round display.
         dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, mH * 19 / 100, Graphics.FONT_MEDIUM, name,
+        dc.drawText(cx, mH * 21 / 100, Graphics.FONT_TINY, name,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
         // Pack code & status details
         var statusLine;
-        if (isActive && mV.mAps.size() > 0) {
+        if (isActive && BM_ON) {
+            statusLine = "ACTIVE · " + mV.mUsbSync.counts(mSlot);
+        } else if (isActive && mV.mAps.size() > 0) {
             statusLine = "ACTIVE · " + mV.mAps.size().toString() + " AP · " + mV.mAs.size().toString() + " AS";
         } else if (isActive) {
             statusLine = "ACTIVE · NO DATA";
@@ -137,7 +194,11 @@ class AnfPackDetailView extends WatchUi.View {
         dc.drawText(cx, mH * 47 / 100, Graphics.FONT_XTINY, statusLine,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
-        var noteLine = isActive ? "Update airports + airspace" : ("Replaces " + mV.mPackCode + " data");
+        var noteLine = isActive ? "Update airports + airspace" : ("Replaces " + current + " data");
+        if (BM_ON) {
+            noteLine = "Slot " + (mSlot + 1).toString() + (isActive ? " · Update" :
+                (current.length() == 0 ? " · Install" : " · Replaces " + current));
+        }
         dc.drawText(cx, mH * 57 / 100, Graphics.FONT_XTINY, noteLine,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
@@ -176,7 +237,11 @@ class AnfPackDetailDelegate extends WatchUi.BehaviorDelegate {
     private function confirmSync() as Void {
         WatchUi.popView(WatchUi.SLIDE_DOWN);
         WatchUi.popView(WatchUi.SLIDE_DOWN);
-        mV.selectPack(mPack, true);
+        if (mV.mUsbSync != null) {
+            mV.mUsbSync.start(mView.mSlot, mPack["code"]);
+        } else {
+            mV.selectPack(mPack, true);
+        }
     }
 
     function onSelect() as Boolean {

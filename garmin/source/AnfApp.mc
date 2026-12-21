@@ -356,6 +356,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     var mDragX = null;
     var mDragY = null;
     var mBackPressed = false;
+    var mMapBackMs = null;
 
     // Vertical scroll/swipe action on TRACK (cycle 3 sub-pages) and HSI (step route WPT, or toggle view if no route)
     private function scrollNavVertical(dir as Number) as Void {
@@ -484,8 +485,27 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Let Garmin dispatch the underlying key or swipe instead of consuming both as Back.
+    // A USB watch may deliver BACK without a preceding onKeyPressed.
+    // Give the MAP page ownership of both the behavior and raw ESC/LAP.
+    private function takeMapBack() as Boolean {
+        if (!BM_ON || mV.mMode != 0) { return false; }
+        var now = System.getTimer();
+        // Ignore a second callback from the same press, even after leaving PAN.
+        if (mMapBackMs != null && now - mMapBackMs >= 0 && now - mMapBackMs < 120) { return true; }
+        var pan = mV.isTopoPanning();
+        // Swipes can be followed by a synthetic BACK when returning to MAP.
+        if (!pan && !mBackPressed && now - anfSwipeMs < 350) { return true; }
+        mMapBackMs = now;
+        mBackPressed = false;
+        if (!pan) { return handleBack(); }
+        mDragX = null;
+        mDragY = null;
+        mV.setTopoDragging(false);
+        return mV.backTopoPan();
+    }
+
     function onBack() as Boolean {
+        if (takeMapBack()) { return true; }
         if (mBackPressed) {
             mBackPressed = false;
             return handleBack();
@@ -496,6 +516,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     function onKeyPressed(evt) as Boolean {
         var key = evt.getKey();
         mBackPressed = key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP;
+        if (mBackPressed) { mMapBackMs = null; }
         return false;
     }
 
@@ -541,6 +562,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             return true;
         }
         if (key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP) {
+            if (takeMapBack()) { return true; }
             var physical = mBackPressed;
             mBackPressed = false;
             var now = System.getTimer();

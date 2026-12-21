@@ -35,6 +35,7 @@ class AnfView extends WatchUi.View {
     var mStamp = null;  // data date
     var mPackCode = "TH";
     var mPackUrl = null;
+    var mUsbSync = null;
     var mPacks = null;
     private var mSyncAfterIndex = false;
     var mStatus = "";
@@ -80,8 +81,7 @@ class AnfView extends WatchUi.View {
         mTrackUp = Application.Storage.getValue("trackUp") == true;
         mTrk = new AnfTrack();
         loadPackState();
-        applyPackSetting();
-        loadStore();
+        anfInitPacks(self);
         mBattShowUntil = System.getTimer() + 5000;
         var b = System.getSystemStats().battery;
         if (b != null) { mBattStep = b.toNumber() / 10; }
@@ -244,11 +244,11 @@ class AnfView extends WatchUi.View {
     }
 
     function packCenter() as Array<Float> {
-        var c = Application.Storage.getValue("packCenter");
+        var c = BM_ON ? null : Application.Storage.getValue("packCenter");
         if (c instanceof Array && c.size() >= 2 && c[0] != null && c[1] != null) {
             return [c[0].toFloat(), c[1].toFloat()];
         }
-        var p = anfFindPack(getPacks(), mPackCode);
+        var p = anfFindPack(getPacks(), mUsbSync != null ? mUsbSync.primaryCode() : mPackCode);
         if (p != null && p["lat"] != null && p["lon"] != null) {
             return [p["lat"].toFloat(), p["lon"].toFloat()];
         }
@@ -310,6 +310,10 @@ class AnfView extends WatchUi.View {
         while (s < e && code.substring(s, s + 1).equals(" ")) { s += 1; }
         while (e > s && code.substring(e - 1, e).equals(" ")) { e -= 1; }
         code = code.substring(s, e);
+        if (mUsbSync != null) {
+            mUsbSync.settingChanged(code);
+            return false;
+        }
         if (code.length() < 2 || code.length() > 4 || code.equals(mPackCode)) {
             return false;
         }
@@ -371,6 +375,16 @@ class AnfView extends WatchUi.View {
     }
 
     function onPackIndex(code as Number, data as Dictionary or String or Null) as Void {
+        try { applyPackIndex(code, data); }
+        catch (ex) {
+            mSyncAfterIndex = false;
+            mStatus = "PACK LIST ERR";
+            if (WatchUi has :showToast) { WatchUi.showToast(mStatus, {}); }
+            WatchUi.requestUpdate();
+        }
+    }
+
+    private function applyPackIndex(code, data) as Void {
         var doSync = mSyncAfterIndex;
         mSyncAfterIndex = false;
         if (code == 200 && data instanceof Dictionary && data["packs"] instanceof Array) {
@@ -379,6 +393,7 @@ class AnfView extends WatchUi.View {
             for (var i = 0; i < raw.size(); i++) {
                 var item = raw[i];
                 if (item instanceof Dictionary && item["code"] instanceof String && item["url"] instanceof String) {
+                    if (item["code"].length() < 2 || item["url"].length() == 0) { continue; }
                     var entry = {
                         "code" => (item["code"] as String).toUpper(),
                         "name" => item["name"] instanceof String ? item["name"] : item["code"],
@@ -392,8 +407,8 @@ class AnfView extends WatchUi.View {
                 }
             }
             if (cleaned.size() > 0) {
-                mPacks = cleaned;
                 Application.Storage.setValue("packList", cleaned);
+                mPacks = cleaned;
                 var active = anfFindPack(cleaned, mPackCode);
                 if (active != null) {
                     mPackUrl = active["url"] as String;
@@ -476,16 +491,7 @@ class AnfView extends WatchUi.View {
             Application.Storage.setValue("v", data["v"]);
             Application.Storage.setValue("packCode", mPackCode);
             loadStore();
-            mPick = null;
-            mInfoIcao = null;
-            mNear = [];
-            if (mTrk != null) {
-                mTrk.mTrackAirport = null;
-                mTrk.mHsiAirport = null;
-            }
-            mStatus = packLabel();
-            if (WatchUi has :showToast) { WatchUi.showToast(mStatus, {}); }
-            refreshMapOverlays();
+            afterPackChange();
             if (!BM_ON && mGarminMap != null && mLat == null) {
                 mGarminMap.updateZoom();
             }
@@ -493,6 +499,22 @@ class AnfView extends WatchUi.View {
             mStatus = "SYNC " + mPackCode + " ERR " + code;
             if (WatchUi has :showToast) { WatchUi.showToast(mStatus, {}); }
         }
+        WatchUi.requestUpdate();
+    }
+
+    function afterPackChange() as Void {
+        mPick = null;
+        mInfoIcao = null;
+        mNear = [];
+        mSel = 0;
+        mNearFirst = 0.0;
+        if (mTrk != null) {
+            mTrk.mTrackAirport = null;
+            mTrk.mHsiAirport = null;
+        }
+        mStatus = packLabel();
+        if (WatchUi has :showToast) { WatchUi.showToast(mStatus, {}); }
+        refreshMapOverlays();
         WatchUi.requestUpdate();
     }
 
@@ -536,7 +558,7 @@ class AnfView extends WatchUi.View {
         var s1 = Math.sin((p2 - p1) / 2);
         var s2 = Math.sin(dl / 2);
         var a = s1 * s1 + Math.cos(p1) * Math.cos(p2) * s2 * s2;
-        var d = 2 * NM_R * Math.asin(Math.sqrt(a));
+        var d = 2 * NM_R * Math.asin(Math.sqrt(a > 1.0 ? 1.0 : a));
         var y = Math.sin(dl) * Math.cos(p2);
         var x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
         var b = Math.toDegrees(Math.atan2(y, x));
@@ -547,22 +569,23 @@ class AnfView extends WatchUi.View {
     function calcNear() {
         mNear = [];
         if (mLat == null) { return; }
-        var all = [];
+        // Keep at most ten entries even when two countries are active.
         for (var i = 0; i < mAps.size(); i++) {
             var a = mAps[i];
             var db = distBrg(mLat, mLon, a[2], a[3]);
-            all.add([i, db[0], db[1]]);
-        }
-        // partial selection sort: nearest N_NEAR
-        for (var k = 0; k < N_NEAR && k < all.size(); k++) {
-            var best = k;
-            for (var j = k + 1; j < all.size(); j++) {
-                if (all[j][1] < all[best][1]) { best = j; }
+            var pos = mNear.size();
+            if (pos == N_NEAR && db[0] >= mNear[pos - 1][1]) { continue; }
+            if (pos < N_NEAR) { mNear.add([i, db[0], db[1]]); }
+            else { pos--; }
+            var entry = mNear[pos];
+            while (pos > 0 && mNear[pos - 1][1] > db[0]) {
+                mNear[pos] = mNear[pos - 1];
+                pos--;
             }
-            var t = all[k];
-            all[k] = all[best];
-            all[best] = t;
-            mNear.add(all[k]);
+            entry[0] = i;
+            entry[1] = db[0];
+            entry[2] = db[1];
+            mNear[pos] = entry;
         }
     }
 
@@ -851,6 +874,7 @@ class AnfView extends WatchUi.View {
             else { drawHsi(dc, mTrk, mHdg); }
         }
         if (mMode == 0 || mMode == 3 || mMode == 4) { drawAlerts(dc); }
+        gPaper = false; // Black-background views must not inherit the TOPO palette.
     }
 
     function drawNorth(dc, cx, scy) {
@@ -1035,6 +1059,8 @@ class AnfView extends WatchUi.View {
         var top = h * 2 / 3;
         var VC = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         var kind = mPick[0];
+        var source = kind.equals("AD") ? mAps : (kind.equals("WPT") ? mTrk.mWpts : mTrk.mOff);
+        if (mPick[1] >= source.size()) { mPick = null; return; }
         var p;
         if (kind.equals("AD")) {
             var a = mAps[mPick[1]];
@@ -1120,6 +1146,8 @@ class AnfView extends WatchUi.View {
             dc.fillCircle(x, y, d[2] * s);
             return;
         }
+        // Do not allocate a fill the renderer will discard. Outlines still draw.
+        if (shape.equals("P") && d.size() > 128) { return; }
         var points = [] as Array<Graphics.Point2D>;
         if (shape.equals("S")) {
             var sweep = d[4] - d[3];
