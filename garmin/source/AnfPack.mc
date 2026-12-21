@@ -1,5 +1,5 @@
 // Country pack catalogue and selector (Hold UP > PACK) for multi-country Garmin builds.
-// Keeps one active pack in Application.Storage at a time to stay within Connect IQ RAM/Storage limits.
+// The USB build can also install TH and MY together.
 import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
@@ -65,6 +65,10 @@ function anfPackMenu(v as AnfView) as Void {
         var sub = code.equals(v.mPackCode) ? (code + " · ACTIVE") : code;
         m.addItem(new WatchUi.MenuItem(name, sub, i, {}));
     }
+    if (BM_ON && anfFindPack(packs, "TH") != null && anfFindPack(packs, "MY") != null) {
+        var subPair = v.mPackCode.equals("TH+MY") ? "2 countries · ACTIVE" : "Thailand + Malaysia";
+        m.addItem(new WatchUi.MenuItem("TH + MY", subPair, :pair, {}));
+    }
     m.addItem(new WatchUi.MenuItem("REFRESH LIST", "fetch index.json", :refreshPacks, {}));
     WatchUi.pushView(m, new AnfPackMenuDelegate(v), WatchUi.SLIDE_UP);
 }
@@ -85,8 +89,13 @@ class AnfPackMenuDelegate extends WatchUi.Menu2InputDelegate {
             return;
         }
         var packs = mV.getPacks();
-        if (id instanceof Number && id >= 0 && id < packs.size()) {
-            var pack = packs[id];
+        var pack = null;
+        if (BM_ON && id == :pair) {
+            pack = { "code" => "TH+MY", "name" => "TH + MY" };
+        } else if (id instanceof Number && id >= 0 && id < packs.size()) {
+            pack = packs[id];
+        }
+        if (pack != null) {
             var view = new AnfPackDetailView(mV, pack);
             WatchUi.pushView(view, new AnfPackDetailDelegate(mV, pack, view), WatchUi.SLIDE_LEFT);
         }
@@ -115,9 +124,12 @@ class AnfPackDetailView extends WatchUi.View {
         var name = mPack["name"] instanceof String ? (mPack["name"] as String) : code;
         var isActive = code.equals(mV.mPackCode);
 
-        // Title: full country name
+        name = name.toUpper();
+        if (code.equals("TH")) { name = "THAILAND"; }
+        if (code.equals("MY")) { name = "MALAYSIA"; }
+        // Same font as CONFIRM, inside the safe area of a round display.
         dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, mH * 19 / 100, Graphics.FONT_MEDIUM, name,
+        dc.drawText(cx, mH * 21 / 100, Graphics.FONT_TINY, name,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
         // Pack code & status details
@@ -138,6 +150,7 @@ class AnfPackDetailView extends WatchUi.View {
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
         var noteLine = isActive ? "Update airports + airspace" : ("Replaces " + mV.mPackCode + " data");
+        if (code.equals("TH+MY")) { noteLine = "Thailand + Malaysia"; }
         dc.drawText(cx, mH * 57 / 100, Graphics.FONT_XTINY, noteLine,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
@@ -176,7 +189,11 @@ class AnfPackDetailDelegate extends WatchUi.BehaviorDelegate {
     private function confirmSync() as Void {
         WatchUi.popView(WatchUi.SLIDE_DOWN);
         WatchUi.popView(WatchUi.SLIDE_DOWN);
-        mV.selectPack(mPack, true);
+        if (mV.mUsbSync != null) {
+            mV.mUsbSync.start(mPack["code"]);
+        } else {
+            mV.selectPack(mPack, true);
+        }
     }
 
     function onSelect() as Boolean {
