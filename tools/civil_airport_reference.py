@@ -10,7 +10,7 @@ from urllib.request import Request, urlopen
 SOURCE = "https://davidmegginson.github.io/ourairports-data/airports.csv"
 
 def extract(text):
-    result = {"MM": [], "LA": []}
+    result = {"MM": [], "LA": [], "SG": []}
     for row in csv.DictReader(io.StringIO(text)):
         code = row.get("iso_country")
         if (code not in result or row.get("scheduled_service") != "yes"
