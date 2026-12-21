@@ -29,10 +29,18 @@ function anfDefaultPacks() as Array<Dictionary> {
 }
 
 function anfLoadPacks() as Array<Dictionary> {
-    var stored = Application.Storage.getValue("packList");
-    if (stored instanceof Array && stored.size() > 0) {
-        return stored as Array<Dictionary>;
-    }
+    try {
+        var stored = Application.Storage.getValue("packList");
+        if (stored instanceof Array && stored.size() > 0) {
+            for (var i = 0; i < stored.size(); i++) {
+                var item = stored[i];
+                if (!(item instanceof Dictionary) || !(item["code"] instanceof String) ||
+                    !(item["url"] instanceof String) || item["code"].length() < 2 ||
+                    item["url"].length() == 0) { return anfDefaultPacks(); }
+            }
+            return stored as Array<Dictionary>;
+        }
+    } catch (ex) { return anfDefaultPacks(); }
     return anfDefaultPacks();
 }
 
@@ -78,13 +86,14 @@ function anfPackMenu(v as AnfView, slot as Number) as Void {
 
 class AnfPackMenuDelegate extends WatchUi.Menu2InputDelegate {
     var mV as AnfView;
-
+    private var mCatalogue;
     private var mSlot as Number;
 
     function initialize(v as AnfView, slot as Number) {
         Menu2InputDelegate.initialize();
         mSlot = slot;
         mV = v;
+        mCatalogue = v.getPacks();
     }
 
     function onSelect(item) {
@@ -102,6 +111,11 @@ class AnfPackMenuDelegate extends WatchUi.Menu2InputDelegate {
             return;
         }
         var packs = mV.getPacks();
+        if (packs != mCatalogue) {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            if (WatchUi has :showToast) { WatchUi.showToast("REOPEN SYNC DATA", {}); }
+            return;
+        }
         if (id instanceof Number && id >= 0 && id < packs.size()) {
             var pack = packs[id];
             var view = new AnfPackDetailView(mV, pack, mSlot);
