@@ -102,8 +102,8 @@ class AnfView extends WatchUi.View {
             }
             mBattStep = step;
         }
-        // Do not force 1 Hz redraws on GARMIN MAP (MapTrackView): redrawing TopoActive + markers
-        // every second makes the UI sluggish and blocks button input.
+        // Update GPS/battery transitions even if position callbacks stop.
+        if (!BM_ON && mMode == 0 && mGarminMap != null) { mGarminMap.checkAlerts(); }
         if (mMode == 3 || mMode == 4 || (mMode == 0 && BM_ON)) {
             WatchUi.requestUpdate();
         }
@@ -569,7 +569,7 @@ class AnfView extends WatchUi.View {
     // ---------- buttons ----------
     function activePage() as WatchUi.View {
         if (!BM_ON && mMode == 0) {
-            if (mGarminMap == null) { mGarminMap = new AnfMap(self, false); }
+            if (mGarminMap == null) { mGarminMap = new AnfMap(self); }
             return mGarminMap;
         }
         return self;
@@ -588,36 +588,22 @@ class AnfView extends WatchUi.View {
         if (mGarminMap != null) { mGarminMap.refreshOverlays(); }
     }
 
-    // Open GARMIN MAP in native 3-mode Pan/Zoom (MAP_MODE_BROWSE):
-    // In .iq (!BM_ON), switchToView replaces the root preview view (never stacks two MapTrackViews)
-    // using AnfGarminMapDelegate so Garmin's native +/-, ^/v, </> and touch panning work cleanly.
-    // In .prg (BM_ON), push a browse sub-view over TOPO MAP.
+    // Release the cached preview before allocating the native browse map.
     function openGarminMap() as Void {
         exitTopoPan();
         if (!BM_ON) {
-            WatchUi.switchToView(new AnfMap(self, true), new AnfGarminMapDelegate(self), WatchUi.SLIDE_IMMEDIATE);
+            mGarminMap = null;
+            WatchUi.switchToView(new AnfBrowseMap(self), new AnfGarminMapDelegate(self), WatchUi.SLIDE_IMMEDIATE);
             return;
         }
-        WatchUi.pushView(new AnfMap(self, true), new AnfGarminMapDelegate(self), WatchUi.SLIDE_UP);
+        WatchUi.pushView(new AnfBrowseMap(self), new AnfGarminMapDelegate(self), WatchUi.SLIDE_UP);
     }
 
     function closeGarminBrowse() as Void {
         if (!BM_ON) {
-            mGarminMap = new AnfMap(self, false);
+            mGarminMap = new AnfMap(self);
             WatchUi.switchToView(mGarminMap, new AnfDelegate(self), WatchUi.SLIDE_IMMEDIATE);
         }
-    }
-
-    function isGarminBrowsing() as Boolean {
-        return !BM_ON && mMode == 0 && mGarminMap != null && mGarminMap.isBrowse();
-    }
-
-    function exitGarminBrowse() as Boolean {
-        if (!BM_ON && mMode == 0 && mGarminMap != null && mGarminMap.hasZoomOverlay()) {
-            mGarminMap.setBrowse(false);
-            return true;
-        }
-        return false;
     }
 
     function isTopoPanned() as Boolean {
