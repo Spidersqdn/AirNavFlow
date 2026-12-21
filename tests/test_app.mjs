@@ -1140,7 +1140,7 @@ test('MM and LA geographic reference is not an aviation database and caches sepa
 test('civil airport references are separate from the AIP dataset', async () => {
   const row={iata:'ABC',name:'Example',lat:18,lon:104};
   const calls=[];
-  const ctx={fetch:async()=>({ok:true,json:async()=>({source:'OurAirports',notForNavigation:true,countries:{LA:[row,{...row,lat:999}],MM:[],SG:[row]}})}),
+  const ctx={fetch:async()=>({ok:true,json:async()=>({source:'OurAirports',notForNavigation:true,countries:{LA:[row,{...row,lat:999}],MM:[],SG:[{...row,icao:'WSSS',iata:'SIN'}]}})}),
     esc:s=>s,aptLayer:{},L:{divIcon:o=>o,marker:(p,o)=>({addTo:()=>({bindPopup:s=>calls.push([p,o,s])})})}};
   vm.runInNewContext(APP_JS.slice(APP_JS.indexOf('async function loadCivilAirportReference('),APP_JS.indexOf('async function refreshCountryLayers(')),ctx);
   assert.equal((await ctx.loadCivilAirportReference('TH')).length,0);
@@ -1151,5 +1151,9 @@ test('civil airport references are separate from the AIP dataset', async () => {
   assert.match(calls[0][1].icon.html,/✈ ABC<\/span>/);
   assert.doesNotMatch(calls[0][1].icon.html,/REF/);
   assert.match(calls[0][2],/NOT FOR NAVIGATION/);
+  ctx.drawCivilAirportReference((await ctx.loadCivilAirportReference('SG'))[0]);
+  assert.match(calls[1][1].icon.html,/✈ WSSS<\/span>/);
+  assert.match(calls[1][2],/WSSS \/ SIN/);
+  assert.match(calls[1][2],/NOT FOR NAVIGATION/);
   assert.doesNotMatch(extractFunction(APP_JS,'drawCivilAirportReference'),/APX|visibleAirports|drawPackAirport/);
 });

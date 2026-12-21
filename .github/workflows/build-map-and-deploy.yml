@@ -77,7 +77,7 @@ jobs:
       - name: Civil airport reference (MM/LA)
         run: python3 -I tools/civil_airport_reference.py
       - name: Airport data for the Garmin watch app (garmin/)
-        run: python3 -I tools/garmin_airports.py
+        run: python3 -I tools/garmin_airports.py --include-sg
       - name: Stage Thailand PMTiles from AirNavFlow release into map/
         env:
           GH_TOKEN: ${{ github.token }}

@@ -68,6 +68,26 @@ class TestPythonScripts(unittest.TestCase):
         self.assertNotIn("หมายเหตุ", blocks[0])
         self.assertTrue(blocks[1].startswith("(A1002/26 NOTAMN"))
 
+    def test_singapore_reference_only(self):
+        ref = load_module("civil_airport_reference", os.path.join("tools", "civil_airport_reference.py"))
+        csv = "\n".join([
+            "iso_country,scheduled_service,type,iata_code,icao_code,name,latitude_deg,longitude_deg,elevation_ft",
+            "MM,yes,large_airport,ABC,AAAA,Example MM,19,96,100",
+            "LA,yes,large_airport,DEF,BBBB,Example LA,18,104,100",
+            "SG,yes,large_airport,SIN,WSSS,Example Singapore,1.35,103.8,20",
+            "SG,yes,medium_airport,XSP,WSSL,Example Seletar,1.4,103.9,30",
+            "SG,yes,medium_airport,ZZZ,WSZZ,Example Military,1.3,103.9,30",
+        ])
+        data = ref.extract(csv)
+        payload = ref.garmin_sg_reference(data)
+        self.assertEqual({a[0] for a in payload["ap"]}, {"WSSS", "WSSL"})
+        self.assertTrue(all(a[1].startswith("REF ") for a in payload["ap"]))
+        self.assertTrue(payload["notForNavigation"])
+        self.assertFalse(payload["airspaceIncluded"])
+        self.assertEqual(payload["as"], [])
+        with self.assertRaises(ValueError):
+            ref.extract(csv.replace(",1.4,103.9,30", ",1.4,103.9,"))
+
     def test_garmin_airports_builder(self):
         dst = os.path.join(ROOT, "data", "garmin-airports.json")
         gdir = os.path.join(ROOT, "data", "garmin")

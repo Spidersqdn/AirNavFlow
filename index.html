@@ -12891,10 +12891,12 @@ async function loadCivilAirportReference(code){
     Number.isFinite(a.lat)&&Math.abs(a.lat)<=90&&Number.isFinite(a.lon)&&Math.abs(a.lon)<=180);
 }
 function drawCivilAirportReference(a){
-  const label=esc(a.iata);
+  const icao=typeof a.icao==='string'&&/^[A-Z]{4}$/.test(a.icao)?a.icao:'';
+  const label=esc(icao||a.iata);
+  const codes=icao?esc(icao+' / '+a.iata):label;
   L.marker([a.lat,a.lon],{
     icon:L.divIcon({className:'',html:'<span class="apt" style="color:#ffca70">✈ '+label+'</span>',iconSize:[0,0]})
-  }).addTo(aptLayer).bindPopup('<strong>'+esc(a.name)+' ('+label+')</strong><br>OurAirports · geographic reference only<br><strong>NOT FOR NAVIGATION · VERIFY AIP</strong>');
+  }).addTo(aptLayer).bindPopup('<strong>'+esc(a.name)+' ('+codes+')</strong><br>OurAirports · geographic reference only<br><strong>NOT FOR NAVIGATION · VERIFY AIP</strong>');
 }
 async function refreshCountryLayers(){
   const ticket=++packRefresh;

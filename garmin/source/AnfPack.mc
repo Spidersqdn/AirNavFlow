@@ -199,6 +199,7 @@ class AnfPackDetailView extends WatchUi.View {
             noteLine = "Slot " + (mSlot + 1).toString() + (isActive ? " · Update" :
                 (current.length() == 0 ? " · Install" : " · Replaces " + current));
         }
+        if (code.equals("SG")) { noteLine = "REF ONLY - NO AIRSPACE"; }
         dc.drawText(cx, mH * 57 / 100, Graphics.FONT_XTINY, noteLine,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 

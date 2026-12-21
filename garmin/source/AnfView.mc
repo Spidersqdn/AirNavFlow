@@ -238,6 +238,7 @@ class AnfView extends WatchUi.View {
 
     function packLabel() as String {
         if (mAps.size() > 0) {
+            if (mPackCode.find("SG") != null) { return mPackCode + " · SG REF"; }
             return mPackCode + " · " + mAps.size().toString() + " AP";
         }
         return mPackCode + " · NO DATA";
