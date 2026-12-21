@@ -7,7 +7,10 @@ on:
       - 'tools/garmin_sea.py'
       - 'tools/garmin_basemap.py'
       - 'tests/test_garmin_sea.py'
-      - 'garmin/source/AnfBase.mc'
+      - 'garmin/source*/**'
+      - 'garmin/resources*/**'
+      - 'garmin/manifest.xml'
+      - 'garmin/monkey.jungle'
 permissions:
   contents: read
 jobs:
@@ -25,6 +28,20 @@ jobs:
       - run: python3 -m pip install numpy pillow contourpy shapely
       - run: python3 -m unittest discover -s tests -p test_garmin_sea.py -v
       - run: python3 -u tools/garmin_sea.py
+      - name: Compile both USB variants for fenix7 (temporary test key only)
+        run: |
+          key="$(mktemp)"
+          trap 'rm -f "$key"' EXIT
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 2>/dev/null |
+            openssl pkcs8 -topk8 -nocrypt -outform DER -out "$key"
+          for project in garmin build/garmin-sea; do
+            echo "Compiling $project"
+            docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+              -v "$PWD/$project:/project:ro" -v "$key:/tmp/test.der:ro" -w /project \
+              --entrypoint java ghcr.io/blackshadev/garmin-connectiq-tools:9.3.0 \
+              -jar /connectiq/bin/monkeybrains.jar -d fenix7 -f monkey.jungle \
+              -y /tmp/test.der -o /tmp/check.prg -l 1 -r
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: Garmin-SEA-TOPO-source
