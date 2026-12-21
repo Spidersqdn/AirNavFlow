@@ -35,6 +35,7 @@ class AnfView extends WatchUi.View {
     var mStamp = null;  // data date
     var mPackCode = "TH";
     var mPackUrl = null;
+    var mUsbSync = null;
     var mPacks = null;
     private var mSyncAfterIndex = false;
     var mStatus = "";
@@ -80,8 +81,7 @@ class AnfView extends WatchUi.View {
         mTrackUp = Application.Storage.getValue("trackUp") == true;
         mTrk = new AnfTrack();
         loadPackState();
-        applyPackSetting();
-        loadStore();
+        anfInitPacks(self);
         mBattShowUntil = System.getTimer() + 5000;
         var b = System.getSystemStats().battery;
         if (b != null) { mBattStep = b.toNumber() / 10; }
@@ -244,11 +244,11 @@ class AnfView extends WatchUi.View {
     }
 
     function packCenter() as Array<Float> {
-        var c = Application.Storage.getValue("packCenter");
+        var c = BM_ON ? null : Application.Storage.getValue("packCenter");
         if (c instanceof Array && c.size() >= 2 && c[0] != null && c[1] != null) {
             return [c[0].toFloat(), c[1].toFloat()];
         }
-        var p = anfFindPack(getPacks(), mPackCode);
+        var p = anfFindPack(getPacks(), mPackCode.equals("TH+MY") ? "TH" : mPackCode);
         if (p != null && p["lat"] != null && p["lon"] != null) {
             return [p["lat"].toFloat(), p["lon"].toFloat()];
         }
@@ -310,6 +310,10 @@ class AnfView extends WatchUi.View {
         while (s < e && code.substring(s, s + 1).equals(" ")) { s += 1; }
         while (e > s && code.substring(e - 1, e).equals(" ")) { e -= 1; }
         code = code.substring(s, e);
+        if (mUsbSync != null) {
+            mUsbSync.settingChanged(code);
+            return false;
+        }
         if (code.length() < 2 || code.length() > 4 || code.equals(mPackCode)) {
             return false;
         }
@@ -476,16 +480,7 @@ class AnfView extends WatchUi.View {
             Application.Storage.setValue("v", data["v"]);
             Application.Storage.setValue("packCode", mPackCode);
             loadStore();
-            mPick = null;
-            mInfoIcao = null;
-            mNear = [];
-            if (mTrk != null) {
-                mTrk.mTrackAirport = null;
-                mTrk.mHsiAirport = null;
-            }
-            mStatus = packLabel();
-            if (WatchUi has :showToast) { WatchUi.showToast(mStatus, {}); }
-            refreshMapOverlays();
+            afterPackChange();
             if (!BM_ON && mGarminMap != null && mLat == null) {
                 mGarminMap.updateZoom();
             }
@@ -493,6 +488,22 @@ class AnfView extends WatchUi.View {
             mStatus = "SYNC " + mPackCode + " ERR " + code;
             if (WatchUi has :showToast) { WatchUi.showToast(mStatus, {}); }
         }
+        WatchUi.requestUpdate();
+    }
+
+    function afterPackChange() as Void {
+        mPick = null;
+        mInfoIcao = null;
+        mNear = [];
+        mSel = 0;
+        mNearFirst = 0.0;
+        if (mTrk != null) {
+            mTrk.mTrackAirport = null;
+            mTrk.mHsiAirport = null;
+        }
+        mStatus = packLabel();
+        if (WatchUi has :showToast) { WatchUi.showToast(mStatus, {}); }
+        refreshMapOverlays();
         WatchUi.requestUpdate();
     }
 
@@ -851,6 +862,7 @@ class AnfView extends WatchUi.View {
             else { drawHsi(dc, mTrk, mHdg); }
         }
         if (mMode == 0 || mMode == 3 || mMode == 4) { drawAlerts(dc); }
+        gPaper = false; // Black-background views must not inherit the TOPO palette.
     }
 
     function drawNorth(dc, cx, scy) {
