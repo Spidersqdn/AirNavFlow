@@ -1466,6 +1466,10 @@ html.night-mode #miniMapModal .mm-rwy input{background:#080202;color:var(--text)
 html.night-mode .app-dlg-box{background:#120404!important;color:var(--text)!important;border-color:var(--line)!important}
 html.night-mode .app-dlg-box button{background:#1d0707!important;color:var(--text)!important;border-color:var(--line)!important}
 html.night-mode .app-dlg-box button.app-dlg-pri{background:#8f1d14!important;border-color:#ff5a45!important;color:#ffd4cc!important}
+#outputRef{padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px}
+#outputRef summary{cursor:pointer;font-weight:700;color:var(--cyan)}
+#outputRef label{display:block;margin-top:8px}
+#outputRef input,#outputRef select{display:block;width:100%;margin-top:3px;padding:8px;font-size:16px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px}
 </style>
 </head>
 <body>
@@ -1602,6 +1606,13 @@ html.night-mode .app-dlg-box button.app-dlg-pri{background:#8f1d14!important;bor
 </section>
 
 <section class="legs"><div id="legs"></div></section>
+<details id="outputRef">
+  <summary>RADIAL / DME REF · <span id="refStatus">AUTO</span></summary>
+  <label>ใช้กับ<select id="refScope"></select></label>
+  <input id="refSearch" type="search" aria-label="ค้นหาสนามบิน" placeholder="ค้นหา ICAO หรือชื่อสนามบิน">
+  <label>สนามบินอ้างอิง<select id="refAirport"></select></label>
+  <div class="wp-help">MINI MAP และ MSN CARD · AUTO ใช้ค่าเดิมของแต่ละหน้า</div>
+</details>
 <div class="actions">
   <button id="undo">BACK</button>
   <button id="clear">CLEAR ROUTE</button>
@@ -5193,6 +5204,7 @@ function drawMarkers(){
   });
 }
 function refresh(){
+  refreshOutputRef();
   drawMarkers();
   drawLines();
   loadElev();
@@ -6842,8 +6854,67 @@ function mmDDM(v,isLat){   /* N 14 17.45 / E 100 48.31 */
   return (isLat?(v<0?'S':'N'):(v<0?'W':'E'))+' '+d+' '+m.toFixed(2).padStart(5,'0');
 }
 function mmPad3(n){return String(Math.round(n)%360).padStart(3,'0');}
+function outputAirport(p){
+  return p.outputRef && APX[p.outputRef];
+}
+function refreshOutputRef(){
+  var box=document.getElementById('outputRef');
+  box.hidden=!pts.length;
+  if(!pts.length)return;
+  var scope=document.getElementById('refScope');
+  var airport=document.getElementById('refAirport');
+  var selected=pts.indexOf(scope.selectedPoint);
+  scope.innerHTML='<option value="-1">ทุก WPT ในเส้นทางนี้</option>';
+  pts.forEach(function(p,i){
+    var label=(i+1)+' · '+(p.name||'WPT')+' — '+(p.outputRef||'AUTO');
+    scope.add(new Option(label,i));
+  });
+  scope.value=String(selected);
+  scope.selectedPoint=pts[selected];
+  var first=pts[0].outputRef||'';
+  var mixed=pts.some(function(p){return (p.outputRef||'')!==first;});
+  document.getElementById('refStatus').textContent=mixed?'หลายค่า':first||'AUTO';
+  var value=selected<0?first:pts[selected].outputRef||'';
+  airport.innerHTML='<option value="">AUTO</option>';
+  if(selected<0 && mixed){
+    var prompt=new Option('หลายค่า · เลือกเพื่อใช้กับทุกจุด','*');
+    prompt.disabled=true;
+    airport.add(prompt);
+    value='*';
+  }
+  var search=document.getElementById('refSearch');
+  search.value='';
+  Object.keys(APX).sort().forEach(function(id){
+    airport.add(new Option(id+' — '+(APX[id][2]||APX[id][1]||''),id));
+  });
+  search.oninput=function(){
+    var query=search.value.trim().toUpperCase();
+    Array.from(airport.options).forEach(function(option){
+      option.hidden=!!option.value && !option.selected && !option.text.toUpperCase().includes(query);
+    });
+  };
+  if(value && value!=='*' && !APX[value])airport.add(new Option(value+' (ไม่พบใน Pack)',value));
+  airport.value=value;
+  scope.onchange=function(){
+    scope.selectedPoint=pts[Number(scope.value)];
+    refreshOutputRef();
+  };
+  airport.onchange=function(){
+    if(airport.value && !APX[airport.value])return;
+    var targets=scope.selectedPoint?[scope.selectedPoint]:pts;
+    targets.forEach(function(p){p.outputRef=airport.value;});
+    saveRoute();
+    refreshOutputRef();
+  };
+}
+function checkOutputRefs(points){
+  var missing=points.find(function(p){return p.outputRef && !outputAirport(p);});
+  if(!missing)return true;
+  alert('ไม่พบ '+missing.outputRef+' กรุณาเปิด Pack หรือเปลี่ยน RADIAL / DME REF');
+  return false;
+}
 function mmRadial(p){
-  var ap=(p.refIcao&&APX[p.refIcao])?APX[p.refIcao]:nearestAirportForPoint(p);
+  var ap=outputAirport(p)||APX[p.refIcao]||nearestAirportForPoint(p);
   if(!ap)return '';
   var ref={lat:ap[4],lng:ap[5]},d=dist(ref,p);
   return 'R-'+mmPad3(course(ref,p))+'/'+(d<10?d.toFixed(1):Math.round(d))+' '+ap[0];
@@ -7623,6 +7694,7 @@ function buildMiniMap(opt){
     /* small ident tag next to airport points (AD details are in the corner box) */
     function adTag(p,q,end){
       var t=(p.name||'').toUpperCase(),sz=(end?PT(13):14*S)+PT(2);   /* airport names 2 pt bigger */ctx.font=end?'600 '+sz+'px '+WFONT:'600 '+sz+'px '+FONT;
+      if(outputAirport(p)&&p.outputRef!==t)t+=' · '+mmRadial(p);
       var w=ctx.measureText(t).width*1.06+14*S,h=Math.round(sz*1.5),placed=null;
       var hs=h/S;
       [[40,8],[-40-w/S,8],[40,-8-hs],[-40-w/S,-8-hs],[-w/(2*S),40],[-w/(2*S),-40-hs],[16,8],[-16-w/S,8],[16,-8-hs],[-16-w/S,-8-hs]].forEach(function(o){
@@ -7641,7 +7713,7 @@ function buildMiniMap(opt){
       pts.forEach(function(p,i){
         /* same point entered twice (e.g. a round trip back to the start): one box only, for its first visit */
         var nmU=(p.name||'').toUpperCase().trim();
-        if(pts.slice(0,i).some(function(r){return dist(r,p)<0.1||(nmU&&(r.name||'').toUpperCase().trim()===nmU);}))return;
+        if(pts.slice(0,i).some(function(r){return (r.outputRef||'')===(p.outputRef||'')&&(dist(r,p)<0.1||(nmU&&(r.name||'').toUpperCase().trim()===nmU));}))return;
         if(APX[(p.name||'').toUpperCase()]){adTag(p,P[i],i===0||i===pts.length-1);return;}
         var end=(i===0||i===pts.length-1),lines=[],ef=elevFt[i];
         var nsz=end?PTE:sz,rr0=end?'':(mmRadial(p)||'');ctx.font=sz+'px '+WFONT;
@@ -7671,7 +7743,7 @@ function buildMiniMap(opt){
           var rw0=mmRwyGet(),rwOld=i===0?{to:rw0.pto||(mmSameEnds()?rw0.to:''),ld:rw0.pld||(mmSameEnds()?rw0.ld:''),ref:rw0.pref||(mmSameEnds()?rw0.ref:'')}:rw0;
           var q2=mmSameEnds()?pts[i===0?pts.length-1:0]:null;
           var rw={to:p.to||(q2&&q2.to)||rwOld.to||'',ld:p.ld||(q2&&q2.ld)||rwOld.ld||'',ref:rwOld.ref||''};
-          var ap=rw.ref?mmRefPt(rw.ref):((p.refIcao&&APX[p.refIcao])?APX[p.refIcao]:nearestAirportForPoint(p));
+          var ap=outputAirport(p)||(rw.ref?mmRefPt(rw.ref):APX[p.refIcao]||nearestAirportForPoint(p));
           lines.push({t:'วิ่งขึ้น '+(rw.to?mmPad3(+rw.to):'      ')+'°',f:sz+'px '+WFONT,lh:lh,sz:sz});
           lines.push({t:'ร่อนลง '+(rw.ld?mmPad3(+rw.ld):'      ')+'°',f:sz+'px '+WFONT,lh:lh,sz:sz});
           if(!ap&&rw.ref)lines.push({t:'R-       /        '+rw.ref,f:sz+'px '+WFONT,lh:lh,sz:sz});   /* unknown REF: blanks to fill in by hand */
@@ -7804,7 +7876,7 @@ function buildMiniMap(opt){
       }
       var f='600 '+PTO+'px '+WFONT,ln=[{t:nm,f:f,lh:LH(PTO),sz:PTO,c:ALTC,center:true}];
       if(p.remark)ln.push({t:'('+p.remark+')',f:PTO+'px '+WFONT,lh:LH(PTO),sz:PTO,c:ALTC,center:true});
-      var arr=APX[nm.toUpperCase()]?'':mmRadial(p);   /* SPD: radial / DME from the nearest airport */
+      var arr=APX[nm.toUpperCase()]&&(!p.outputRef||p.outputRef===nm.toUpperCase())?'':mmRadial(p);   /* SPD: radial / DME from the nearest airport */
       if(arr)ln.push({t:arr,f:PTO+'px '+WFONT,lh:LH(PTO),sz:PTO,center:true});
       placeAndDraw(AQ[i],ln,4*S,true,'left');
     });
@@ -8587,6 +8659,7 @@ function mmPptxShapes(list,k,media){
 function mmOffKey(p){return (p.mmAirport?'airport|':'')+(p.name||'')+'|'+(+p.lat).toFixed(4)+'|'+(+p.lng).toFixed(4);}
 function mmOffSkip(){try{var a=JSON.parse(localStorage.getItem('fp-mm-offx')||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
 function exportMiniMap(){
+  if(!checkOutputRefs(pts.concat(otherPts)))return;
   if(pts.length<2){alert('ต้องมี waypoint อย่างน้อย 2 จุดก่อน export MINI MAP');return;}
   var btn=document.getElementById('exportMiniMap');
   btn.disabled=true;var lbl=btn.textContent;btn.textContent='กำลังสร้าง…';
@@ -9335,8 +9408,14 @@ function buildFlightLog(f){
   ads=ads.filter(function(id){return off.indexOf(id)<0;});
   var adRows=onR.concat(near);
   var ref=APX[(dep.name||'').toUpperCase()]||nearestAirportForPoint(dep);
-  var sw=pts.filter(function(p,i){var id=(p.name||'').toUpperCase();return !(APX[id]&&ref&&id===ref[0]);});
-  var swSeen={};sw=sw.filter(function(p){var k=(p.name||'')+p.lat+p.lng;if(swSeen[k])return false;swSeen[k]=1;return true;});
+  function swingRef(p){return outputAirport(p)||ref;}
+  var sw=pts.filter(function(p){
+    var airport=swingRef(p);
+    return !airport || (p.name||'').toUpperCase()!==airport[0];
+  });
+  var swSeen={};sw=sw.filter(function(p){var k=JSON.stringify([p.name,p.lat,p.lng,p.outputRef]);if(swSeen[k])return false;swSeen[k]=1;return true;});
+  var swingHeader=sw.length?swingRef(sw[0]):ref;
+  var mixedRefs=sw.some(function(p){return swingRef(p)!==swingHeader;});
   /* ---- nav aid ident list (morse): idents + frequency from DataBase/CoWork/AD.txt; rows like "NDB | 280 [LB]" give LB=280,
      MORSE rows add idents without a frequency. Route airports first (departure, destination, then the rest) ---- */
   var ids=[],frq={};
@@ -9434,17 +9513,18 @@ function buildFlightLog(f){
     grid(AY+122,AY+155,C3,GRY,['NO','PILOT','COPILOT','CALL SIGN','A/C NO.','ROUTE / AREA','SQ.'],{size:16,weight:'700'});
     for(var c=0;c<4;c++){var cy=AY+155+c*34.5;grid(cy,cy+34.5,C3,c===0?YEL:'#fff',[String(c+1)],{color:INK,size:18,weight:c===0?'700':'400'});}
 
-    /* ---- swing: radial/DME of route points from the departure airport ---- */
+    /* ---- swing: per-point reference, defaulting to departure ---- */
     head(X[9],X[12],AY+57,AY+87,'SWING');
     rect(X[9],AY+87,X[10],AY+122,GRY);rect(X[10],AY+87,X[12],AY+122,GRY);
-    txt('Cx.Pt.',X[9],X[10],AY+87,AY+122,{size:18});txt(ref?ref[0]:'',X[10],X[12],AY+87,AY+122,{size:20,color:INK});
+    txt('Cx.Pt.',X[9],X[10],AY+87,AY+122,{size:18});txt(mixedRefs?'REF / R / NM':swingHeader?swingHeader[0]:'',X[10],X[12],AY+87,AY+122,{size:20,color:INK});
     for(var s=0;s<swRows;s++){
       var sy=SW0+s*RHs,p=sw[s];
       rect(X[9],sy,X[10],sy+RHs,s%2?'#fff':YEL);rect(X[10],sy,X[12],sy+RHs,s%2?'#fff':YEL);
-      if(p&&ref){
-        var rp={lat:ref[4],lng:ref[5]},dd=dist(rp,p);
+      var station=p&&swingRef(p);
+      if(station){
+        var rp={lat:station[4],lng:station[5]},dd=dist(rp,p);
         txt(p.name||'',X[9],X[10],sy,sy+RHs,{size:18,weight:'700'});
-        txt('R'+mmPad3(course(rp,p))+'/'+dd.toFixed(1),X[10],X[12],sy,sy+RHs,{size:22,color:INK});
+        txt((mixedRefs?station[0]+' ':'')+'R'+mmPad3(course(rp,p))+'/'+dd.toFixed(1),X[10],X[12],sy,sy+RHs,{size:22,color:INK});
       }
     }
     var NH=SW0+swRows*RHs;
@@ -9556,6 +9636,7 @@ function buildFlightLog(f){
 }
 
 function openFlightLog(){
+  if(!checkOutputRefs(pts))return;
   if(pts.length<2){alert('ต้องมี waypoint อย่างน้อย 2 จุดก่อนทำ MSN CARD');return;}
   var old=document.getElementById('flightLogModal');if(old)old.remove();
   var f=flLoad(),cv=null;
@@ -11849,7 +11930,7 @@ function saveRoute(){
       var k=legKey(pts[i-1],pts[i]),ev=elevCache[k];
       if(ev&&ev.ft!==undefined)elev[k]=ev;
     }
-    var ser=function(a){return a.map(function(p){return {lat:p.lat,lng:p.lng,name:p.name||'',remark:p.remark||'',sym:p.sym||'',to:p.to||'',ld:p.ld||'',place:p.place||'',refIcao:(p.refIcao||'').toUpperCase()};});};
+    var ser=function(a){return a.map(function(p){return {outputRef:p.outputRef||"",lat:p.lat,lng:p.lng,name:p.name||'',remark:p.remark||'',sym:p.sym||'',to:p.to||'',ld:p.ld||'',place:p.place||'',refIcao:(p.refIcao||'').toUpperCase()};});};
     localStorage.setItem(ROUTE_KEY,JSON.stringify({
       pts:ser(routeActive==='main'?pts:otherPts),
       alt:ser(routeActive==='main'?otherPts:pts),
