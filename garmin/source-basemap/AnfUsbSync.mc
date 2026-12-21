@@ -46,15 +46,31 @@ class AnfUsbSync {
         return mSlots[i] == null ? "EMPTY" : code(i) + " · " + mSlots[i][3].toString() + " AP";
     }
 
+    private function discardLegacy() as Void {
+        mV.mAps = [];
+        mV.mAs = [];
+        mV.mStatus = "DATA ERR: sync again";
+    }
+
     function restore() as Void {
+        try { restoreSafe(); }
+        catch (ex) { discardLegacy(); }
+    }
+
+    private function restoreSafe() as Void {
         var saved = Application.Storage.getValue("usbSlots");
         mSetting = phoneSetting();
         if (saved instanceof Array && saved.size() == 3) {
-            mSetting = saved[2];
+            if (saved[2] instanceof String) { mSetting = saved[2]; }
             var damaged = false;
             for (var i = 0; i < 2; i++) {
                 if (saved[i] == null) { continue; }
-                var rows = readRows(saved[i]);
+                var rows = null;
+                try { rows = readRows(saved[i]); } catch (ex) { damaged = true; }
+                if (i == 1 && rows != null && mSlots[0] != null &&
+                    (saved[i][0].equals(mSlots[0][0]) || saved[i][1].equals(code(0)))) {
+                    rows = null;
+                }
                 if (rows == null) { damaged = true; continue; }
                 mSlots[i] = saved[i];
                 mRows[i] = rows;
@@ -65,7 +81,7 @@ class AnfUsbSync {
         }
         // Keep a pre-slot installation as slot 1 without copying its rows.
         var old = Application.Storage.getValue("usbActive");
-        if (old instanceof Array && old.size() == 4) {
+        if (old instanceof Array && old.size() == 4 && old[0] instanceof String) {
             var prefix = old[0];
             var slot = [prefix, old[1], old[2], Application.Storage.getValue(prefix + "n"),
                 Application.Storage.getValue(prefix + "ns")];
@@ -79,10 +95,25 @@ class AnfUsbSync {
             return;
         }
         mV.loadStore();
-        if (mV.mAps.size() > 0) {
-            mSlots[0] = ["", mV.mPackCode, mV.mStamp, mV.mAps.size(), mV.mAs.size()];
-            mRows[0] = [mV.mAps, mV.mAs];
+        if (mV.mAps.size() == 0) { mV.mAs = []; return; }
+        // Older builds could overwrite the label with the phone default.
+        // Only repair a TH/MY label when every ICAO prefix agrees.
+        var thai = true;
+        var malaysia = true;
+        for (var j = 0; j < mV.mAps.size(); j++) {
+            var a = mV.mAps[j];
+            if (!validAirport(a)) { discardLegacy(); return; }
+            var p = a[0].substring(0, 2);
+            if (!p.equals("VT")) { thai = false; }
+            if (!p.equals("WM") && !p.equals("WB")) { malaysia = false; }
         }
+        for (var k = 0; k < mV.mAs.size(); k++) {
+            if (!validZone(mV.mAs[k])) { discardLegacy(); return; }
+        }
+        if (thai && mV.mPackCode.equals("MY")) { mV.mPackCode = "TH"; }
+        if (malaysia && mV.mPackCode.equals("TH")) { mV.mPackCode = "MY"; }
+        mSlots[0] = ["", mV.mPackCode, mV.mStamp, mV.mAps.size(), mV.mAs.size()];
+        mRows[0] = [mV.mAps, mV.mAs];
     }
 
     // Route updates can resend the phone's default pack. Only handle changes.
@@ -153,6 +184,46 @@ class AnfUsbSync {
         return (stamp.substring(0, 4) + stamp.substring(5, 7) + stamp.substring(8, 10)).toNumber();
     }
 
+    // Both the network response and cached rows feed drawing and INFO.
+    private function numeric(x) as Boolean {
+        return x instanceof Number || x instanceof Float || x instanceof Double || x instanceof Long;
+    }
+
+    private function point(lat, lon) as Boolean {
+        return numeric(lat) && numeric(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+    }
+
+    private function validAirport(a) as Boolean {
+        if (!(a instanceof Array) || a.size() < 6 || !(a[0] instanceof String) ||
+            a[0].length() != 4 || !(a[1] instanceof String) || !point(a[2], a[3]) ||
+            !numeric(a[4]) || !(a[5] instanceof Array)) { return false; }
+        var info = a[5];
+        for (var i = 0; i < info.size(); i++) {
+            var row = info[i];
+            if (!(row instanceof Array) || row.size() < 2 || !(row[0] instanceof String) ||
+                !(row[1] instanceof String)) { return false; }
+        }
+        return true;
+    }
+
+    private function validZone(z) as Boolean {
+        if (!(z instanceof Array) || z.size() < 5 || !(z[0] instanceof String) ||
+            !(z[1] instanceof String) || !(z[2] instanceof String) ||
+            !(z[3] instanceof String) || !(z[4] instanceof Array)) { return false; }
+        var d = z[4];
+        if (z[3].equals("P")) {
+            if (d.size() < 6 || d.size() % 2 != 0) { return false; }
+            for (var i = 0; i < d.size(); i += 2) {
+                if (!point(d[i], d[i + 1])) { return false; }
+            }
+            return true;
+        }
+        if (d.size() < 3 || !point(d[0], d[1]) || !numeric(d[2]) || d[2] <= 0) { return false; }
+        if (z[3].equals("C")) { return d.size() == 3; }
+        return z[3].equals("S") && d.size() == 5 && numeric(d[3]) && numeric(d[4]) &&
+            d[3] >= 0 && d[3] <= 360 && d[4] >= 0 && d[4] <= 360;
+    }
+
     private function stage(data) as Boolean {
         var aps = data["ap"];
         var zones = data["as"];
@@ -162,18 +233,12 @@ class AnfUsbSync {
         Application.Storage.setValue(mSlot + "ns", zones.size());
         for (var i = 0; i < aps.size(); i++) {
             var a = aps[i];
-            if (!(a instanceof Array) || a.size() < 6 || !(a[0] instanceof String) ||
-                a[0].length() == 0 || !(a[5] instanceof Array) ||
-                a[2] == null || a[3] == null || a[2].abs() > 90 || a[3].abs() > 180) { return false; }
+            if (!validAirport(a)) { return false; }
             Application.Storage.setValue(mSlot + "a" + i, a);
         }
         for (var j = 0; j < zones.size(); j++) {
             var z = zones[j];
-            if (!(z instanceof Array) || z.size() < 5 || !(z[3] instanceof String) ||
-                !(z[4] instanceof Array)) { return false; }
-            var n = z[4].size();
-            if (!((z[3].equals("C") && n >= 3) || (z[3].equals("S") && n >= 5) ||
-                (z[3].equals("P") && n >= 6 && n % 2 == 0))) { return false; }
+            if (!validZone(z)) { return false; }
             Application.Storage.setValue(mSlot + "s" + j, z);
         }
         return true;
@@ -182,15 +247,22 @@ class AnfUsbSync {
     private function readRows(meta) {
         var aps = [];
         var zones = [];
-        if (!(meta[3] instanceof Number) || !(meta[4] instanceof Number) || meta[3] < 1) { return null; }
+        if (!(meta instanceof Array) || meta.size() != 5 || !(meta[0] instanceof String) ||
+            !(meta[1] instanceof String) || meta[1].length() < 2 ||
+            !(meta[3] instanceof Number) || !(meta[4] instanceof Number) ||
+            meta[3] < 1 || meta[4] < 0) { return null; }
+        var prefix = meta[0];
+        if (!prefix.equals("") && !prefix.equals("u1") && !prefix.equals("u2") && !prefix.equals("u3")) {
+            return null;
+        }
         for (var i = 0; i < meta[3]; i++) {
             var ap = Application.Storage.getValue(meta[0] + "a" + i);
-            if (!(ap instanceof Array)) { return null; }
+            if (!validAirport(ap)) { return null; }
             aps.add(ap);
         }
         for (var k = 0; k < meta[4]; k++) {
             var zone = Application.Storage.getValue(meta[0] + "s" + k);
-            if (!(zone instanceof Array)) { return null; }
+            if (!validZone(zone)) { return null; }
             zones.add(zone);
         }
         return [aps, zones];
