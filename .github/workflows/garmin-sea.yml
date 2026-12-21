@@ -7,7 +7,10 @@ on:
       - 'tools/garmin_sea.py'
       - 'tools/garmin_basemap.py'
       - 'tests/test_garmin_sea.py'
-      - 'garmin/source/AnfBase.mc'
+      - 'garmin/source*/**'
+      - 'garmin/resources*/**'
+      - 'garmin/manifest.xml'
+      - 'garmin/monkey.jungle'
 permissions:
   contents: read
 jobs:
@@ -25,6 +28,35 @@ jobs:
       - run: python3 -m pip install numpy pillow contourpy shapely
       - run: python3 -m unittest discover -s tests -p test_garmin_sea.py -v
       - run: python3 -u tools/garmin_sea.py
+      - name: Compile both USB variants for fenix7 (temporary test key only)
+        run: |
+          set -eo pipefail
+          # Connect IQ SDK 9.3.0. Only pass the project and a disposable key.
+          image=ghcr.io/blackshadev/garmin-connectiq-tools@sha256:5188a3bf7cf6511cb82c025666a4025edd0ec12218425a29e18d50c7594ca865
+          for project in garmin build/garmin-sea; do
+            echo "Compiling $project"
+            openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 2>/dev/null |
+              openssl pkcs8 -topk8 -nocrypt -outform DER |
+              docker run -i --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+                -v "$PWD/$project:/project:ro" -w /project --entrypoint /bin/sh "$image" -ec '
+                  umask 077
+                  cat > /tmp/test.der
+                  java -jar /connectiq/bin/monkeybrains.jar -d fenix7 -f monkey.jungle \
+                    -y /tmp/test.der -o /tmp/check.prg -w -l 1 -r
+                  test -s /tmp/check.prg
+                  wc -c /tmp/check.prg
+                '
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Garmin-fenix7-source
+          path: |
+            garmin/manifest.xml
+            garmin/monkey.jungle
+            garmin/source*/
+            garmin/resources*/
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: Garmin-SEA-TOPO-source
