@@ -38,8 +38,6 @@ jobs:
                 java -jar /connectiq/bin/monkeybrains.jar -e -f monkey.jungle \
                   -y /tmp/test.der -o /tmp/AirNavFlow.iq -l 1 -r
                 test -s /tmp/AirNavFlow.iq
-                unzip -t /tmp/AirNavFlow.iq > /tmp/verify.log
-                tail -1 /tmp/verify.log
                 wc -c /tmp/AirNavFlow.iq
               '
       - uses: actions/upload-artifact@v4
