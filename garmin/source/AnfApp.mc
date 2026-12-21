@@ -320,6 +320,10 @@ class AnfApp extends Application.AppBase {
     }
 }
 
+// A page switch installs a new delegate before the same gesture can finish.
+var anfDragMs = -1000;
+var anfSwipeMs = -1000;
+
 class AnfDelegate extends WatchUi.BehaviorDelegate {
     var mV;
 
@@ -329,7 +333,8 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onSelect() {
-        if (mV.isGarminBrowsing()) { return false; }
+        // Request the raw key or tap so a tap cannot act as START on MAP.
+        if (!BM_ON && mV.mMode == 0) { return false; }
         if (mV.isTopoPanning()) { mV.cycleTopoPan(); return true; }
         if (mV.mMode == 1) { mV.openAirport(mV.mSel); return true; }
         if (mV.mMode == 2) { return true; }
@@ -340,7 +345,6 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     // touch: on TOPO MAP (.prg) tapping an airport/Wpt opens the info box in the lower third.
     // On GARMIN MAP (.iq), PAN / ZOOM is opened explicitly from the menu so a casual tap never traps Hold UP.
     function onTap(evt) {
-        if (mV.isGarminBrowsing()) { return false; }
         if (!BM_ON && mV.mMode == 0) {
             return true;
         }
@@ -351,9 +355,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     var mDragX = null;
     var mDragY = null;
-    var mDragActed = false;
-    var mTouchMs = -1000;
-    var mSwipeMs = -1000;
+    var mBackPressed = false;
 
     // Vertical scroll/swipe action on TRACK (cycle 3 sub-pages) and HSI (step route WPT, or toggle view if no route)
     private function scrollNavVertical(dir as Number) as Void {
@@ -372,8 +374,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onDrag(evt) {
-        if (mV.isGarminBrowsing()) { return false; }
-        mTouchMs = System.getTimer();
+        anfDragMs = System.getTimer();
         var c = evt.getCoordinates();
         var t = evt.getType();
         if (mV.isTopoPanning()) {
@@ -416,19 +417,18 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             if (t == WatchUi.DRAG_TYPE_START) {
                 mDragX = c[0];
                 mDragY = c[1];
-                mDragActed = false;
-            } else if (mDragX != null && mDragY != null && !mDragActed) {
+            } else if (t == WatchUi.DRAG_TYPE_STOP && mDragX != null && mDragY != null) {
                 var dx = c[0] - mDragX;
                 var dy = c[1] - mDragY;
-                var thresh = System.getDeviceSettings().screenWidth / 5;
-                if (thresh < 36) { thresh = 36; }
-                if (dx.abs() >= thresh && dx.abs() > dy.abs()) {
-                    mDragActed = true;
-                    mSwipeMs = System.getTimer();
+                mDragX = null;
+                mDragY = null;
+                if (anfDragMs - anfSwipeMs < 550) { return true; }
+                var threshold = System.getDeviceSettings().screenWidth / 3;
+                if (dx.abs() >= threshold && dx.abs() * 2 >= dy.abs() * 3) {
+                    anfSwipeMs = anfDragMs;
                     mV.movePage(dx < 0 ? 1 : -1);
-                } else if (dy.abs() >= thresh && dy.abs() > dx.abs()) {
-                    mDragActed = true;
-                    mSwipeMs = System.getTimer();
+                } else if (dy.abs() >= threshold && dy.abs() * 2 >= dx.abs() * 3) {
+                    anfSwipeMs = anfDragMs;
                     if (!BM_ON && mV.mMode == 0 && dy < 0) {
                         anfMenu(mV);
                     } else if (mV.mMode == 3 || mV.mMode == 4) {
@@ -436,17 +436,12 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
                     }
                 }
             }
-            if (t == WatchUi.DRAG_TYPE_STOP) {
-                mDragX = null;
-                mDragY = null;
-            }
             return true;
         }
         return false;
     }
 
     // Long-press screen on GARMIN MAP (.iq): open AirNavFlow menu reliably
-    // (fenix 7 firmware intercepts Hold UP as native '+' zoom on MapTrackView).
     function onHold(evt) as Boolean {
         if (!BM_ON && mV.mMode == 0) {
             anfMenu(mV);
@@ -456,11 +451,10 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onSwipe(evt) {
-        if (mV.isGarminBrowsing()) { return false; }
         var now = System.getTimer();
-        mTouchMs = now;
-        if (now - mSwipeMs < 350) { return true; } // already handled by onDrag
-        mSwipeMs = now;
+        // A short or diagonal drag must not be accepted again as a native swipe.
+        if (now - anfDragMs < 400 || now - anfSwipeMs < 550) { return true; }
+        anfSwipeMs = now;
         if (mV.isTopoPanning()) { return true; }
         var dir = evt.getDirection();
         if (!BM_ON && mV.mMode == 0 && dir == WatchUi.SWIPE_UP) {
@@ -490,24 +484,31 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Touch swipe-back NEVER triggers EXIT APP?; cycle page instead.
-    // The physical BACK button (KEY_ESC / KEY_LAP) is handled exclusively in onKey() -> handleBack().
-    function onBack() {
-        var now = System.getTimer();
-        if (now - mSwipeMs >= 350 && !mV.isTopoPanning()
-            && (mV.mMode == 0 || mV.mMode == 3 || mV.mMode == 4)) {
-            mSwipeMs = now;
-            mV.movePage(-1);
+    // Let Garmin dispatch the underlying key or swipe instead of consuming both as Back.
+    function onBack() as Boolean {
+        if (mBackPressed) {
+            mBackPressed = false;
+            return handleBack();
         }
-        return true;
+        return false;
+    }
+
+    function onKeyPressed(evt) as Boolean {
+        var key = evt.getKey();
+        mBackPressed = key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP;
+        return false;
     }
 
     // Physical BACK key only:
-    // close INFO/NEAREST/pick/TOPO PAN first; on any main page (MAP / TRACK / HSI) show EXIT APP? on a single press.
+    // Close subviews first, then HSI -> TRACK -> MAP -> exit confirmation.
     function handleBack() {
         if (mV.closeAirport() || mV.leaveNearest()) { return true; }
         if (mV.closePick()) { return true; }
         if (mV.backTopoPan()) { return true; }
+        if (mV.mMode == 3 || mV.mMode == 4) {
+            mV.movePage(-1);
+            return true;
+        }
         // confirm so a stray press does not stop GPS and REC
         WatchUi.pushView(new WatchUi.Confirmation("EXIT APP?"), new AnfExitDelegate(), WatchUi.SLIDE_IMMEDIATE);
         return true;
@@ -516,13 +517,13 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     // Short-press UP / DOWN handled via BehaviorDelegate page callbacks so Hold UP (onMenu)
     // is cleanly separated from short-press UP (zoom) by Garmin firmware.
     function onPreviousPage() as Boolean {
-        if (mV.isGarminBrowsing()) { return false; }
+        if (!BM_ON && mV.mMode == 0) { return false; }
         mV.step(-1);
         return true;
     }
 
     function onNextPage() as Boolean {
-        if (mV.isGarminBrowsing()) { return false; }
+        if (!BM_ON && mV.mMode == 0) { return false; }
         mV.step(1);
         return true;
     }
@@ -530,24 +531,21 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     // Handle physical MENU and BACK keys here so mapped swipes can reach onSwipe.
     function onKey(evt) {
         var key = evt.getKey();
+        if (!BM_ON && mV.mMode == 0) {
+            if (key == WatchUi.KEY_ENTER) { mV.movePage(1); return true; }
+            if (key == WatchUi.KEY_UP) { mV.step(-1); return true; }
+            if (key == WatchUi.KEY_DOWN) { mV.step(1); return true; }
+        }
         if (key == WatchUi.KEY_MENU) {
-            mV.exitGarminBrowse();
             anfMenu(mV);
             return true;
         }
-        if (mV.isGarminBrowsing()) { return false; }
         if (key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP) {
-            // On fenix 7, a touch swipe can arrive as a synthetic KEY_ESC right after onDrag:
-            // never exit PAN or trigger EXIT APP? from a touch swipe; cycle page instead.
+            var physical = mBackPressed;
+            mBackPressed = false;
             var now = System.getTimer();
-            if (now - mTouchMs < 700) {
-                if (now - mSwipeMs >= 350 && !mV.isTopoPanning()
-                    && (mV.mMode == 0 || mV.mMode == 3 || mV.mMode == 4)) {
-                    mSwipeMs = now;
-                    mV.movePage(-1);
-                }
-                return true;
-            }
+            // Some devices generate ESC after a touch drag, without a button-down.
+            if (!physical && (now - anfDragMs < 400 || now - anfSwipeMs < 400)) { return true; }
             return handleBack();
         }
         return false;
@@ -555,7 +553,6 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     // hold UP (MENU) on any page: NIGHT MODE, BRIGHTNESS, PACK, SYNC DATA (+ EXPORT / RESET on TRACK)
     function onMenu() {
-        mV.exitGarminBrowse();
         anfMenu(mV);
         return true;
     }

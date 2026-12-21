@@ -702,7 +702,6 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :panTopo) {
             mV.enterTopoPan();
         } else if (id == :exitTopoPan) {
-            mV.exitGarminBrowse();
             mV.exitTopoPan();
         } else if (id == :toggleRec) {
             mV.mTrk.toggle();
@@ -741,11 +740,7 @@ function anfMenu(v) {
             }
             m.addItem(new WatchUi.ToggleMenuItem("FLOWN TRACK", "show on MAP", :toggleRoute, v.mTrk.mRoute, {}));
         } else {
-            if (v.isGarminBrowsing()) {
-                m.addItem(new WatchUi.MenuItem("EXIT PAN", "back to GPS", :exitTopoPan, {}));
-            } else {
-                m.addItem(new WatchUi.MenuItem("PAN / ZOOM", "Garmin Map", :garminMap, {}));
-            }
+            m.addItem(new WatchUi.MenuItem("PAN / ZOOM", "Garmin Map", :garminMap, {}));
         }
     }
     if (v.mMode == 3) {
