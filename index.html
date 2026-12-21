@@ -2062,6 +2062,12 @@ const COUNTRY_PACKS={
     mapSite:'https://spidersqdn.github.io/MapData/',
     terrainSite:'https://spidersqdn.github.io/TerrainData/',
     enrouteSite:'',mapsOnly:true
+  },
+  SG:{
+    name:'ANF-Singapore',center:[1.35,103.82],zoom:11,basemap:'SG.pmtiles',terrain:'SG-terrain.pmtiles',
+    mapSite:'https://spidersqdn.github.io/MapData/',
+    terrainSite:'https://spidersqdn.github.io/TerrainData/',
+    enrouteSite:'',mapsOnly:true
   }
 };
 const BUILTIN_PACK_CODES=Object.keys(COUNTRY_PACKS);
@@ -12875,7 +12881,7 @@ async function refreshOtherTiles(ticket){
 /* Civil-airport reference markers are deliberately outside APX and visibleAirports.
    These points are geographic only, not the AIP airport database. */
 async function loadCivilAirportReference(code){
-  if(!['MM','LA'].includes(code))return [];
+  if(!['MM','LA','SG'].includes(code))return [];
   const r=await fetch('data/reference-airports.json');
   if(!r.ok)throw Error('Civil airport reference unavailable');
   const d=await r.json();

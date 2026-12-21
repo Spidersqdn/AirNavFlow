@@ -946,7 +946,7 @@ test('country tile sites split MY while preserving TH and local pack archive key
   }
 });
 
-test('four new countries offer map and terrain only; no Thai database or ENROUTE fallback', async () => {
+test('five countries offer map and terrain only; no Thai database or ENROUTE fallback', async () => {
   const config = APP_JS.slice(APP_JS.indexOf('const ANF_SITE='), APP_JS.indexOf('let packCodes='));
   const requested=[];
   const ctx={packCode:'MM',mapSrcMemo:{},localStorage:{getItem:()=>null},fetch:async(url,options)=>{requested.push(url);return {ok:true};}};
@@ -954,8 +954,8 @@ test('four new countries offer map and terrain only; no Thai database or ENROUTE
   // fetchPackData is async, so extract its complete source between neighboring functions.
   const dbSource=APP_JS.slice(APP_JS.indexOf('async function fetchPackData('),APP_JS.indexOf('async function storedPackResponse('));
   vm.runInNewContext(config+'\n'+helpers.filter(n=>n!=='fetchPackData').map(n=>extractFunction(APP_JS,n)).join('\n')+'\n'+dbSource+'\nthis.codes=BUILTIN_PACK_CODES',ctx);
-  assert.deepEqual(Array.from(ctx.codes),['TH','MY','MM','LA','KH','VN']);
-  for(const code of ['MM','LA','KH','VN']){
+  assert.deepEqual(Array.from(ctx.codes),['TH','MY','MM','LA','KH','VN','SG']);
+  for(const code of ['MM','LA','KH','VN','SG']){
     assert.equal(await ctx.mapSrc(code+'.pmtiles',code),'https://spidersqdn.github.io/MapData/'+code+'.pmtiles');
     assert.equal(await ctx.mapSrc(code+'-terrain.pmtiles',code),'https://spidersqdn.github.io/TerrainData/'+code+'-terrain.pmtiles');
     assert.equal(ctx.packMapsOnly(code),true);
@@ -965,7 +965,7 @@ test('four new countries offer map and terrain only; no Thai database or ENROUTE
     await assert.rejects(ctx.mapSrc('enroute.pmtiles',code));
     await assert.rejects(ctx.fetchPackData('airports',code),/Database/);
   }
-  assert.equal(requested.length,8);
+  assert.equal(requested.length,10);
   assert.equal(ctx.packHasOnlineDatabase('TH'),true);
   assert.equal(ctx.packHasOnlineDatabase('MY'),true);
   assert.equal(ctx.packMapsOnly('MY'),false);
@@ -1140,10 +1140,11 @@ test('MM and LA geographic reference is not an aviation database and caches sepa
 test('civil airport references are separate from the AIP dataset', async () => {
   const row={iata:'ABC',name:'Example',lat:18,lon:104};
   const calls=[];
-  const ctx={fetch:async()=>({ok:true,json:async()=>({source:'OurAirports',notForNavigation:true,countries:{LA:[row,{...row,lat:999}],MM:[]}})}),
+  const ctx={fetch:async()=>({ok:true,json:async()=>({source:'OurAirports',notForNavigation:true,countries:{LA:[row,{...row,lat:999}],MM:[],SG:[row]}})}),
     esc:s=>s,aptLayer:{},L:{divIcon:o=>o,marker:(p,o)=>({addTo:()=>({bindPopup:s=>calls.push([p,o,s])})})}};
   vm.runInNewContext(APP_JS.slice(APP_JS.indexOf('async function loadCivilAirportReference('),APP_JS.indexOf('async function refreshCountryLayers(')),ctx);
   assert.equal((await ctx.loadCivilAirportReference('TH')).length,0);
+  assert.equal((await ctx.loadCivilAirportReference('SG')).length,1);
   const refs=await ctx.loadCivilAirportReference('LA');
   assert.equal(refs.length,1);
   ctx.drawCivilAirportReference(refs[0]);
