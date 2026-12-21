@@ -6,7 +6,7 @@
 ## ข้อมูลเข้านาฬิกา
 | ข้อมูล | ที่มา | วิธีส่ง |
 |---|---|---|
-| สนามบิน + Airspace P/R/D (หลายประเทศ: TH, MY, ...) | สารบัญ `data/garmin/index.json` + `data/garmin/TH.json` (สร้างตอน deploy โดย `tools/garmin_airports.py`; คง `data/garmin-airports.json` ไว้ให้ `.prg` เก่า) และ `DataBase/AirNavFlow/packs/<CODE>/garmin.json` | MAP → กด UP ค้าง → **SYNC DATA** เลือกประเทศเดียว หรือ **TH + MY** สำหรับรุ่น `.prg` → **CONFIRM** |
+| สนามบิน + Airspace P/R/D (หลายประเทศ: TH, MY, ...) | สารบัญ `data/garmin/index.json` + `data/garmin/TH.json` (สร้างตอน deploy โดย `tools/garmin_airports.py`; คง `data/garmin-airports.json` ไว้ให้ `.prg` เก่า) และ `DataBase/AirNavFlow/packs/<CODE>/garmin.json` | MAP → กด UP ค้าง → **SYNC DATA 1** หรือ **SYNC DATA 2** บน `.prg` (รุ่น `.iq` ใช้ **SYNC DATA**) → เลือกประเทศ → **CONFIRM** |
 | เส้นทาง + Off-Route ไม่ใช้คอม | เว็บ AirNavFlow > EXPORT > **GARMIN** ได้รหัส 4 หลัก (เก็บ 7 วัน) | นาฬิกา UP ค้าง → **IMPORT ROUTE** ใส่รหัส ดึงผ่าน iPhone ที่จับคู่ Garmin Connect |
 | เส้นทาง + Off-Route (.prg) | เว็บ AirNavFlow > EXPORT > **.SET** หรือ `.gpx` ผ่าน `gpx-import.html` | USB ตามขั้นตอนด้านล่าง |
 | เส้นทาง + Off-Route (Store Beta) | เว็บ AirNavFlow > EXPORT > GARMIN (copy ข้อความ) | มือถือ Connect IQ app > AirNavFlow > Settings > ROUTE |
@@ -32,7 +32,11 @@
 | TRACK | วน Parameters → Next Waypoint → Nearest Airport | `START/PAUSE REC`, `BACK TRACK` (กลับลำดับเส้นทาง กดซ้ำ = กลับเดิม), `BAROMETER SET`, `DIRECT TO` (ตั้งเป้าหน้า 3), `EXPORT`, `RESET` |
 | HSI | ปัดขึ้น/ลงสลับวงเข็มกับ NAV DATA; UP/DOWN เลื่อน Wpt | `HSI VIEW`, `FLIGHT PLAN`, `DIRECT TO` (`NEAREST` 10 แห่ง / `WAYPOINT` จาก ROUTE / `AIRPORT` คีย์ ICAO) |
 
-**ซิงก์สองประเทศบน .prg** เลือก `SYNC DATA → TH + MY → CONFIRM` ระหว่างเชื่อมโทรศัพท์ แอปโหลดไทยแล้วตามด้วยมาเลเซีย เมื่อสำเร็จทั้งคู่จะเก็บสนามบินและ Airspace ไว้ใช้ร่วมกันแบบออฟไลน์ รวมถึง NEAREST, AIRPORT DATA และ DIRECT TO วันที่เตือนข้อมูลเก่าใช้วันที่เก่ากว่าของทั้งสองชุด หากโหลดไม่ครบจะคงข้อมูลเดิมไว้ เลือกประเทศเดียวแล้วกด CONFIRM เพื่อกลับไปใช้ประเทศเดียว แผนที่พื้นหลัง TOPO ที่มากับไฟล์ยังครอบคลุมเฉพาะไทย
+**เลือกประเทศบน .prg** ที่หน้า MAP กด UP ค้าง → `SYNC DATA 1` → เลือกประเทศ → `CONFIRM` หากต้องการประเทศที่สอง ทำซ้ำใน `SYNC DATA 2` แต่ละช่องดาวน์โหลดแยกกัน เลือกช่องใดก่อนก็ได้ ประเทศที่ใช้อยู่อีกช่องจะไม่ปรากฏให้เลือกซ้ำ ใช้ `REFRESH LIST` เพื่อดึงรายชื่อประเทศที่รองรับล่าสุด แล้วเปิดเมนูอีกครั้ง
+
+- เมื่ออัปเกรด ข้อมูลเดิมแบบประเทศเดียวอยู่ในช่อง 1 ทั้งสองช่องใช้สนามบินและ Airspace ร่วมกันแบบออฟไลน์ รวมถึง NEAREST, AIRPORT DATA และ DIRECT TO วันเตือนข้อมูลเก่าอ้างอิงชุดที่เก่ากว่า แผนที่พื้นหลัง TOPO ที่มากับไฟล์ยังครอบคลุมเฉพาะไทย
+- เลือกประเทศเดิมเพื่ออัปเดต หรือเลือกประเทศใหม่เพื่อเปลี่ยนเฉพาะช่องนั้น หากซิงก์ไม่สำเร็จ ข้อมูลเดิมยังอยู่ เมื่อโหลดครบสองช่อง สามารถเลือก `REMOVE PACK` แล้วยืนยันเพื่อนำข้อมูลช่องที่เลือกออกได้
+- ที่หน้า MAP ปกติ กด BACK แล้วเลือก YES ใน `EXIT APP?` เพื่อออก หากเปิดกล่องข้อมูลอยู่ BACK จะปิดกล่องก่อน ใน PAN MAP ให้กด BACK เพื่อย้อนเครื่องมือจนออกจาก PAN ก่อน
 
 **กรอกรหัสบน .prg** เลือก IMPORT ROUTE เพื่อใส่รหัส 4 หลัก หรือ AIRPORT DATA → AIRPORT เพื่อใส่ ICAO ใช้ UP/DOWN เลือกค่าและ START ยืนยันแต่ละช่อง เมื่อมีหลายกลุ่มรหัสให้เลือกสองตัวแรกก่อน เช่น VT, WM หรือ WB
 
@@ -91,7 +95,7 @@ source/AnfHsi.mc      HSI
 source/AnfCode.mc     รับเส้นทางจาก Apps Script ด้วยรหัส 4 หลัก
 source-basemap/AnfEntry.mc    ตัวเลือก ROUTE CODE / AIRPORT ICAO ของ Garmin สำหรับ .prg
 source-iq/AnfEntry.mc         ตัวเลือกแบบสัมผัสของ .iq
-source-basemap/AnfUsbSync.mc  ซิงก์และจัดเก็บข้อมูล .prg แบบประเทศเดียวหรือ TH + MY
+source-basemap/AnfUsbSync.mc  จัดเก็บข้อมูล .prg แยกสองช่อง
 source-basemap/       AnfBaseIds.mc (BM_ON = true สำหรับ .prg)
 source-iq/            AnfBaseIds.mc stub (BM_ON = false สำหรับ .iq Store build)
 resources/            ไอคอน, heli.png / heli_red.png, settings PACK + ROUTE
@@ -103,7 +107,7 @@ resources/            ไอคอน, heli.png / heli_red.png, settings PACK + 
 3. VS Code: Ctrl+Shift+P > `Monkey C: Verify Installation` ตั้ง `Monkey C: Developer Key Path` ให้ชี้ไปที่คีย์เดิม หากยังไม่มีคีย์ ให้ใช้ `Monkey C: Generate a Developer Key` แล้วเก็บสำรองไว้นอก repo
 4. Open Folder `garmin/` > Ctrl+Shift+P > `Monkey C: Build for Device` > เลือกรุ่น เช่น `fenix7` (Sapphire Solar), `fenix7pro`, `fenix6pro`, `fenix5plus`, `fenix847mm` > ได้ `.prg` (1 ไฟล์ต่อ 1 รุ่น)
 5. เสียบ USB > File Explorer > คัดลอก `.prg` ไป `Internal Storage\GARMIN\Apps\` > ถอดสาย
-6. นาฬิกา: Activities & Apps > AirNavFlow > กดค้าง UP > SYNC DATA
+6. นาฬิกา: Activities & Apps > AirNavFlow > กดค้าง UP > SYNC DATA 1 หรือ SYNC DATA 2
 
 ลองใน simulator: `Monkey C: Run` (Simulation > Set Position จำลองพิกัด)
 
