@@ -713,8 +713,8 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
             mV.mTrk.save();
         } else if (id == :reset) {
             mV.mTrk.reset();
-        } else if (id == :pack || id == :sync) {
-            anfPackMenu(mV);
+        } else if (id == :pack || id == :sync || id == :sync2) {
+            anfPackMenu(mV, id == :sync2 ? 1 : 0);
             return;
         }
         mV.changePage(previous);
@@ -766,7 +766,12 @@ function anfMenu(v) {
         m.addItem(new WatchUi.MenuItem("RESET", "clear track", :reset, {}));
     }
     if (!navPage) {
-        m.addItem(new WatchUi.MenuItem("SYNC DATA", v.packLabel(), :sync, {}));
+        if (BM_ON) {
+            m.addItem(new WatchUi.MenuItem("SYNC DATA 1", v.mUsbSync.label(0), :sync, {}));
+            m.addItem(new WatchUi.MenuItem("SYNC DATA 2", v.mUsbSync.label(1), :sync2, {}));
+        } else {
+            m.addItem(new WatchUi.MenuItem("SYNC DATA", v.packLabel(), :sync, {}));
+        }
     }
     WatchUi.pushView(m, new AnfTrackMenuDelegate(v), WatchUi.SLIDE_UP);
 }
