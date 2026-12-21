@@ -248,7 +248,7 @@ class AnfView extends WatchUi.View {
         if (c instanceof Array && c.size() >= 2 && c[0] != null && c[1] != null) {
             return [c[0].toFloat(), c[1].toFloat()];
         }
-        var p = anfFindPack(getPacks(), mPackCode.equals("TH+MY") ? "TH" : mPackCode);
+        var p = anfFindPack(getPacks(), mUsbSync != null ? mUsbSync.primaryCode() : mPackCode);
         if (p != null && p["lat"] != null && p["lon"] != null) {
             return [p["lat"].toFloat(), p["lon"].toFloat()];
         }
