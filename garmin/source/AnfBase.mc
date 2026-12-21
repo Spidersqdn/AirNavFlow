@@ -58,8 +58,8 @@ class AnfBase {
         }
         var fr = (lat - BM_LAT0) / LC_CELL;
         var fc = (lon - BM_LON0) / LC_CELL;
-        var cr = fr.toNumber();
-        var cc = fc.toNumber();
+        var cr = Math.floor(fr).toNumber();
+        var cc = Math.floor(fc).toNumber();
         var dr = (fr - cr) < 0.5 ? -1 : 1;
         var dc1 = (fc - cc) < 0.5 ? -1 : 1;
         var rows = [cr, cr, cr + dr, cr + dr];
@@ -204,8 +204,8 @@ class AnfBase {
         var by = mVBy;
         var fr = (lat - BM_LAT0) / CE_CELL;
         var fc = (lon - BM_LON0) / CE_CELL;
-        var cr = fr.toNumber();
-        var cc = fc.toNumber();
+        var cr = Math.floor(fr).toNumber();
+        var cc = Math.floor(fc).toNumber();
         var dr = (fr - cr) < 0.5 ? -1 : 1;
         var dc1 = (fc - cc) < 0.5 ? -1 : 1;
         var rows = [cr, cr, cr + dr, cr + dr];
@@ -270,8 +270,8 @@ class AnfBase {
         mLoads = 0;
         var fr = (lat - BM_LAT0) / BM_CELL;
         var fc = (lon - BM_LON0) / BM_CELL;
-        var cr = fr.toNumber();
-        var cc = fc.toNumber();
+        var cr = Math.floor(fr).toNumber();
+        var cc = Math.floor(fc).toNumber();
         var dr = (fr - cr) < 0.5 ? -1 : 1;
         var dc1 = (fc - cc) < 0.5 ? -1 : 1;
         var rows = [cr, cr, cr + dr, cr + dr];
@@ -327,6 +327,10 @@ class AnfBase {
             if (lo > lon + halfLon || lo + BM_CELL < lon - halfLon) { continue; }
             var d = cell(keys[i]);
             if (d == false || d == null) { continue; }
+            // SEA trial cells outside the fine contour grid carry overview contours.
+            if (detail && (d as Dictionary).hasKey("e")) {
+                layer(dc, d, "e", gPaper && !gNight ? 0xAA5500 : 0x555500, 1);
+            }
             if (gPaper) {
                 if (detail) {
                     layer(dc, d, "p", 0xAAAAAA, 1);
