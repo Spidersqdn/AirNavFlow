@@ -1,5 +1,5 @@
 // Connect IQ Store (.iq) build: no bundled Thailand basemap, landcover, or contours (~4.6 MB saved).
-// Uses the watch's built-in Garmin TopoActive map (GARMIN MAP / MapTrackView) as the primary MAP page.
+// MAP uses AirNavFlow layers. Native Garmin maps open only from the menu.
 import Toybox.Lang;
 
 const BM_ON = false;

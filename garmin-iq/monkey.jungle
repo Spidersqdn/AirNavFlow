@@ -1,7 +1,5 @@
 # AirNavFlow for the Connect IQ Store (Beta / public): many watch models, own app ID.
-# Drops Thailand-only basemap + landcover + contours (~4.6 MB) and uses the watch's
-# built-in Garmin TopoActive map (GARMIN MAP / MapTrackView) as default so the .iq
-# stays lightweight (~200 KB) and works across all country packs (TH, MY, VN, MM, LA, KH).
+# AirNavFlow draws MAP without bundled Thai terrain. Garmin Map opens on demand.
 project.manifest = manifest.xml
 base.sourcePath = ../garmin/source;../garmin/source-iq
 base.resourcePath = ../garmin/resources
