@@ -1147,7 +1147,8 @@ test('civil airport references are separate from the AIP dataset', async () => {
   const refs=await ctx.loadCivilAirportReference('LA');
   assert.equal(refs.length,1);
   ctx.drawCivilAirportReference(refs[0]);
-  assert.match(calls[0][1].icon.html,/REF/);
+  assert.match(calls[0][1].icon.html,/✈ ABC<\/span>/);
+  assert.doesNotMatch(calls[0][1].icon.html,/REF/);
   assert.match(calls[0][2],/NOT FOR NAVIGATION/);
   assert.doesNotMatch(extractFunction(APP_JS,'drawCivilAirportReference'),/APX|visibleAirports|drawPackAirport/);
 });
