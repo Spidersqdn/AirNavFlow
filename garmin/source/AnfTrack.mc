@@ -727,8 +727,8 @@ function anfMenu(v) {
     m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
     if (v.mMode == 0) {
         m.addItem(new WatchUi.MenuItem("BRIGHTNESS", brightLabel(), :bright, {}));
+        m.addItem(new WatchUi.MenuItem("GARMIN MAP", "Pan / Zoom", :garminMap, {}));
         if (BM_ON) {
-            m.addItem(new WatchUi.MenuItem("GARMIN MAP", "Pan / Zoom", :garminMap, {}));
             if (v.isTopoPanning()) {
                 m.addItem(new WatchUi.MenuItem("EXIT PAN", "back to GPS", :exitTopoPan, {}));
             } else {
@@ -739,13 +739,10 @@ function anfMenu(v) {
                 m.addItem(new WatchUi.ToggleMenuItem("FOREST / WATER", "green + blue fill", :cover, gCover, {}));
             }
             m.addItem(new WatchUi.ToggleMenuItem("FLOWN TRACK", "show on MAP", :toggleRoute, v.mTrk.mRoute, {}));
-        } else {
-            m.addItem(new WatchUi.MenuItem("PAN / ZOOM", "Garmin Map", :garminMap, {}));
         }
     }
     if (v.mMode == 3) {
         m.addItem(new WatchUi.MenuItem(v.mTrk.mOn ? "PAUSE REC" : "START REC", "track log", :toggleRec, {}));
-        m.addItem(new WatchUi.ToggleMenuItem("BACK TRACK", "reverse route", :backTrack, v.mTrk.mBack, {}));
         m.addItem(new WatchUi.MenuItem("BAROMETER SET", gQnh == null ? "AUTO" : "QNH " + gQnh, :qnh, {}));
     }
     if (v.mMode == 4) {
@@ -753,6 +750,7 @@ function anfMenu(v) {
         m.addItem(new WatchUi.MenuItem("FLIGHT PLAN", null, :nextWpt, {}));
     }
     if (v.mMode == 3 || v.mMode == 4) {
+        m.addItem(new WatchUi.ToggleMenuItem("BACK TRACK", "reverse route", :backTrack, v.mTrk.mBack, {}));
         m.addItem(new WatchUi.MenuItem("DIRECT TO", "NEAREST / WPT / ICAO", :directTo, {}));
     } else if (v.mMode == 0) {
         m.addItem(new WatchUi.MenuItem("AIRPORT DATA", "NEAREST / ICAO", :airportData, {}));

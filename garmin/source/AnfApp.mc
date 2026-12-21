@@ -343,7 +343,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     }
 
     // touch: on TOPO MAP (.prg) tapping an airport/Wpt opens the info box in the lower third.
-    // On GARMIN MAP (.iq), PAN / ZOOM is opened explicitly from the menu so a casual tap never traps Hold UP.
+    // On MAP (.iq), GARMIN MAP is opened explicitly from the menu so a casual tap never traps Hold UP.
     function onTap(evt) {
         if (!BM_ON && mV.mMode == 0) {
             return true;
@@ -375,6 +375,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onDrag(evt) {
+        mBackPressed = false;
         anfDragMs = System.getTimer();
         var c = evt.getCoordinates();
         var t = evt.getType();
@@ -442,7 +443,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return false;
     }
 
-    // Long-press screen on GARMIN MAP (.iq): open AirNavFlow menu reliably
+    // Long-press screen on MAP (.iq): open AirNavFlow menu reliably
     function onHold(evt) as Boolean {
         if (!BM_ON && mV.mMode == 0) {
             anfMenu(mV);
@@ -453,6 +454,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     function onSwipe(evt) {
         var now = System.getTimer();
+        mBackPressed = false;
         // A short or diagonal drag must not be accepted again as a native swipe.
         if (now - anfDragMs < 400 || now - anfSwipeMs < 550) { return true; }
         anfSwipeMs = now;
@@ -485,16 +487,16 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // A USB watch may deliver BACK without a preceding onKeyPressed.
+    // A watch may deliver BACK without a preceding onKeyPressed.
     // Give the MAP page ownership of both the behavior and raw ESC/LAP.
     private function takeMapBack() as Boolean {
-        if (!BM_ON || mV.mMode != 0) { return false; }
+        if (mV.mMode != 0) { return false; }
         var now = System.getTimer();
         // Ignore a second callback from the same press, even after leaving PAN.
         if (mMapBackMs != null && now - mMapBackMs >= 0 && now - mMapBackMs < 120) { return true; }
         var pan = mV.isTopoPanning();
         // Swipes can be followed by a synthetic BACK when returning to MAP.
-        if (!pan && !mBackPressed && now - anfSwipeMs < 350) { return true; }
+        if (!pan && !mBackPressed && (now - anfDragMs < 550 || now - anfSwipeMs < 550)) { return true; }
         mMapBackMs = now;
         mBackPressed = false;
         if (!pan) { return handleBack(); }
@@ -506,6 +508,8 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     function onBack() as Boolean {
         if (takeMapBack()) { return true; }
+        var now = System.getTimer();
+        if (!mBackPressed && (now - anfDragMs < 550 || now - anfSwipeMs < 550)) { return true; }
         if (mBackPressed) {
             mBackPressed = false;
             return handleBack();
@@ -567,7 +571,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             mBackPressed = false;
             var now = System.getTimer();
             // Some devices generate ESC after a touch drag, without a button-down.
-            if (!physical && (now - anfDragMs < 400 || now - anfSwipeMs < 400)) { return true; }
+            if (!physical && (now - anfDragMs < 550 || now - anfSwipeMs < 550)) { return true; }
             return handleBack();
         }
         return false;

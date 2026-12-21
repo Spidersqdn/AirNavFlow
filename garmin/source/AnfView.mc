@@ -74,7 +74,6 @@ class AnfView extends WatchUi.View {
     var mGpsOkUntil = 0;       // show green GPS banner for 3 s when GPS locks
     var mHadGps = false;
     private var mBase = null;  // AnfBase vector base map
-    private var mGarminMap as AnfMap or Null;
 
     function initialize() {
         View.initialize();
@@ -103,8 +102,7 @@ class AnfView extends WatchUi.View {
             mBattStep = step;
         }
         // Update GPS/battery transitions even if position callbacks stop.
-        if (!BM_ON && mMode == 0 && mGarminMap != null) { mGarminMap.checkAlerts(); }
-        if (mMode == 3 || mMode == 4 || (mMode == 0 && BM_ON)) {
+        if (mMode == 3 || mMode == 4 || mMode == 0) {
             WatchUi.requestUpdate();
         }
     }
@@ -492,9 +490,6 @@ class AnfView extends WatchUi.View {
             Application.Storage.setValue("packCode", mPackCode);
             loadStore();
             afterPackChange();
-            if (!BM_ON && mGarminMap != null && mLat == null) {
-                mGarminMap.updateZoom();
-            }
         } else {
             mStatus = "SYNC " + mPackCode + " ERR " + code;
             if (WatchUi has :showToast) { WatchUi.showToast(mStatus, {}); }
@@ -543,10 +538,7 @@ class AnfView extends WatchUi.View {
             mHdg = null;
         }
         mTrk.onPos(info, mLat, mLon, mGsKt);
-        if (mGarminMap != null) { mGarminMap.onPosition(); }
-        if (mMode != 0 || BM_ON) {
-            WatchUi.requestUpdate();
-        }
+        WatchUi.requestUpdate();
     }
 
     // [nm, bearing deg true] from (lat1, lon1) to (lat2, lon2)
@@ -591,10 +583,6 @@ class AnfView extends WatchUi.View {
 
     // ---------- buttons ----------
     function activePage() as WatchUi.View {
-        if (!BM_ON && mMode == 0) {
-            if (mGarminMap == null) { mGarminMap = new AnfMap(self); }
-            return mGarminMap;
-        }
         return self;
     }
 
@@ -608,25 +596,14 @@ class AnfView extends WatchUi.View {
     }
 
     function refreshMapOverlays() as Void {
-        if (mGarminMap != null) { mGarminMap.refreshOverlays(); }
+        WatchUi.requestUpdate();
     }
 
-    // Release the cached preview before allocating the native browse map.
     function openGarminMap() as Void {
         exitTopoPan();
-        if (!BM_ON) {
-            mGarminMap = null;
-            WatchUi.switchToView(new AnfBrowseMap(self), new AnfGarminMapDelegate(self), WatchUi.SLIDE_IMMEDIATE);
-            return;
-        }
-        WatchUi.pushView(new AnfBrowseMap(self), new AnfGarminMapDelegate(self), WatchUi.SLIDE_UP);
-    }
-
-    function closeGarminBrowse() as Void {
-        if (!BM_ON) {
-            mGarminMap = new AnfMap(self);
-            WatchUi.switchToView(mGarminMap, new AnfDelegate(self), WatchUi.SLIDE_IMMEDIATE);
-        }
+        mBase = null;
+        var nativeMap = new AnfBrowseMap();
+        WatchUi.pushView(nativeMap, new AnfGarminMapDelegate(self, nativeMap), WatchUi.SLIDE_UP);
     }
 
     function isTopoPanned() as Boolean {
@@ -821,10 +798,6 @@ class AnfView extends WatchUi.View {
             mRange = mRange + dir;
             if (mRange < 0) { mRange = 0; }
             if (mRange >= RANGES.size()) { mRange = RANGES.size() - 1; }
-            if (!BM_ON && mGarminMap != null) {
-                mGarminMap.updateZoom();
-                return;
-            }
         } else if (mMode == 1) {
             mSel = mSel + dir;
             if (mSel < 0) { mSel = 0; }
@@ -928,7 +901,7 @@ class AnfView extends WatchUi.View {
         var kx = cosLat * 60.0 * s;
         var ky = 60.0 * s;
         mProj = [cx, cy, kx, ky];
-        if (mBase == null) { mBase = new AnfBase(); }
+        if (BM_ON && mBase == null) { mBase = new AnfBase(); }
         var screenCy = h / 2;
         var centerLat = viewLat + (cy - screenCy) * gMapCos / ky;
         var centerLon = viewLon + (cy - screenCy) * gMapSin / kx;
@@ -939,7 +912,7 @@ class AnfView extends WatchUi.View {
         var shipY = cy - (shipEast * gMapSin + shipNorth * gMapCos);
 
         if (!mTopoDragging) {
-            mBase.drawCover(dc, cx, screenCy, kx, ky, centerLat, centerLon, rng);
+            if (BM_ON) { mBase.drawCover(dc, cx, screenCy, kx, ky, centerLat, centerLon, rng); }
             if (gPaper) {
                 drawAirspaceFills(dc, cx, cy, s, kx, ky, rng, viewLat, viewLon);
             }
@@ -950,7 +923,7 @@ class AnfView extends WatchUi.View {
         dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
         dc.drawText(shipX + rad / 2 + 2, shipY, Graphics.FONT_XTINY, (rng / 2.0).format("%.1f"), Graphics.TEXT_JUSTIFY_LEFT);
 
-        if (!mTopoDragging) {
+        if (BM_ON && !mTopoDragging) {
             mBase.draw(dc, cx, screenCy, kx, ky, centerLat, centerLon, rng);
         }
         drawAirspace(dc, cx, cy, s, kx, ky, rng, viewLat, viewLon);
