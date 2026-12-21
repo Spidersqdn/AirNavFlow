@@ -602,7 +602,8 @@ class AnfView extends WatchUi.View {
     function openGarminMap() as Void {
         exitTopoPan();
         mBase = null;
-        WatchUi.pushView(new AnfBrowseMap(), new AnfGarminMapDelegate(self), WatchUi.SLIDE_UP);
+        var nativeMap = new AnfBrowseMap();
+        WatchUi.pushView(nativeMap, new AnfGarminMapDelegate(self, nativeMap), WatchUi.SLIDE_UP);
     }
 
     function isTopoPanned() as Boolean {

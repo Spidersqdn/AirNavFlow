@@ -1,14 +1,19 @@
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.System;
 import Toybox.WatchUi;
 
 // Native browse only. The delegate owns navigation, never the sync layers.
 class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
     private var mFlight as AnfView;
 
-    function initialize(flight as AnfView) {
+    private var mMap as AnfBrowseMap;
+    private var mLastBack = null;
+
+    function initialize(flight as AnfView, map as AnfBrowseMap) {
         BehaviorDelegate.initialize();
         mFlight = flight;
+        mMap = map;
     }
 
     function onMenu() as Boolean {
@@ -18,26 +23,55 @@ class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onKey(evt) as Boolean {
-        if (evt.getKey() == WatchUi.KEY_MENU) {
+        var key = evt.getKey();
+        if (BM_ON && (key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP)) {
+            return onBack();
+        }
+        if (BM_ON && key == WatchUi.KEY_ENTER) { return onSelect(); }
+        if (key == WatchUi.KEY_MENU) {
             return onMenu();
         }
         return false;
     }
 
+    function onSelect() as Boolean {
+        if (!BM_ON || mMap.getMapMode() != WatchUi.MAP_MODE_PREVIEW) { return false; }
+        mMap.setMapMode(WatchUi.MAP_MODE_BROWSE);
+        WatchUi.requestUpdate();
+        return true;
+    }
+
     function onBack() as Boolean {
+        if (BM_ON) {
+            // Some watches deliver both a behavior and a raw key for one press.
+            var now = System.getTimer();
+            if (mLastBack != null && now - mLastBack >= 0 && now - mLastBack < 120) { return true; }
+            mLastBack = now;
+            // Read the native state: firmware may have already left browse mode.
+            if (mMap.getMapMode() == WatchUi.MAP_MODE_BROWSE) {
+                mMap.setMapMode(WatchUi.MAP_MODE_PREVIEW);
+                WatchUi.requestUpdate();
+                return true;
+            }
+        }
         WatchUi.popView(WatchUi.SLIDE_DOWN);
         return true;
     }
 }
 
 class AnfBrowseMap extends WatchUi.MapTrackView {
+    private var mOpened = false;
+
     function initialize() {
         MapTrackView.initialize();
     }
 
     function onShow() as Void {
         applyBright();
-        setMapMode(WatchUi.MAP_MODE_BROWSE);
+        if (!BM_ON || !mOpened) {
+            setMapMode(WatchUi.MAP_MODE_BROWSE);
+            mOpened = true;
+        }
     }
 }
 
