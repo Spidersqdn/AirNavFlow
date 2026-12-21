@@ -125,16 +125,29 @@ function anfApplyDirect(v, target, routeIdx) as Void {
 
 class AnfDirectDelegate extends WatchUi.Menu2InputDelegate {
     var mV;
+    private var mAirports;
+    private var mWaypoints;
+    private var mOffRoute;
 
     function initialize(v) {
         Menu2InputDelegate.initialize();
         mV = v;
+        mAirports = v.mAps;
+        mWaypoints = v.mTrk.mWpts;
+        mOffRoute = v.mTrk.mOff;
     }
 
     function onSelect(item) {
         var id = item.getId() as Number;
         WatchUi.popView(WatchUi.SLIDE_DOWN);
         var trk = mV.mTrk;
+        // A sync or route import may have replaced the list behind this menu.
+        if ((id >= 30000 && (mOffRoute != trk.mOff || id - 30000 >= trk.mOff.size())) ||
+            (id >= 20000 && id < 30000 && (mWaypoints != trk.mWpts || id - 20000 >= trk.mWpts.size())) ||
+            (id < 20000 && (id < 10000 || mAirports != mV.mAps || id - 10000 >= mV.mAps.size()))) {
+            if (WatchUi has :showToast) { WatchUi.showToast("REOPEN DIRECT TO", {}); }
+            return;
+        }
         var target;
         var routeIdx = null;
         if (id >= 30000) {
