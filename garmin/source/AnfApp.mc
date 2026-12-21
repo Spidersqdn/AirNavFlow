@@ -356,6 +356,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     var mDragX = null;
     var mDragY = null;
     var mBackPressed = false;
+    var mPanBackMs = null;
 
     // Vertical scroll/swipe action on TRACK (cycle 3 sub-pages) and HSI (step route WPT, or toggle view if no route)
     private function scrollNavVertical(dir as Number) as Void {
@@ -484,8 +485,24 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Let Garmin dispatch the underlying key or swipe instead of consuming both as Back.
+    // TOPO PAN is a tool on the current page. Some devices deliver only
+    // onBack(), others send ESC/LAP. Handle either before page navigation.
+    private function takePanBack() as Boolean {
+        if (!BM_ON) { return false; }
+        var now = System.getTimer();
+        // Ignore a second callback from the same press, even after leaving PAN.
+        if (mPanBackMs != null && now - mPanBackMs >= 0 && now - mPanBackMs < 120) { return true; }
+        if (!mV.isTopoPanning()) { return false; }
+        mPanBackMs = now;
+        mBackPressed = false;
+        mDragX = null;
+        mDragY = null;
+        mV.setTopoDragging(false);
+        return mV.backTopoPan();
+    }
+
     function onBack() as Boolean {
+        if (takePanBack()) { return true; }
         if (mBackPressed) {
             mBackPressed = false;
             return handleBack();
@@ -496,6 +513,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     function onKeyPressed(evt) as Boolean {
         var key = evt.getKey();
         mBackPressed = key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP;
+        if (mBackPressed) { mPanBackMs = null; }
         return false;
     }
 
@@ -541,6 +559,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             return true;
         }
         if (key == WatchUi.KEY_ESC || key == WatchUi.KEY_LAP) {
+            if (takePanBack()) { return true; }
             var physical = mBackPressed;
             mBackPressed = false;
             var now = System.getTimer();
