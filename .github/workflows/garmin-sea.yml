@@ -1,0 +1,33 @@
+name: Garmin SEA TOPO trial
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/garmin-sea.yml'
+      - 'tools/garmin_sea.py'
+      - 'tools/garmin_basemap.py'
+      - 'tests/test_garmin_sea.py'
+      - 'garmin/source/AnfBase.mc'
+permissions:
+  contents: read
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            garmin
+            tools
+            tests
+      - run: python3 -m pip install numpy pillow contourpy shapely
+      - run: python3 -m unittest discover -s tests -p test_garmin_sea.py -v
+      - run: python3 -u tools/garmin_sea.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Garmin-SEA-TOPO-source
+          path: build/garmin-sea/
+          if-no-files-found: error
+          retention-days: 14
