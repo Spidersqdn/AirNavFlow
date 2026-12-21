@@ -1,0 +1,54 @@
+name: Garmin IQ export
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/garmin-iq.yml'
+      - 'garmin-iq/**'
+      - 'garmin/source/**'
+      - 'garmin/source-iq/**'
+      - 'garmin/resources/**'
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            garmin-iq
+            garmin/source
+            garmin/source-iq
+            garmin/resources
+      - name: Export the complete Store manifest with a disposable test key
+        run: |
+          set -eo pipefail
+          # Same SDK 9.3.0 as the USB build. No signing material or binaries leave the container.
+          image=ghcr.io/blackshadev/garmin-connectiq-tools@sha256:5188a3bf7cf6511cb82c025666a4025edd0ec12218425a29e18d50c7594ca865
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 2>/dev/null |
+            openssl pkcs8 -topk8 -nocrypt -outform DER |
+            docker run -i --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+              -v "$PWD/garmin-iq:/project/garmin-iq:ro" -v "$PWD/garmin:/project/garmin:ro" \
+              -w /project/garmin-iq --entrypoint /bin/sh "$image" -ec '
+                umask 077
+                cat > /tmp/test.der
+                java -jar /connectiq/bin/monkeybrains.jar -e -f monkey.jungle \
+                  -y /tmp/test.der -o /tmp/AirNavFlow.iq -l 1 -r
+                test -s /tmp/AirNavFlow.iq
+                unzip -t /tmp/AirNavFlow.iq > /tmp/verify.log
+                tail -1 /tmp/verify.log
+                wc -c /tmp/AirNavFlow.iq
+              '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Garmin-IQ-source
+          path: |
+            garmin-iq/
+            garmin/source/
+            garmin/source-iq/
+            garmin/resources/
+          if-no-files-found: error
+          retention-days: 14
