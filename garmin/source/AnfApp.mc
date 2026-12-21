@@ -500,11 +500,15 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     }
 
     // Physical BACK key only:
-    // close INFO/NEAREST/pick/TOPO PAN first; on any main page (MAP / TRACK / HSI) show EXIT APP? on a single press.
+    // Close subviews first, then HSI -> TRACK -> MAP -> exit confirmation.
     function handleBack() {
         if (mV.closeAirport() || mV.leaveNearest()) { return true; }
         if (mV.closePick()) { return true; }
         if (mV.backTopoPan()) { return true; }
+        if (mV.mMode == 3 || mV.mMode == 4) {
+            mV.movePage(-1);
+            return true;
+        }
         // confirm so a stray press does not stop GPS and REC
         WatchUi.pushView(new WatchUi.Confirmation("EXIT APP?"), new AnfExitDelegate(), WatchUi.SLIDE_IMMEDIATE);
         return true;
