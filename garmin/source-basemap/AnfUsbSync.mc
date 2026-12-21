@@ -61,18 +61,22 @@ class AnfUsbSync {
         var saved = Application.Storage.getValue("usbSlots");
         mSetting = phoneSetting();
         if (saved instanceof Array && saved.size() == 3) {
-            if (saved[2] instanceof String) { mSetting = saved[2]; }
+            // The third entry is a phone setting, independent of the two slot arrays.
+            var setting = saved[2];
+            if (setting instanceof String) { mSetting = setting; }
             var damaged = false;
             for (var i = 0; i < 2; i++) {
-                if (saved[i] == null) { continue; }
+                var meta = saved[i];
+                if (meta == null) { continue; }
+                if (!(meta instanceof Array)) { damaged = true; continue; }
                 var rows = null;
-                try { rows = readRows(saved[i]); } catch (ex) { damaged = true; }
+                try { rows = readRows(meta); } catch (ex) { damaged = true; }
                 if (i == 1 && rows != null && mSlots[0] != null &&
-                    (saved[i][0].equals(mSlots[0][0]) || saved[i][1].equals(code(0)))) {
+                    (meta[0].equals(mSlots[0][0]) || meta[1].equals(code(0)))) {
                     rows = null;
                 }
                 if (rows == null) { damaged = true; continue; }
-                mSlots[i] = saved[i];
+                mSlots[i] = meta;
                 mRows[i] = rows;
             }
             combine(mSlots, mRows, false);
