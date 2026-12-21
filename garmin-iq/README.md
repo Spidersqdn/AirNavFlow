@@ -5,11 +5,18 @@
 | | `garmin/` | `garmin-iq/` |
 |---|---|---|
 | ติดตั้ง | copy `.prg` ทาง USB | Connect IQ Store (Beta / สาธารณะ) |
-| แผนที่หน้า MAP | TOPO MAP เฉพาะไทย (`basemap/` + `landcover/`) + หน้าย่อย GARMIN MAP | **GARMIN MAP** (`MapTrackView` + TopoActive ในนาฬิกา) ค่าเริ่มต้น + `PAN / ZOOM` |
+| แผนที่หน้า MAP | TOPO MAP เฉพาะไทย (`basemap/` + `landcover/`) + หน้าย่อย GARMIN MAP | **GARMIN MAP** (`MapView` + TopoActive) เปิดแบบ Preview เสมอ ส่วน `PAN / ZOOM` ใช้ `MapTrackView` แยก |
 | North / Track Up | Hold UP > `ORIENTATION` | ตั้งที่ตัวนาฬิกา **Settings → Map → Orientation** (ข้อจำกัด SDK) |
 | Country Pack | Hold UP > `PACK` (`TH`, `MY`, ...) หรือ Settings | Hold UP > `PACK` (`TH`, `MY`, ...) หรือ Settings `COUNTRY PACK` |
 | ตั้ง ROUTE | IMPORT ROUTE (รหัส) หรือ `GARMIN.SET` ทาง USB | IMPORT ROUTE (รหัส) หรือ Connect IQ app > Settings > ROUTE |
 | app ID | เดิม | ใหม่ (ติดตั้งคู่กันได้) |
+
+## การควบคุมหน้า MAP
+
+- หน้า MAP แสดงจุดแดงกลางจอเมื่อมีตำแหน่ง GPS ที่ยังใช้ได้ กด UP/DOWN เพื่อเปลี่ยนระยะซูม ขอบ Airspace แสดงเป็นจุดโดยแบ่งโควตา 220 จุดให้แนวขอบใกล้จอและคำนวณใหม่เมื่อซูม
+- กด START เพื่อเปลี่ยนหน้า หรือปัดตามแนวแกนแล้วปล่อยนิ้ว บนรุ่นที่ส่งเหตุการณ์ลาก แอปจะตรวจระยะอย่างน้อยหนึ่งในสามของความกว้างจอ
+- กด UP ค้างหรือแตะจอค้าง แล้วเลือก `PAN / ZOOM` เพื่อเลื่อนแผนที่ กด BACK เมื่ออยู่ในโหมดซูมเพื่อกลับหน้า MAP
+- ปุ่ม BACK บนหน้าหลักย้อนตามลำดับ HSI → TRACK → MAP → `EXIT APP?` เลือก YES เพื่อออก
 
 ## ทำ Beta / Store `.iq`
 1. SDK Manager > Devices > โหลดทุกรุ่นใน `manifest.xml` (ขาดรุ่นไหน Export จะ error)
