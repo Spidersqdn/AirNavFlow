@@ -136,6 +136,9 @@ class AnfUsbSync {
     function start(index, selection) as Void {
         if (mBusy) { notifyUser("SYNC IN PROGRESS"); return; }
         if (selection.equals(code(1 - index))) { notifyUser("ALREADY LOADED"); return; }
+        if (code(1 - index).equals("MS") && (selection.equals("MY") || selection.equals("SG"))) {
+            notifyUser("IN COMBINED PACK"); return;
+        }
         mBusy = true;
         mIndex = index;
         mCountry = selection;
@@ -318,7 +321,17 @@ class AnfUsbSync {
         var rows = [mRows[0], mRows[1]];
         slots[index] = meta;
         rows[index] = data;
+        var retired = null;
+        if (meta != null && meta[1].equals("MS") && slots[1 - index] != null &&
+            (slots[1 - index][1].equals("MY") || slots[1 - index][1].equals("SG"))) {
+            retired = slots[1 - index];
+            slots[1 - index] = null;
+            rows[1 - index] = null;
+        }
         combine(slots, rows, true);
+        if (retired != null) {
+            try { clearSlot(retired[0]); } catch (ignored) {}
+        }
         // An interrupted cleanup must never remove the newly active pack.
         if (old != null) {
             try { clearSlot(old[0]); } catch (ignored) {}

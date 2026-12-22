@@ -7,6 +7,7 @@ import Toybox.WatchUi;
 
 const ANF_INDEX_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin/index.json";
 const ANF_TH_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin/TH.json";
+const ANF_MS_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin/MS.json";
 const ANF_SG_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin/SG.json";
 const ANF_DB_PACKS_BASE = "https://spidersqdn.github.io/DataBase/AirNavFlow/packs/";
 
@@ -23,6 +24,13 @@ function anfDefaultPacks() as Array<Dictionary> {
             "code" => "MY",
             "name" => "Malaysia",
             "url" => ANF_DB_PACKS_BASE + "MY/garmin.json",
+            "lat" => 3.14,
+            "lon" => 101.69
+        },
+        {
+            "code" => "MS",
+            "name" => "Malaysia & Singapore",
+            "url" => ANF_MS_URL,
             "lat" => 3.14,
             "lon" => 101.69
         },
@@ -69,6 +77,7 @@ function anfPackUrlForCode(packs as Array, code as String) as String {
     }
     if (code.equals("TH")) { return ANF_TH_URL; }
     if (code.equals("SG")) { return ANF_SG_URL; }
+    if (code.equals("MS")) { return ANF_MS_URL; }
     return ANF_DB_PACKS_BASE + code + "/garmin.json";
 }
 
@@ -89,6 +98,7 @@ function anfPackMenu(v as AnfView, slot as Number) as Void {
         var code = p["code"] as String;
         var name = anfPackName(p, code);
         if (code.equals(other)) { continue; }
+        if (other.equals("MS") && (code.equals("MY") || code.equals("SG"))) { continue; }
         var sub = code.equals(active) ? (code + " · ACTIVE") : code;
         m.addItem(new WatchUi.MenuItem(name, sub, i, {}));
     }
@@ -185,6 +195,7 @@ class AnfPackDetailView extends WatchUi.View {
         name = name.toUpper();
         if (code.equals("TH")) { name = "THAILAND"; }
         if (code.equals("MY")) { name = "MALAYSIA"; }
+        if (code.equals("MS")) { name = "MALAYSIA + SG"; }
         // Same font as CONFIRM, inside the safe area of a round display.
         dc.setColor(nc(Graphics.COLOR_WHITE), Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, mH * 21 / 100, Graphics.FONT_TINY, name,
