@@ -729,7 +729,7 @@ function anfMenu(v) {
     m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
     if (v.mMode == 0) {
         m.addItem(new WatchUi.MenuItem("BRIGHTNESS", brightLabel(), :bright, {}));
-        m.addItem(new WatchUi.MenuItem(BM_ON ? "GARMIN MAP" : "PAN / ZOOM", BM_ON ? anfMapLabel() : "Garmin Map", :garminMap, {}));
+        m.addItem(new WatchUi.MenuItem(BM_ON || v.mIqMap == null ? "GARMIN MAP" : "PAN / ZOOM", BM_ON ? anfMapLabel() : (v.mMapFailed ? "Retry map" : "Garmin Map"), :garminMap, {}));
         if (BM_ON) {
             if (v.isTopoPanning()) {
                 m.addItem(new WatchUi.MenuItem("EXIT PAN", "back to GPS", :exitTopoPan, {}));
