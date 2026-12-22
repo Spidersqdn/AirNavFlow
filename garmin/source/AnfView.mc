@@ -1154,6 +1154,8 @@ class AnfView extends WatchUi.View {
     }
 
     function drawAirspaceFillShape(dc, z, x, y, s, kx, ky) {
+        // WSR6 is a CAAS review sketch, not an authoritative boundary.
+        if (z[1].equals("WSR6~")) { return; }
         var d = z[4];
         var shape = z[3];
         if (shape.equals("C")) {

@@ -105,9 +105,20 @@ class TestPythonScripts(unittest.TestCase):
             with open(sg_dst, encoding="utf-8") as fh:
                 sg = json.load(fh)
             self.assertEqual({a[0] for a in sg["ap"]}, {"WSSS", "WSSL"})
-            self.assertEqual(len(sg["as"]), 17)
+            self.assertEqual(len(sg["as"]), 20)
+            self.assertTrue(sg['enr51RecordsComplete'])
             self.assertFalse(sg["airspaceComplete"])
-            self.assertEqual(set(sg["omittedAirspace"]), {"WSP24", "WSR6", "WSD4"})
+            self.assertEqual(sg['omittedAirspace'], [])
+            self.assertEqual(sg['approximateAirspace'], ['WSR6'])
+            zones = {z[1]: z for z in sg['as']}
+            self.assertEqual(zones['WSD4'][3], 'S')
+            self.assertAlmostEqual(zones['WSD4'][4][2], 3.5)
+            self.assertAlmostEqual(zones['WSD4'][4][3], 90, delta=.1)
+            self.assertAlmostEqual(zones['WSD4'][4][4], 315, delta=.1)
+            self.assertEqual(zones['WSP24'][3], 'P')
+            self.assertEqual(zones['WSR6~'][3], 'P')
+            self.assertIn('APPROX', zones['WSR6~'][2])
+            self.assertTrue(all(len(z[4]) <= 128 for z in sg['as'] if z[3] == 'P'))
             for p in idx["packs"]:
                 self.assertTrue(p["url"].startswith("https://"))
                 self.assertTrue(p["name"])
