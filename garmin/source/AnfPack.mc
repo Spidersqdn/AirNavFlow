@@ -28,7 +28,7 @@ function anfDefaultPacks() as Array<Dictionary> {
         },
         {
             "code" => "SG",
-            "name" => "Singapore PARTIAL",
+            "name" => "Singapore REVIEW",
             "url" => ANF_SG_URL,
             "lat" => 1.35,
             "lon" => 103.82

@@ -7,11 +7,7 @@
   "sourceUrl": "https://aim-sg.caas.gov.sg/aim-content/uploads/aip/10-DEC-2026/AIP-2/2026-10-29-000000/html/index-en-GB.html",
   "releaseReady": false,
   "notForNavigation": true,
-  "omittedAirspace": [
-    "WSP24",
-    "WSR6",
-    "WSD4"
-  ],
+  "omittedAirspace": [],
   "provinces": {
     "type": "FeatureCollection",
     "features": []
@@ -48,11 +44,303 @@
         "color": "#ff1a1a",
         "limits": "750 FT / GND",
         "activity": "See CAAS AIP / current NOTAM",
-        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
         "shape": "circle",
         "lat": 1.36,
         "lng": 103.7961111,
         "radiusNM": 0.8
+      },
+      {
+        "id": "WSP24",
+        "type": "P",
+        "name": "",
+        "color": "#ff1a1a",
+        "limits": "800 FT ALT / GND/WATER",
+        "activity": "Permanent",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
+        "shape": "polygon",
+        "points": [
+          [
+            1.2712548,
+            103.8181028
+          ],
+          [
+            1.2714855,
+            103.8181481
+          ],
+          [
+            1.2717049,
+            103.8182329
+          ],
+          [
+            1.2719062,
+            103.8183544
+          ],
+          [
+            1.2720833,
+            103.8185091
+          ],
+          [
+            1.272231,
+            103.8186921
+          ],
+          [
+            1.2723446,
+            103.8188981
+          ],
+          [
+            1.2724207,
+            103.8191206
+          ],
+          [
+            1.272457,
+            103.819353
+          ],
+          [
+            1.2724524,
+            103.8195882
+          ],
+          [
+            1.2724071,
+            103.8198189
+          ],
+          [
+            1.2723224,
+            103.8200384
+          ],
+          [
+            1.2722009,
+            103.8202397
+          ],
+          [
+            1.2720463,
+            103.8204169
+          ],
+          [
+            1.2718632,
+            103.8205646
+          ],
+          [
+            1.2716573,
+            103.8206782
+          ],
+          [
+            1.2714349,
+            103.8207543
+          ],
+          [
+            1.2712025,
+            103.8207907
+          ],
+          [
+            1.2709674,
+            103.8207861
+          ],
+          [
+            1.2554119,
+            103.8191194
+          ],
+          [
+            1.2551811,
+            103.8190741
+          ],
+          [
+            1.2549618,
+            103.8189893
+          ],
+          [
+            1.2547605,
+            103.8188678
+          ],
+          [
+            1.2545833,
+            103.8187131
+          ],
+          [
+            1.2544357,
+            103.8185301
+          ],
+          [
+            1.2543221,
+            103.8183241
+          ],
+          [
+            1.254246,
+            103.8181016
+          ],
+          [
+            1.2542097,
+            103.8178692
+          ],
+          [
+            1.2542142,
+            103.8176341
+          ],
+          [
+            1.2542596,
+            103.8174033
+          ],
+          [
+            1.2543443,
+            103.8171839
+          ],
+          [
+            1.2544658,
+            103.8169825
+          ],
+          [
+            1.2546204,
+            103.8168053
+          ],
+          [
+            1.2548034,
+            103.8166577
+          ],
+          [
+            1.2550093,
+            103.816544
+          ],
+          [
+            1.2552318,
+            103.8164679
+          ],
+          [
+            1.2554641,
+            103.8164316
+          ],
+          [
+            1.2556992,
+            103.8164361
+          ]
+        ],
+        "geometryNote": "Two 150 m radius circles and external tangents; sampled geodesic semicircles (10-degree maximum step); CAAS ENR 5.1, checked against ENR 3.5-3."
+      },
+      {
+        "id": "WSR6",
+        "displayId": "WSR6 (APPROX)",
+        "type": "R",
+        "name": "",
+        "color": "#ff944d",
+        "limits": "200 FT ALT / GND",
+        "activity": "Permanent",
+        "desc": "APPROXIMATE: published join coordinate is outside the published ATZ arc. Do not use this boundary for navigation or clearance decisions.",
+        "shape": "polygon",
+        "points": [
+          [
+            1.3986111,
+            103.7738889
+          ],
+          [
+            1.3997222,
+            103.7928056
+          ],
+          [
+            1.4014719,
+            103.7943193
+          ],
+          [
+            1.4005044,
+            103.7954913
+          ],
+          [
+            1.3995913,
+            103.7967062
+          ],
+          [
+            1.3987346,
+            103.7979614
+          ],
+          [
+            1.397936,
+            103.7992545
+          ],
+          [
+            1.3971972,
+            103.8005826
+          ],
+          [
+            1.3969444,
+            103.7986111
+          ],
+          [
+            1.3852778,
+            103.7794444
+          ],
+          [
+            1.3761111,
+            103.7858333
+          ],
+          [
+            1.3720792,
+            103.7904855
+          ],
+          [
+            1.3715646,
+            103.7894913
+          ],
+          [
+            1.3709684,
+            103.7885438
+          ],
+          [
+            1.3702948,
+            103.7876496
+          ],
+          [
+            1.3695485,
+            103.7868152
+          ],
+          [
+            1.3687348,
+            103.7860464
+          ],
+          [
+            1.3678596,
+            103.7853486
+          ],
+          [
+            1.3669288,
+            103.7847268
+          ],
+          [
+            1.3659492,
+            103.7841853
+          ],
+          [
+            1.3649276,
+            103.7837279
+          ],
+          [
+            1.3638712,
+            103.7833579
+          ],
+          [
+            1.3627875,
+            103.7830779
+          ],
+          [
+            1.3616841,
+            103.7828899
+          ],
+          [
+            1.3605689,
+            103.7827952
+          ],
+          [
+            1.3594496,
+            103.7827944
+          ],
+          [
+            1.3583342,
+            103.7828876
+          ],
+          [
+            1.3583333,
+            103.7828806
+          ]
+        ],
+        "geometryApproximate": true,
+        "geometryNote": "CAAS ENR 5.1, WSAG AD 2.17, ENR 3.5-3. Published ATZ join is about 257 m outside the 2 NM arc; connected to radial projection and followed adjacent WSD35/WSP3 boundaries as a review sketch. Requires CAAS confirmation."
       },
       {
         "id": "WSR9",
@@ -60,7 +348,7 @@
         "color": "#ff944d",
         "limits": "400 FT ALT / GND",
         "activity": "See CAAS AIP / current NOTAM",
-        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
         "shape": "circle",
         "lat": 1.2797222,
         "lng": 103.8358333,
@@ -72,7 +360,7 @@
         "color": "#ff944d",
         "limits": "5500 FT ALT / GND",
         "activity": "See CAAS AIP / current NOTAM",
-        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
         "shape": "circle",
         "lat": 1.36,
         "lng": 103.68195,
@@ -84,7 +372,7 @@
         "color": "#ff944d",
         "limits": "400 FT ALT / GND",
         "activity": "See CAAS AIP / current NOTAM",
-        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
         "shape": "circle",
         "lat": 1.3216667,
         "lng": 103.8458333,
@@ -96,11 +384,27 @@
         "color": "#ff944d",
         "limits": "10000 FT ALT / GND",
         "activity": "See CAAS AIP / current NOTAM",
-        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
         "shape": "circle",
         "lat": 1.3019444,
         "lng": 103.8419444,
         "radiusNM": 1
+      },
+      {
+        "id": "WSD4",
+        "type": "D",
+        "name": "Southern Islands",
+        "color": "#ffcc00",
+        "limits": "FL160 / GND/WATER",
+        "activity": "Refer AIP / current NOTAM",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
+        "shape": "sector",
+        "lat": 1.2083333333333333,
+        "lng": 103.73166666666667,
+        "radiusNM": 3.5,
+        "startBearing": 89.999,
+        "endBearing": 315.007,
+        "geometryNote": "Clockwise major sector, radial closure confirmed from CAAS ENR 3.5-3 and 3.5-8; endpoint bearings derived from ENR 5.1."
       },
       {
         "id": "WSD11",
@@ -108,7 +412,7 @@
         "color": "#ffcc00",
         "limits": "1300 FT ALT / GND",
         "activity": "See CAAS AIP / current NOTAM",
-        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
         "shape": "polygon",
         "points": [
           [
@@ -151,7 +455,7 @@
         "color": "#ffcc00",
         "limits": "FL125 / GND",
         "activity": "See CAAS AIP / current NOTAM",
-        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
         "shape": "polygon",
         "points": [
           [
@@ -186,7 +490,7 @@
         "color": "#ffcc00",
         "limits": "FL125 / GND",
         "activity": "See CAAS AIP / current NOTAM",
-        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
         "shape": "polygon",
         "points": [
           [
@@ -221,7 +525,7 @@
         "color": "#ffcc00",
         "limits": "FL550 / WATER",
         "activity": "See CAAS AIP / current NOTAM",
-        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
         "shape": "polygon",
         "points": [
           [
@@ -248,7 +552,7 @@
         "color": "#ffcc00",
         "limits": "FL550 / WATER",
         "activity": "See CAAS AIP / current NOTAM",
-        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
         "shape": "polygon",
         "points": [
           [
@@ -275,7 +579,7 @@
         "color": "#ffcc00",
         "limits": "FL550 / WATER",
         "activity": "See CAAS AIP / current NOTAM",
-        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
         "shape": "polygon",
         "points": [
           [
@@ -302,7 +606,7 @@
         "color": "#ffcc00",
         "limits": "2000 FT ALT / WATER",
         "activity": "See CAAS AIP / current NOTAM",
-        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
         "shape": "polygon",
         "points": [
           [
@@ -329,7 +633,7 @@
         "color": "#ffcc00",
         "limits": "500 FT ALT / GND",
         "activity": "See CAAS AIP / current NOTAM",
-        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
         "shape": "polygon",
         "points": [
           [
@@ -360,7 +664,7 @@
         "color": "#ffcc00",
         "limits": "900 FT ALT / GND",
         "activity": "See CAAS AIP / current NOTAM",
-        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
         "shape": "polygon",
         "points": [
           [
@@ -399,7 +703,7 @@
         "color": "#ffcc00",
         "limits": "750 FT ALT / GND",
         "activity": "See CAAS AIP / current NOTAM",
-        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
         "shape": "circle",
         "lat": 1.4111111,
         "lng": 103.8088889,
@@ -411,7 +715,7 @@
         "color": "#ffcc00",
         "limits": "FL550 / WATER",
         "activity": "See CAAS AIP / current NOTAM",
-        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
         "shape": "polygon",
         "points": [
           [
@@ -438,7 +742,7 @@
         "color": "#ffcc00",
         "limits": "FL550 / WATER",
         "activity": "See CAAS AIP / current NOTAM",
-        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "desc": "CAAS ENR 5.1 review geometry. Planning only; verify current AIP and NOTAM.",
         "shape": "polygon",
         "points": [
           [
@@ -459,6 +763,14 @@
           ]
         ]
       }
-    ]
-  }
+    ],
+    "approximateAirspace": [
+      "WSR6"
+    ],
+    "enr51RecordsComplete": true
+  },
+  "approximateAirspace": [
+    "WSR6"
+  ],
+  "enr51RecordsComplete": true
 }

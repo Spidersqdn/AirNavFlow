@@ -103,18 +103,23 @@ packs = [
     *EXTERNAL_PACKS,
 ]
 sg_db = json.loads((Path(root) / 'data/packs/SG/database.review.json').read_text(encoding='utf-8'))
-sg_ap = [[a[0], a[2], a[4], a[5], a[6], [['SOURCE', 'CAAS'], ['AIRSPACE', 'PARTIAL 17/20; VERIFY AIP']]] for a in sg_db['airports']['airports']]
+sg_ap = [[a[0], a[2], a[4], a[5], a[6], [['SOURCE', 'CAAS'], ['AIRSPACE', '20/20 ENR5.1; WSR6 APPROX']]] for a in sg_db['airports']['airports']]
 sg_as = []
 for zone in sg_db['airspace']['airspace']:
-    head = [zone['type'], zone['id'], zone['limits']]
+    approximate = zone.get('geometryApproximate') is True
+    head = [zone['type'], zone['id'] + ('~' if approximate else ''), zone['limits'] + (' APPROX' if approximate else '')]
     if zone['shape'] == 'circle':
         sg_as.append(head + ['C', [zone['lat'], zone['lng'], zone['radiusNM']]])
+    elif zone['shape'] == 'sector':
+        sg_as.append(head + ['S', [zone['lat'], zone['lng'], zone['radiusNM'], zone['startBearing'], zone['endBearing']]])
     else:
+        assert 3 <= len(zone['points']) <= 64, zone['id']
         sg_as.append(head + ['P', [value for point in zone['points'] for value in point]])
-assert len(sg_ap) == 2 and len(sg_as) == 17 and len(sg_db['omittedAirspace']) == 3
-sg_payload = {'v': sg_db['effectiveDate'], 'ap': sg_ap, 'as': sg_as, 'notForNavigation': True, 'airspaceComplete': False, 'omittedAirspace': sg_db['omittedAirspace']}
+assert len(sg_ap) == 2 and len(sg_as) == 20 and not sg_db['omittedAirspace']
+assert sg_db['approximateAirspace'] == ['WSR6']
+sg_payload = {'v': sg_db['effectiveDate'], 'ap': sg_ap, 'as': sg_as, 'notForNavigation': True, 'airspaceComplete': False, 'enr51RecordsComplete': True, 'approximateAirspace': sg_db['approximateAirspace'], 'omittedAirspace': []}
 (garmin_dir / 'SG.json').write_text(json.dumps(sg_payload, separators=(',', ':')), encoding='utf-8')
-packs.append({'code': 'SG', 'name': 'Singapore PARTIAL', 'url': f'{ANF_BASE}/SG.json', 'lat': 1.35, 'lon': 103.82})
+packs.append({'code': 'SG', 'name': 'Singapore REVIEW', 'url': f'{ANF_BASE}/SG.json', 'lat': 1.35, 'lon': 103.82})
 index_dst = garmin_dir / "index.json"
 index_payload = {"v": today, "packs": packs}
 index_dst.write_text(json.dumps(index_payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

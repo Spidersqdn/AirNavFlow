@@ -2159,7 +2159,7 @@ function syncPackGlobals(code){
 function renderActivePackVersion(){
   const el=document.getElementById('activePackVersion');
   if(!el)return;
-  el.textContent=packCode==='TH'?TH_PACK_VERSION:packCode==='SG'?'ANF-Singapore • PARTIAL ENR 5.1 (17/20); WSP24 / WSR6 / WSD4 NOT DISPLAYED • ENROUTE PDF ONLY • VERIFY AIP / NOTAM':
+  el.textContent=packCode==='TH'?TH_PACK_VERSION:packCode==='SG'?'ANF-Singapore • ENR 5.1 REVIEW • UPDATE DATABASE • VERIFY AIP / NOTAM':
     packName(packCode)+(packMapsOnly(packCode)?(packReferenceUrl(packCode)?' • MAP/TERRAIN + GEOGRAPHIC REFERENCE — AIP NOT INCLUDED':' • MAP/TERRAIN ONLY — AIP NOT INCLUDED'):localPack?' • IMPORTED DATA — VERIFY AIP / NOTAM':' • REVIEW DATA — VERIFY AIP / NOTAM');
 }
 
@@ -3168,6 +3168,7 @@ function sectorPoints(a){
 }
 function drawPackAirspace(a){
   var opts={color:a.color,weight:2,fillColor:a.color,fillOpacity:.18};
+  if(a.geometryApproximate===true){opts.dashArray='7 5';opts.fillOpacity=.08;}
   var layer=null;
   if(a.shape==='circle') layer=L.circle([a.lat,a.lng],Object.assign({},opts,{radius:a.radiusNM*1852}));
   else if(a.shape==='polygon') layer=L.polygon(a.points,opts);
@@ -13000,6 +13001,12 @@ async function refreshCountryLayers(){
     packs[j]?.[1]?.value?[]:loadCivilAirportReference(code).catch(err=>{console.warn('Civil airport reference',err);return [];})
   ));
   if(ticket!==packRefresh)return;
+  if(packCode==='SG'){
+    const sgIndex=visiblePackCodes.indexOf('SG');
+    const sgZones=packs[sgIndex]?.[2]?.value?.airspace;
+    const version=document.getElementById('activePackVersion');
+    if(version)version.textContent='ANF-Singapore • ENR 5.1 '+(sgZones?.length||0)+'/20'+(sgZones?.some(a=>a.id==='WSR6'&&a.geometryApproximate===true)?' • WSR6 APPROX (DASHED)':' • UPDATE DATABASE')+' • ENROUTE PDF ONLY • VERIFY AIP / NOTAM';
+  }
   for(const group of [aptLayer,provLayer,prohibLayer,restrictLayer,dangerLayer,traLayer,lightRptLayer,heliRptLayer])group.clearLayers();
   visibleAirports.length=aptMarkers.length=0;
   APX={};AD_INFO={};RWY_INFO={};
