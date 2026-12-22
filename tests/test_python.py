@@ -73,6 +73,7 @@ class TestPythonScripts(unittest.TestCase):
         gdir = os.path.join(ROOT, "data", "garmin")
         th_dst = os.path.join(gdir, "TH.json")
         idx_dst = os.path.join(gdir, "index.json")
+        sg_dst = os.path.join(gdir, "SG.json")
         existed = os.path.exists(dst)
         gdir_existed = os.path.exists(gdir)
         try:
@@ -100,13 +101,20 @@ class TestPythonScripts(unittest.TestCase):
             codes = [p["code"] for p in idx["packs"]]
             self.assertIn("TH", codes)
             self.assertIn("MY", codes)
+            self.assertIn("SG", codes)
+            with open(sg_dst, encoding="utf-8") as fh:
+                sg = json.load(fh)
+            self.assertEqual({a[0] for a in sg["ap"]}, {"WSSS", "WSSL"})
+            self.assertEqual(len(sg["as"]), 17)
+            self.assertFalse(sg["airspaceComplete"])
+            self.assertEqual(set(sg["omittedAirspace"]), {"WSP24", "WSR6", "WSD4"})
             for p in idx["packs"]:
                 self.assertTrue(p["url"].startswith("https://"))
                 self.assertTrue(p["name"])
         finally:
             if not existed and os.path.exists(dst):
                 os.remove(dst)
-            for f in (th_dst, idx_dst):
+            for f in (th_dst, idx_dst, sg_dst):
                 if not gdir_existed and os.path.exists(f):
                     os.remove(f)
             if not gdir_existed and os.path.isdir(gdir):

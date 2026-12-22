@@ -7,6 +7,7 @@ import Toybox.WatchUi;
 
 const ANF_INDEX_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin/index.json";
 const ANF_TH_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin/TH.json";
+const ANF_SG_URL = "https://spidersqdn.github.io/AirNavFlow/data/garmin/SG.json";
 const ANF_DB_PACKS_BASE = "https://spidersqdn.github.io/DataBase/AirNavFlow/packs/";
 
 function anfDefaultPacks() as Array<Dictionary> {
@@ -24,6 +25,13 @@ function anfDefaultPacks() as Array<Dictionary> {
             "url" => ANF_DB_PACKS_BASE + "MY/garmin.json",
             "lat" => 3.14,
             "lon" => 101.69
+        },
+        {
+            "code" => "SG",
+            "name" => "Singapore PARTIAL",
+            "url" => ANF_SG_URL,
+            "lat" => 1.35,
+            "lon" => 103.82
         }
     ];
 }
@@ -60,6 +68,7 @@ function anfPackUrlForCode(packs as Array, code as String) as String {
         return p["url"] as String;
     }
     if (code.equals("TH")) { return ANF_TH_URL; }
+    if (code.equals("SG")) { return ANF_SG_URL; }
     return ANF_DB_PACKS_BASE + code + "/garmin.json";
 }
 

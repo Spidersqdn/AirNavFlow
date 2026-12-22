@@ -1,0 +1,464 @@
+{
+  "code": "SG",
+  "name": "ANF-Singapore",
+  "effectiveDate": "2026-10-29",
+  "publicationDate": "2026-12-10",
+  "source": "CAAS AIM-SG",
+  "sourceUrl": "https://aim-sg.caas.gov.sg/aim-content/uploads/aip/10-DEC-2026/AIP-2/2026-10-29-000000/html/index-en-GB.html",
+  "releaseReady": false,
+  "notForNavigation": true,
+  "omittedAirspace": [
+    "WSP24",
+    "WSR6",
+    "WSD4"
+  ],
+  "provinces": {
+    "type": "FeatureCollection",
+    "features": []
+  },
+  "airports": {
+    "airports": [
+      [
+        "WSSS",
+        "SIN",
+        "Singapore Changi",
+        "Singapore",
+        1.3592111,
+        103.989325,
+        22,
+        "CAAS AD 2.2"
+      ],
+      [
+        "WSSL",
+        "XSP",
+        "Seletar",
+        "Singapore",
+        1.4169556,
+        103.8676444,
+        46,
+        "CAAS AD 2.2"
+      ]
+    ]
+  },
+  "airspace": {
+    "airspace": [
+      {
+        "id": "WSP3",
+        "type": "P",
+        "color": "#ff1a1a",
+        "limits": "750 FT / GND",
+        "activity": "See CAAS AIP / current NOTAM",
+        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "shape": "circle",
+        "lat": 1.36,
+        "lng": 103.7961111,
+        "radiusNM": 0.8
+      },
+      {
+        "id": "WSR9",
+        "type": "R",
+        "color": "#ff944d",
+        "limits": "400 FT ALT / GND",
+        "activity": "See CAAS AIP / current NOTAM",
+        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "shape": "circle",
+        "lat": 1.2797222,
+        "lng": 103.8358333,
+        "radiusNM": 0.6
+      },
+      {
+        "id": "WSR10",
+        "type": "R",
+        "color": "#ff944d",
+        "limits": "5500 FT ALT / GND",
+        "activity": "See CAAS AIP / current NOTAM",
+        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "shape": "circle",
+        "lat": 1.36,
+        "lng": 103.68195,
+        "radiusNM": 6
+      },
+      {
+        "id": "WSR16",
+        "type": "R",
+        "color": "#ff944d",
+        "limits": "400 FT ALT / GND",
+        "activity": "See CAAS AIP / current NOTAM",
+        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "shape": "circle",
+        "lat": 1.3216667,
+        "lng": 103.8458333,
+        "radiusNM": 0.5
+      },
+      {
+        "id": "WSR38",
+        "type": "R",
+        "color": "#ff944d",
+        "limits": "10000 FT ALT / GND",
+        "activity": "See CAAS AIP / current NOTAM",
+        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "shape": "circle",
+        "lat": 1.3019444,
+        "lng": 103.8419444,
+        "radiusNM": 1
+      },
+      {
+        "id": "WSD11",
+        "type": "D",
+        "color": "#ffcc00",
+        "limits": "1300 FT ALT / GND",
+        "activity": "See CAAS AIP / current NOTAM",
+        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "shape": "polygon",
+        "points": [
+          [
+            1.4305556,
+            103.6733333
+          ],
+          [
+            1.3925,
+            103.6511111
+          ],
+          [
+            1.3841667,
+            103.6525
+          ],
+          [
+            1.3494444,
+            103.6330556
+          ],
+          [
+            1.3258333,
+            103.6691667
+          ],
+          [
+            1.3616667,
+            103.6844444
+          ],
+          [
+            1.3791667,
+            103.6844444
+          ],
+          [
+            1.4111111,
+            103.69
+          ]
+        ]
+      },
+      {
+        "id": "WSD11A",
+        "type": "D",
+        "color": "#ffcc00",
+        "limits": "FL125 / GND",
+        "activity": "See CAAS AIP / current NOTAM",
+        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "shape": "polygon",
+        "points": [
+          [
+            1.4305556,
+            103.6733333
+          ],
+          [
+            1.3925,
+            103.6511111
+          ],
+          [
+            1.3841667,
+            103.6525
+          ],
+          [
+            1.3777778,
+            103.6711111
+          ],
+          [
+            1.3791667,
+            103.6844444
+          ],
+          [
+            1.4111111,
+            103.69
+          ]
+        ]
+      },
+      {
+        "id": "WSD11B",
+        "type": "D",
+        "color": "#ffcc00",
+        "limits": "FL125 / GND",
+        "activity": "See CAAS AIP / current NOTAM",
+        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "shape": "polygon",
+        "points": [
+          [
+            1.3841667,
+            103.6525
+          ],
+          [
+            1.3777778,
+            103.6711111
+          ],
+          [
+            1.3791667,
+            103.6844444
+          ],
+          [
+            1.3616667,
+            103.6844444
+          ],
+          [
+            1.3258333,
+            103.6691667
+          ],
+          [
+            1.3494444,
+            103.6330556
+          ]
+        ]
+      },
+      {
+        "id": "WSD13",
+        "type": "D",
+        "color": "#ffcc00",
+        "limits": "FL550 / WATER",
+        "activity": "See CAAS AIP / current NOTAM",
+        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "shape": "polygon",
+        "points": [
+          [
+            2,
+            104.6
+          ],
+          [
+            2,
+            104.9166667
+          ],
+          [
+            2.5,
+            104.9166667
+          ],
+          [
+            2.5,
+            104.6
+          ]
+        ]
+      },
+      {
+        "id": "WSD14",
+        "type": "D",
+        "color": "#ffcc00",
+        "limits": "FL550 / WATER",
+        "activity": "See CAAS AIP / current NOTAM",
+        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "shape": "polygon",
+        "points": [
+          [
+            1.5,
+            104.6
+          ],
+          [
+            1.5,
+            104.9166667
+          ],
+          [
+            2,
+            104.9166667
+          ],
+          [
+            2,
+            104.6
+          ]
+        ]
+      },
+      {
+        "id": "WSD15",
+        "type": "D",
+        "color": "#ffcc00",
+        "limits": "FL550 / WATER",
+        "activity": "See CAAS AIP / current NOTAM",
+        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "shape": "polygon",
+        "points": [
+          [
+            1.5,
+            104.9166667
+          ],
+          [
+            1.5,
+            105.5
+          ],
+          [
+            2,
+            105.5
+          ],
+          [
+            2,
+            104.9166667
+          ]
+        ]
+      },
+      {
+        "id": "WSD20",
+        "type": "D",
+        "color": "#ffcc00",
+        "limits": "2000 FT ALT / WATER",
+        "activity": "See CAAS AIP / current NOTAM",
+        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "shape": "polygon",
+        "points": [
+          [
+            2.5,
+            104.6
+          ],
+          [
+            2.5,
+            104.9166667
+          ],
+          [
+            3,
+            104.9166667
+          ],
+          [
+            3,
+            104.6
+          ]
+        ]
+      },
+      {
+        "id": "WSD34",
+        "type": "D",
+        "color": "#ffcc00",
+        "limits": "500 FT ALT / GND",
+        "activity": "See CAAS AIP / current NOTAM",
+        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "shape": "polygon",
+        "points": [
+          [
+            1.4025,
+            104.0355556
+          ],
+          [
+            1.4083333,
+            104.0611111
+          ],
+          [
+            1.4041667,
+            104.0591667
+          ],
+          [
+            1.3969444,
+            104.0444444
+          ],
+          [
+            1.3975,
+            104.0333333
+          ]
+        ]
+      },
+      {
+        "id": "WSD35",
+        "type": "D",
+        "color": "#ffcc00",
+        "limits": "900 FT ALT / GND",
+        "activity": "See CAAS AIP / current NOTAM",
+        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "shape": "polygon",
+        "points": [
+          [
+            1.3983333,
+            103.8094444
+          ],
+          [
+            1.3958333,
+            103.8113889
+          ],
+          [
+            1.3833333,
+            103.8083333
+          ],
+          [
+            1.3688889,
+            103.7941667
+          ],
+          [
+            1.3761111,
+            103.7858333
+          ],
+          [
+            1.3852778,
+            103.7794444
+          ],
+          [
+            1.3969444,
+            103.7986111
+          ]
+        ]
+      },
+      {
+        "id": "WSD36",
+        "type": "D",
+        "color": "#ffcc00",
+        "limits": "750 FT ALT / GND",
+        "activity": "See CAAS AIP / current NOTAM",
+        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "shape": "circle",
+        "lat": 1.4111111,
+        "lng": 103.8088889,
+        "radiusNM": 0.1
+      },
+      {
+        "id": "WSD44",
+        "type": "D",
+        "color": "#ffcc00",
+        "limits": "FL550 / WATER",
+        "activity": "See CAAS AIP / current NOTAM",
+        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "shape": "polygon",
+        "points": [
+          [
+            2,
+            104.9166667
+          ],
+          [
+            2,
+            105.2083333
+          ],
+          [
+            2.5,
+            105.2083333
+          ],
+          [
+            2.5,
+            104.9166667
+          ]
+        ]
+      },
+      {
+        "id": "WSD45",
+        "type": "D",
+        "color": "#ffcc00",
+        "limits": "FL550 / WATER",
+        "activity": "See CAAS AIP / current NOTAM",
+        "desc": "PARTIAL ENR 5.1: 17/20 areas; 3 complex areas not displayed. Check official AIP and NOTAM.",
+        "shape": "polygon",
+        "points": [
+          [
+            2,
+            105.2083333
+          ],
+          [
+            2,
+            105.5
+          ],
+          [
+            2.5,
+            105.5
+          ],
+          [
+            2.5,
+            105.2083333
+          ]
+        ]
+      }
+    ]
+  }
+}

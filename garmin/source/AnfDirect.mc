@@ -178,6 +178,7 @@ function anfIcaoPrefixes(v) as Array<String> {
     }
     if (out.size() > 0) { return out; }
     if (v.mPackCode.equals("MY")) { return ["WM", "WB"]; }
+    if (v.mPackCode.equals("SG")) { return ["WS"]; }
     if (v.mPackCode.equals("VN")) { return ["VV"]; }
     if (v.mPackCode.equals("MM")) { return ["VY"]; }
     if (v.mPackCode.equals("LA")) { return ["VL"]; }

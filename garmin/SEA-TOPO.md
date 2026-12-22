@@ -33,3 +33,7 @@ python tools/garmin_sea.py
 - Mapzen Terrain Tiles (Terrarium, zoom 7), https://registry.opendata.aws/terrain-tiles/
   and https://github.com/tilezen/joerd/blob/master/docs/attribution.md
 - Original cover data © ESA WorldCover project 2021, processed for this map, https://creativecommons.org/licenses/by/4.0/
+
+## Singapore
+
+The regional trial includes Singapore overview TOPO. The SG sync catalogue is labelled Singapore PARTIAL: two civil airports and 17/20 ENR 5.1 areas. WSP24, WSR6 and WSD4 are omitted pending geometry review. Verify the current CAAS AIP and NOTAM; never use for navigation.
