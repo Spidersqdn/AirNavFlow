@@ -31,6 +31,8 @@ class AnfUsbMap extends WatchUi.MapView {
     var mStarted = 0;
     var mPending = true;
     var mChecking = false;
+    // Firmware can report PREVIEW before it dispatches the BACK that ended browse.
+    var mBrowsing = false;
     var mManual = false;
 
     function initialize(lat, lon, rangeNm, manual) {
@@ -81,10 +83,24 @@ class AnfUsbMap extends WatchUi.MapView {
         anfMapStage("BROWSE");
         try {
             setMapMode(WatchUi.MAP_MODE_BROWSE);
+            mBrowsing = true;
             mChecking = true;
             WatchUi.requestUpdate();
         } catch (ex) {
             if (WatchUi has :showToast) { WatchUi.showToast("MAP BROWSE ERR", {}); }
+        }
+    }
+
+    function returnToPreview() as Void {
+        mPending = false;
+        mChecking = false;
+        try {
+            setMapMode(WatchUi.MAP_MODE_PREVIEW);
+            mBrowsing = false;
+            anfMapStage(null);
+            WatchUi.requestUpdate();
+        } catch (ex) {
+            if (WatchUi has :showToast) { WatchUi.showToast("MAP PREVIEW ERR", {}); }
         }
     }
 
@@ -137,7 +153,7 @@ class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onKeyPressed(evt) as Boolean {
-        if ((!mMap.mReady || mMap.mChecking) &&
+        if (!mMap.mReady &&
             (evt.getKey() == WatchUi.KEY_ESC || evt.getKey() == WatchUi.KEY_LAP)) {
             return onBack();
         }
@@ -145,22 +161,19 @@ class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onBack() as Boolean {
-        // Avoid querying an unresponsive native renderer during startup.
-        if (!mMap.mReady || mMap.mChecking) {
+        // Cancel a stalled initial load without querying the renderer.
+        if (!mMap.mReady) {
             mFlight.closeUsbMap(mMap);
             return true;
         }
-        if (BM_ON) {
-            // Some watches deliver both a behavior and a raw key for one press.
-            var now = System.getTimer();
-            if (mLastBack != null && now - mLastBack >= 0 && now - mLastBack < 120) { return true; }
-            mLastBack = now;
-            // Read the native state: firmware may have already left browse mode.
-            if (mMap.getMapMode() == WatchUi.MAP_MODE_BROWSE) {
-                mMap.setMapMode(WatchUi.MAP_MODE_PREVIEW);
-                WatchUi.requestUpdate();
-                return true;
-            }
+        var now = System.getTimer();
+        if (mLastBack != null && now - mLastBack >= 0 && now - mLastBack < 250) { return true; }
+        mLastBack = now;
+        // Consume the press even if Garmin already hid its tools. Also cover
+        // native touch browse that did not start through our START handler.
+        if (mMap.mBrowsing || mMap.mChecking || mMap.getMapMode() == WatchUi.MAP_MODE_BROWSE) {
+            mMap.returnToPreview();
+            return true;
         }
         // Consume a duplicate raw BACK delivered to the newly revealed MAP.
         mFlight.closeUsbMap(mMap);
