@@ -54,7 +54,13 @@ class AnfView extends WatchUi.View {
     private var mUsbQueuedAt = 0;
     var mNativeBackMs = null;
     var mIqMap = null;
-    private var mMapFailed = false;
+    var mMapFailed = false;
+    var failIqMap = false;
+    private var mIqQueued = false;
+    private var mIqFrame = false;
+    private var mIqBootAt = 0;
+    private var mIqClosePending = false;
+    private var mIqCloseFailed = false;
     var mTimer = null;
     var mBlink = true;  // own-ship dot on MAP
     var mRange = 2;     // index in RANGES
@@ -90,6 +96,12 @@ class AnfView extends WatchUi.View {
         mBattShowUntil = System.getTimer() + 5000;
         var b = System.getSystemStats().battery;
         if (b != null) { mBattStep = b.toNumber() / 10; }
+        if (!BM_ON) {
+            mMapFailed = anfIqRecovery();
+            mIqQueued = !mMapFailed;
+            mIqBootAt = System.getTimer();
+            if (mMapFailed) { mStatus = "MAP RECOVERY: hold UP"; }
+        }
         mTimer = new Timer.Timer();
         mTimer.start(method(:onTick), 1000, true);   // FLIGHT TIME ticks even without new GPS fixes
     }
@@ -121,7 +133,7 @@ class AnfView extends WatchUi.View {
                 } else { map.afterFrame(); }
             }
         }
-        if (mIqMap != null) { mIqMap.refresh(); }
+        if (!BM_ON) { tickIqMap(); }
         mBlink = !mBlink;
         var now = System.getTimer();
         var b = System.getSystemStats().battery;
@@ -614,29 +626,81 @@ class AnfView extends WatchUi.View {
 
     // ---------- buttons ----------
     function activePage() as WatchUi.View {
-        if (!BM_ON && mMode == 0 && !mMapFailed && (WatchUi has :MapView)) {
-            if (mIqMap == null) {
-                try {
-                    mIqMap = new AnfIqMap(self);
-                } catch (ex) {
-                    mMapFailed = true;
-                    mStatus = "MAP INIT ERR";
-                    System.println(ex.toString());
-                    return self;
-                }
-            }
-            return mIqMap;
-        }
+        if (!BM_ON && mMode == 0 && mIqMap != null) { return mIqMap; }
         return self;
     }
 
     function changePage(previous as WatchUi.View) as Void {
-        var next = activePage();
-        if (next != previous) {
-            if (mMode != 0) { mIqMap = null; }
-            WatchUi.switchToView(next, new AnfDelegate(self), WatchUi.SLIDE_IMMEDIATE);
-        } else {
+        if (!BM_ON) {
+            if (mMode != 0) {
+                mIqQueued = false;
+                if (mIqMap != null) {
+                    closeIqMap(false);
+                }
+            } else if (mIqMap == null && !mMapFailed) {
+                mIqQueued = true;
+                mIqBootAt = System.getTimer();
+            }
             WatchUi.requestUpdate();
+            return;
+        }
+        WatchUi.requestUpdate();
+    }
+
+    function closeIqMap(failed as Boolean) as Void {
+        if (mIqMap == null) { return; }
+        var map = mIqMap;
+        var top = WatchUi.getCurrentView()[0];
+        if (top != map && top != self) {
+            mIqClosePending = true;
+            mIqCloseFailed = failed;
+            return;
+        }
+        mIqClosePending = false;
+        mIqMap = null;
+        failIqMap = false;
+        mMapFailed = failed;
+        mIqQueued = false;
+        mNativeBackMs = System.getTimer();
+        if (top == map) {
+            WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+        }
+        if (!failed) { anfIqCheckpoint(null); }
+        if (failed) {
+            mStatus = "MAP RECOVERY: hold UP";
+            if (WatchUi has :showToast) { WatchUi.showToast("MAP RECOVERY", {}); }
+        }
+    }
+
+    private function tickIqMap() as Void {
+        // On older API levels keep a working flight view rather than push when
+        // it is impossible to verify that a modal/menu has closed.
+        if (!(WatchUi has :getCurrentView) || !(WatchUi has :MapView)) { return; }
+        var top = WatchUi.getCurrentView()[0];
+        if (mIqMap != null && mIqClosePending) {
+            closeIqMap(mIqCloseFailed);
+            return;
+        }
+        if (mIqMap != null && top == mIqMap) {
+            if (mMode != 0) { closeIqMap(false); }
+            else if (failIqMap || mIqMap.timedOut()) { closeIqMap(true); }
+            else { mIqMap.refresh(); }
+            return;
+        }
+        if (mIqMap != null || !mIqQueued || !mIqFrame || mMode != 0 || top != self ||
+            System.getTimer() - mIqBootAt < 2000) { return; }
+        mIqQueued = false;
+        try {
+            anfIqCheckpoint("INIT");
+            var map = new AnfIqMap(self);
+            mIqMap = map;
+            anfIqCheckpoint("PUSH");
+            WatchUi.pushView(map, new AnfDelegate(self), WatchUi.SLIDE_IMMEDIATE);
+        } catch (ex) {
+            mIqMap = null;
+            mMapFailed = true;
+            mStatus = "MAP RECOVERY: hold UP";
+            System.println(ex.toString());
         }
     }
 
@@ -646,9 +710,15 @@ class AnfView extends WatchUi.View {
     }
 
     function openGarminMap() as Void {
-        if (!BM_ON && mIqMap != null) {
+        if (!BM_ON) {
             WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
-            mIqMap.beginBrowse();
+            if (mIqMap != null) {
+                mIqMap.beginBrowse();
+            } else {
+                mMapFailed = false;
+                mIqQueued = true;
+                mIqBootAt = System.getTimer();
+            }
             return;
         }
         // Return to the flight view first. Do not replace a Menu2 with a native map.
@@ -935,6 +1005,7 @@ class AnfView extends WatchUi.View {
         }
         if (mMode == 0 || mMode == 3 || mMode == 4) { drawAlerts(dc); }
         gPaper = false; // Black-background views must not inherit the TOPO palette.
+        if (!BM_ON && mMode == 0) { mIqFrame = true; }
     }
 
     function drawNorth(dc, cx, scy) {

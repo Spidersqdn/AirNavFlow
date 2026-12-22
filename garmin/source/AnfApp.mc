@@ -499,12 +499,14 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             mMapBackMs = now;
             return true;
         }
-        if (!BM_ON && mV.mIqMap != null && mV.mIqMap.endBrowse()) {
+        if (!BM_ON && mV.mIqMap != null) {
+            if (mMapBackMs != null && now - mMapBackMs >= 0 && now - mMapBackMs < 120) { return true; }
+            if (!mV.mIqMap.endBrowse()) { mV.closeIqMap(false); }
             mBackPressed = false;
             mMapBackMs = now;
             return true;
         }
-        if (BM_ON && mV.mNativeBackMs != null) {
+        if (mV.mNativeBackMs != null) {
             var elapsed = now - mV.mNativeBackMs;
             if (!mBackPressed && elapsed >= 0 && elapsed < 200) { return true; }
             mV.mNativeBackMs = null;
