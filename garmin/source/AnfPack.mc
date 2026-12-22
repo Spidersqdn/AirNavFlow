@@ -21,25 +21,11 @@ function anfDefaultPacks() as Array<Dictionary> {
             "lon" => 100.50
         },
         {
-            "code" => "MY",
-            "name" => "Malaysia",
-            "url" => ANF_DB_PACKS_BASE + "MY/garmin.json",
-            "lat" => 3.14,
-            "lon" => 101.69
-        },
-        {
             "code" => "MS",
             "name" => "Malaysia & Singapore",
             "url" => ANF_MS_URL,
             "lat" => 3.14,
             "lon" => 101.69
-        },
-        {
-            "code" => "SG",
-            "name" => "Singapore",
-            "url" => ANF_SG_URL,
-            "lat" => 1.35,
-            "lon" => 103.82
         }
     ];
 }
@@ -53,6 +39,12 @@ function anfLoadPacks() as Array<Dictionary> {
                 if (!(item instanceof Dictionary) || !(item["code"] instanceof String) ||
                     !(item["url"] instanceof String) || item["code"].length() < 2 ||
                     item["url"].length() == 0) { return anfDefaultPacks(); }
+            }
+            if (anfFindPack(stored, "MS") == null) {
+                var defaults = anfDefaultPacks();
+                for (var j = 0; j < defaults.size(); j++) {
+                    if (defaults[j]["code"].equals("MS")) { stored.add(defaults[j]); }
+                }
             }
             return stored as Array<Dictionary>;
         }
@@ -98,7 +90,7 @@ function anfPackMenu(v as AnfView, slot as Number) as Void {
         var code = p["code"] as String;
         var name = anfPackName(p, code);
         if (code.equals(other)) { continue; }
-        if (other.equals("MS") && (code.equals("MY") || code.equals("SG"))) { continue; }
+        if (code.equals("MY") || code.equals("SG")) { continue; }
         var sub = code.equals(active) ? (code + " · ACTIVE") : code;
         m.addItem(new WatchUi.MenuItem(name, sub, i, {}));
     }

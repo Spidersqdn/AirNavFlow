@@ -123,6 +123,7 @@ class AnfUsbSync {
     // Route updates can resend the phone's default pack. Only handle changes.
     function settingChanged(selection) as Void {
         if (selection.equals(mSetting) || selection.length() < 2 || selection.length() > 4) { return; }
+        if (selection.equals("MY") || selection.equals("SG")) { selection = "MS"; }
         if (selection.equals(code(0)) || selection.equals(code(1))) { mSetting = selection; return; }
         start(0, selection);
     }
@@ -136,9 +137,8 @@ class AnfUsbSync {
     function start(index, selection) as Void {
         if (mBusy) { notifyUser("SYNC IN PROGRESS"); return; }
         if (selection.equals(code(1 - index))) { notifyUser("ALREADY LOADED"); return; }
-        if (code(1 - index).equals("MS") && (selection.equals("MY") || selection.equals("SG"))) {
-            notifyUser("IN COMBINED PACK"); return;
-        }
+        if (selection.equals("MY") || selection.equals("SG")) { selection = "MS"; }
+        if (selection.equals(code(1 - index))) { notifyUser("ALREADY LOADED"); return; }
         mBusy = true;
         mIndex = index;
         mCountry = selection;

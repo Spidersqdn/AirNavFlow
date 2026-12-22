@@ -954,7 +954,7 @@ test('four countries offer map and terrain only; no Thai database or ENROUTE fal
   // fetchPackData is async, so extract its complete source between neighboring functions.
   const dbSource=APP_JS.slice(APP_JS.indexOf('async function fetchPackData('),APP_JS.indexOf('async function storedPackResponse('));
   vm.runInNewContext(config+'\n'+helpers.filter(n=>n!=='fetchPackData').map(n=>extractFunction(APP_JS,n)).join('\n')+'\n'+dbSource+'\nthis.codes=BUILTIN_PACK_CODES',ctx);
-  assert.deepEqual(Array.from(ctx.codes),['TH','MY','MM','LA','KH','VN','MS','SG']);
+  assert.deepEqual(Array.from(ctx.codes),['TH','MM','LA','KH','VN','MS']);
   for(const code of ['MM','LA','KH','VN']){
     assert.equal(await ctx.mapSrc(code+'.pmtiles',code),'https://spidersqdn.github.io/MapData/'+code+'.pmtiles');
     assert.equal(await ctx.mapSrc(code+'-terrain.pmtiles',code),'https://spidersqdn.github.io/TerrainData/'+code+'-terrain.pmtiles');
@@ -1161,4 +1161,14 @@ test('civil airport references are separate from the AIP dataset', async () => {
   assert.doesNotMatch(calls[0][1].icon.html,/REF/);
   assert.match(calls[0][2],/NOT FOR NAVIGATION/);
   assert.doesNotMatch(extractFunction(APP_JS,'drawCivilAirportReference'),/APX|visibleAirports|drawPackAirport/);
+});
+
+test('legacy Malaysia and Singapore selections migrate to combined MS without merging unrelated packs', () => {
+  const config=APP_JS.slice(APP_JS.indexOf('const ANF_SITE='),APP_JS.indexOf('function packName('));
+  const ctx={localStorage:{getItem:()=>JSON.stringify({codes:['MY','SG','TH','ZZ'],active:'SG',visible:['MY','SG','TH']})}};
+  vm.runInNewContext(config+'\nthis.result={packCodes,packCode,visiblePackCodes}',ctx);
+  assert.equal(ctx.result.packCode,'MS');
+  assert.equal(ctx.result.packCodes.includes('MY'),false);
+  assert.equal(ctx.result.packCodes.includes('SG'),false);
+  assert.deepEqual(Array.from(ctx.result.visiblePackCodes).sort(),['MS','TH']);
 });
