@@ -51,6 +51,7 @@ class AnfView extends WatchUi.View {
     var mHsiDataPage = false;
     var mUsbMap = null;
     var mUsbQueued = false;
+    private var mUsbQueuedAt = 0;
     var mNativeBackMs = null;
     var mIqMap = null;
     private var mMapFailed = false;
@@ -97,16 +98,26 @@ class AnfView extends WatchUi.View {
         if (!mResumeAsked) { mResumeAsked = true; askResume(); }
         mTrk.tick();
         if (mUsbQueued) {
-            mUsbQueued = false;
-            if (mMode == 0 && (!(WatchUi has :getCurrentView) || WatchUi.getCurrentView()[0] == self)) {
+            // Menu2 may still own the screen on the first tick after pop.
+            if (mMode != 0 || System.getTimer() - mUsbQueuedAt >= 3000) {
+                mUsbQueued = false;
+                if (mMode == 0 && (WatchUi has :showToast)) { WatchUi.showToast("MAP OPEN TIMEOUT", {}); }
+            } else if (!(WatchUi has :getCurrentView) || WatchUi.getCurrentView()[0] == self) {
+                mUsbQueued = false;
                 pushGarminMap();
             }
         } else if (mUsbMap != null) {
             var map = mUsbMap;
             if (!(WatchUi has :getCurrentView) || WatchUi.getCurrentView()[0] == map) {
                 if (map.timedOut()) {
-                    closeUsbMap(map);
-                    if (WatchUi has :showToast) { WatchUi.showToast("MAP TIMEOUT", {}); }
+                    // A failed browse transition can reuse the working preview.
+                    if (map.mReady && map.mChecking) {
+                        map.returnToPreview();
+                        if (WatchUi has :showToast) { WatchUi.showToast("PAN TIMEOUT", {}); }
+                    } else {
+                        closeUsbMap(map);
+                        if (WatchUi has :showToast) { WatchUi.showToast("MAP TIMEOUT", {}); }
+                    }
                 } else { map.afterFrame(); }
             }
         }
@@ -642,6 +653,8 @@ class AnfView extends WatchUi.View {
         }
         // Return to the flight view first. Do not replace a Menu2 with a native map.
         exitTopoPan();
+        if (mUsbQueued || mUsbMap != null) { return; }
+        mUsbQueuedAt = System.getTimer();
         mUsbQueued = true;
         WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
     }
@@ -746,6 +759,7 @@ class AnfView extends WatchUi.View {
     }
 
     function movePage(dir) {
+        mUsbQueued = false;
         var previous = activePage();
         mPick = null;
         mTopoPanMode = false;
