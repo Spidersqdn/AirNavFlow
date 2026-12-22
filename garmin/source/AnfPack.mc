@@ -28,7 +28,7 @@ function anfDefaultPacks() as Array<Dictionary> {
         },
         {
             "code" => "SG",
-            "name" => "Singapore REVIEW",
+            "name" => "Singapore",
             "url" => ANF_SG_URL,
             "lat" => 1.35,
             "lon" => 103.82
@@ -72,6 +72,12 @@ function anfPackUrlForCode(packs as Array, code as String) as String {
     return ANF_DB_PACKS_BASE + code + "/garmin.json";
 }
 
+// Older watches may still have the previous Singapore title in packList.
+function anfPackName(pack as Dictionary, code as String) as String {
+    if (code.equals("SG")) { return "Singapore"; }
+    return pack["name"] instanceof String ? (pack["name"] as String) : code;
+}
+
 function anfPackMenu(v as AnfView, slot as Number) as Void {
     var packs = v.getPacks();
     var title = "SYNC DATA " + (slot + 1).toString();
@@ -81,7 +87,7 @@ function anfPackMenu(v as AnfView, slot as Number) as Void {
     for (var i = 0; i < packs.size(); i++) {
         var p = packs[i];
         var code = p["code"] as String;
-        var name = p["name"] instanceof String ? (p["name"] as String) : code;
+        var name = anfPackName(p, code);
         if (code.equals(other)) { continue; }
         var sub = code.equals(active) ? (code + " · ACTIVE") : code;
         m.addItem(new WatchUi.MenuItem(name, sub, i, {}));
@@ -172,7 +178,7 @@ class AnfPackDetailView extends WatchUi.View {
         dc.clear();
 
         var code = (mPack["code"] as String).toUpper();
-        var name = mPack["name"] instanceof String ? (mPack["name"] as String) : code;
+        var name = anfPackName(mPack, code);
         var current = mV.mUsbSync.code(mSlot);
         var isActive = code.equals(current);
 
@@ -200,7 +206,7 @@ class AnfPackDetailView extends WatchUi.View {
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
         dc.setColor(nc(0x888888), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, mH * 66 / 100, Graphics.FONT_XTINY, "Requires phone BT",
+        dc.drawText(cx, mH * 66 / 100, Graphics.FONT_XTINY, code.equals("SG") ? "NOT FOR NAVIGATION" : "Requires phone BT",
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
         // Bottom CONFIRM button pill

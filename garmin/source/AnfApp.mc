@@ -334,7 +334,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
 
     function onSelect() {
         // Request the raw key or tap so a tap cannot act as START on MAP.
-        if (!BM_ON && mV.mMode == 0) { return false; }
+        if (mV.mMode == 0 && !mV.isTopoPanning()) { return false; }
         if (mV.isTopoPanning()) { mV.cycleTopoPan(); return true; }
         if (mV.mMode == 1) { mV.openAirport(mV.mSel); return true; }
         if (mV.mMode == 2) { return true; }
@@ -443,13 +443,14 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return false;
     }
 
-    // Long-press screen on MAP (.iq): open AirNavFlow menu reliably
+    // A stationary hold uses the same menu as holding UP.
     function onHold(evt) as Boolean {
-        if (!BM_ON && mV.mMode == 0) {
-            anfMenu(mV);
-            return true;
-        }
-        return false;
+        if (mV.mMode != 0) { return false; }
+        mDragX = null;
+        mDragY = null;
+        if (mV.isTopoPanning()) { mV.setTopoDragging(false); }
+        anfDragMs = System.getTimer();
+        return onMenu();
     }
 
     function onSwipe(evt) {
@@ -555,16 +556,16 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Short-press UP / DOWN handled via BehaviorDelegate page callbacks so Hold UP (onMenu)
-    // is cleanly separated from short-press UP (zoom) by Garmin firmware.
+    // Page behaviors may originate from swipes. On MAP defer to raw keys
+    // and gestures so only KEY_UP / KEY_DOWN can change range.
     function onPreviousPage() as Boolean {
-        if (!BM_ON && mV.mMode == 0) { return false; }
+        if (mV.mMode == 0) { return false; }
         mV.step(-1);
         return true;
     }
 
     function onNextPage() as Boolean {
-        if (!BM_ON && mV.mMode == 0) { return false; }
+        if (mV.mMode == 0) { return false; }
         mV.step(1);
         return true;
     }
@@ -572,8 +573,12 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     // Handle physical MENU and BACK keys here so mapped swipes can reach onSwipe.
     function onKey(evt) {
         var key = evt.getKey();
-        if (!BM_ON && mV.mMode == 0) {
-            if (key == WatchUi.KEY_ENTER) { mV.movePage(1); return true; }
+        if (mV.mMode == 0) {
+            if (key == WatchUi.KEY_ENTER) {
+                if (mV.isTopoPanning()) { mV.cycleTopoPan(); }
+                else { mV.movePage(1); }
+                return true;
+            }
             if (key == WatchUi.KEY_UP) { mV.step(-1); return true; }
             if (key == WatchUi.KEY_DOWN) { mV.step(1); return true; }
         }
