@@ -49,6 +49,7 @@ class AnfView extends WatchUi.View {
     var mMode = 0;      // 0 MAP, 1 NEAREST, 2 INFO, 3 TRACK, 4 HSI
     var mTrk = null;
     var mHsiDataPage = false;
+    var mUsbMap = null;
     var mNativeBackMs = null;
     var mIqMap = null;
     private var mMapFailed = false;
@@ -94,6 +95,7 @@ class AnfView extends WatchUi.View {
     function onTick() as Void {
         if (!mResumeAsked) { mResumeAsked = true; askResume(); }
         mTrk.tick();
+        if (mUsbMap != null) { mUsbMap.afterFrame(); }
         if (mIqMap != null) { mIqMap.refresh(); }
         mBlink = !mBlink;
         var now = System.getTimer();
@@ -626,24 +628,27 @@ class AnfView extends WatchUi.View {
         }
         exitTopoPan();
         mBase = null;
-        var stage = "SUPPORT";
-        try {
-            if (WatchUi has :MapTrackView) {
-                stage = "INIT";
-                var nativeMap = new WatchUi.MapTrackView();
-                stage = "BROWSE";
-                nativeMap.setMapMode(WatchUi.MAP_MODE_BROWSE);
-                stage = "OPEN";
-                WatchUi.switchToView(nativeMap, new AnfGarminMapDelegate(self, nativeMap), WatchUi.SLIDE_IMMEDIATE);
-                return;
-            }
-        } catch (ex) {
-            System.println("GARMIN MAP " + stage + ": " + ex.toString());
+        if (!(WatchUi has :MapView)) {
+            if (WatchUi has :showToast) { WatchUi.showToast("MAP UNAVAILABLE", {}); }
+            return;
         }
-        // Never pop a second time on a failed transition.
-        mStatus = "MAP " + stage + " ERR";
-        if (WatchUi has :showToast) { WatchUi.showToast(mStatus, {}); }
-        WatchUi.requestUpdate();
+        var last = anfLastMapStage();
+        var manual = last instanceof String && last.equals("BROWSE");
+        try {
+            anfMapStage("INIT");
+            // With no GPS fix, use the last TOPO center if available or Thailand.
+            var lat = mLat != null ? mLat : 13.75;
+            var lon = mLon != null ? mLon : 100.50;
+            var nativeMap = new AnfUsbMap(lat, lon, RANGES[mRange], manual);
+            mUsbMap = nativeMap;
+            anfMapStage("PREVIEW");
+            WatchUi.switchToView(nativeMap, new AnfGarminMapDelegate(self, nativeMap), WatchUi.SLIDE_IMMEDIATE);
+        } catch (ex) {
+            mUsbMap = null;
+            mStatus = "MAP ERR";
+            if (WatchUi has :showToast) { WatchUi.showToast(anfMapLabel(), {}); }
+            System.println(ex.toString());
+        }
     }
 
     function isTopoPanned() as Boolean {
