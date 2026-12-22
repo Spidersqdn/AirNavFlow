@@ -28,7 +28,7 @@ function anfMapLabel() {
 // Only enter browse from the flight timer after a native preview has rendered.
 class AnfUsbMap extends WatchUi.MapView {
     var mReady = false;
-    var mShown = false;
+    var mStarted = 0;
     var mPending = true;
     var mChecking = false;
     var mManual = false;
@@ -36,6 +36,9 @@ class AnfUsbMap extends WatchUi.MapView {
     function initialize(lat, lon, rangeNm, manual) {
         MapView.initialize();
         mManual = manual;
+        mStarted = System.getTimer();
+        var screen = System.getDeviceSettings();
+        setScreenVisibleArea(0, 0, screen.screenWidth, screen.screenHeight);
         anfMapStage("BOUNDS");
         var dy = rangeNm / 60.0;
         var k = Math.cos(Math.toRadians(lat));
@@ -54,12 +57,18 @@ class AnfUsbMap extends WatchUi.MapView {
             :longitude => lon.toDouble(), :format => :degrees });
     }
 
-    function onShow() as Void { mShown = true; }
-    function onHide() as Void { mShown = false; }
+    // Leave the native onShow/onHide lifecycle intact.
+    function timedOut() as Boolean {
+        return (!mReady || mChecking) && System.getTimer() - mStarted >= 5000;
+    }
 
     function onUpdate(dc as Graphics.Dc) as Void {
+        if (!mReady) { anfMapStage("DRAW"); }
         MapView.onUpdate(dc);
-        mReady = true;
+        if (!mReady) {
+            mReady = true;
+            anfMapStage("FRAME");
+        }
         if (mChecking) {
             mChecking = false;
             anfMapStage(null);
@@ -68,6 +77,7 @@ class AnfUsbMap extends WatchUi.MapView {
 
     function startBrowse() as Void {
         mPending = false;
+        mStarted = System.getTimer();
         anfMapStage("BROWSE");
         try {
             setMapMode(WatchUi.MAP_MODE_BROWSE);
@@ -79,7 +89,7 @@ class AnfUsbMap extends WatchUi.MapView {
     }
 
     function afterFrame() as Void {
-        if (!mPending || !mShown || !mReady) { return; }
+        if (!mPending || !mReady) { return; }
         mPending = false;
         if (mManual) {
             anfMapStage(null);
@@ -102,8 +112,7 @@ class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onMenu() as Boolean {
-        mFlight.mUsbMap = null;
-        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        mFlight.closeUsbMap(mMap);
         anfMenu(mFlight);
         return true;
     }
@@ -121,12 +130,26 @@ class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onSelect() as Boolean {
+        if (!mMap.mReady) { return true; }
         if (!BM_ON || mMap.getMapMode() != WatchUi.MAP_MODE_PREVIEW) { return false; }
         mMap.startBrowse();
         return true;
     }
 
+    function onKeyPressed(evt) as Boolean {
+        if ((!mMap.mReady || mMap.mChecking) &&
+            (evt.getKey() == WatchUi.KEY_ESC || evt.getKey() == WatchUi.KEY_LAP)) {
+            return onBack();
+        }
+        return false;
+    }
+
     function onBack() as Boolean {
+        // Avoid querying an unresponsive native renderer during startup.
+        if (!mMap.mReady || mMap.mChecking) {
+            mFlight.closeUsbMap(mMap);
+            return true;
+        }
         if (BM_ON) {
             // Some watches deliver both a behavior and a raw key for one press.
             var now = System.getTimer();
@@ -140,9 +163,7 @@ class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
             }
         }
         // Consume a duplicate raw BACK delivered to the newly revealed MAP.
-        mFlight.mUsbMap = null;
-        if (BM_ON) { mFlight.mNativeBackMs = System.getTimer(); }
-        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+        mFlight.closeUsbMap(mMap);
         return true;
     }
 }
