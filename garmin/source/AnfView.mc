@@ -50,6 +50,7 @@ class AnfView extends WatchUi.View {
     var mTrk = null;
     var mHsiDataPage = false;
     var mUsbMap = null;
+    var mUsbQueued = false;
     var mNativeBackMs = null;
     var mIqMap = null;
     private var mMapFailed = false;
@@ -95,7 +96,20 @@ class AnfView extends WatchUi.View {
     function onTick() as Void {
         if (!mResumeAsked) { mResumeAsked = true; askResume(); }
         mTrk.tick();
-        if (mUsbMap != null) { mUsbMap.afterFrame(); }
+        if (mUsbQueued) {
+            mUsbQueued = false;
+            if (mMode == 0 && (!(WatchUi has :getCurrentView) || WatchUi.getCurrentView()[0] == self)) {
+                pushGarminMap();
+            }
+        } else if (mUsbMap != null) {
+            var map = mUsbMap;
+            if (!(WatchUi has :getCurrentView) || WatchUi.getCurrentView()[0] == map) {
+                if (map.timedOut()) {
+                    closeUsbMap(map);
+                    if (WatchUi has :showToast) { WatchUi.showToast("MAP TIMEOUT", {}); }
+                } else { map.afterFrame(); }
+            }
+        }
         if (mIqMap != null) { mIqMap.refresh(); }
         mBlink = !mBlink;
         var now = System.getTimer();
@@ -626,14 +640,27 @@ class AnfView extends WatchUi.View {
             mIqMap.beginBrowse();
             return;
         }
+        // Return to the flight view first. Do not replace a Menu2 with a native map.
         exitTopoPan();
+        mUsbQueued = true;
+        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+    }
+
+    function closeUsbMap(map) as Void {
+        if (mUsbMap != map) { return; }
+        mUsbMap = null;
+        mNativeBackMs = System.getTimer();
+        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+    }
+
+    private function pushGarminMap() as Void {
         mBase = null;
         if (!(WatchUi has :MapView)) {
             if (WatchUi has :showToast) { WatchUi.showToast("MAP UNAVAILABLE", {}); }
             return;
         }
         var last = anfLastMapStage();
-        var manual = last instanceof String && last.equals("BROWSE");
+        var manual = last instanceof String;
         try {
             anfMapStage("INIT");
             // With no GPS fix, use the last TOPO center if available or Thailand.
@@ -641,8 +668,8 @@ class AnfView extends WatchUi.View {
             var lon = mLon != null ? mLon : 100.50;
             var nativeMap = new AnfUsbMap(lat, lon, RANGES[mRange], manual);
             mUsbMap = nativeMap;
-            anfMapStage("PREVIEW");
-            WatchUi.switchToView(nativeMap, new AnfGarminMapDelegate(self, nativeMap), WatchUi.SLIDE_IMMEDIATE);
+            anfMapStage("PUSH");
+            WatchUi.pushView(nativeMap, new AnfGarminMapDelegate(self, nativeMap), WatchUi.SLIDE_IMMEDIATE);
         } catch (ex) {
             mUsbMap = null;
             mStatus = "MAP ERR";

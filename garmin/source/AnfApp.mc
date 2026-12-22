@@ -492,6 +492,12 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     private function takeMapBack() as Boolean {
         if (mV.mMode != 0) { return false; }
         var now = System.getTimer();
+        if (BM_ON && mV.mUsbQueued) {
+            mV.mUsbQueued = false;
+            mBackPressed = false;
+            mMapBackMs = now;
+            return true;
+        }
         if (!BM_ON && mV.mIqMap != null && mV.mIqMap.endBrowse()) {
             mBackPressed = false;
             mMapBackMs = now;
