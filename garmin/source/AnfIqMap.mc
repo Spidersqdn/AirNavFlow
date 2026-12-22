@@ -7,7 +7,7 @@ import Toybox.WatchUi;
 // Store only. Garmin renders the map. Reuse the same view for pan/zoom.
 // Keep marker allocation bounded even with two installed countries.
 class AnfIqMap extends WatchUi.MapView {
-    private var mFlight;
+    private var mFlight as AnfView;
     private var mBrowsing = false;
     private var mShown = false;
     private var mDirty = true;
@@ -18,7 +18,7 @@ class AnfIqMap extends WatchUi.MapView {
     private var mLive = false;
     private const MAX_PINS = 40;
 
-    function initialize(flight) {
+    function initialize(flight as AnfView) {
         MapView.initialize();
         mFlight = flight;
         setMapMode(WatchUi.MAP_MODE_PREVIEW);
@@ -27,18 +27,19 @@ class AnfIqMap extends WatchUi.MapView {
         centerOn(center[0], center[1]);
     }
 
-    private function initialCenter() {
+    private function initialCenter() as Array {
         if (mFlight.mLat != null && mFlight.mLon != null) {
             return [mFlight.mLat, mFlight.mLon];
         }
-        if (mFlight.mTrk.mWpts.size() > 0) {
-            var first = mFlight.mTrk.mWpts[0];
+        var route = mFlight.mTrk.mWpts as Array;
+        if (route.size() > 0 && route[0] instanceof Array && route[0].size() >= 3) {
+            var first = route[0] as Array;
             return [first[1], first[2]];
         }
         return mFlight.packCenter();
     }
 
-    private function location(lat, lon) {
+    private function location(lat, lon) as Position.Location {
         return new Position.Location({ :latitude => lat.toDouble(), :longitude => lon.toDouble(), :format => :degrees });
     }
 
@@ -56,11 +57,14 @@ class AnfIqMap extends WatchUi.MapView {
         mCenterLon = lon;
     }
 
-    private function addPins(pins, rows, col, limit, lat, lon, dy, dx) {
+    private function addPins(pins as Array, rows as Array, col, limit, lat, lon, dy, dx) as Void {
         for (var i = 0; i < rows.size() && pins.size() < limit; i++) {
-            var row = rows[i];
+            if (!(rows[i] instanceof Array)) { continue; }
+            var row = rows[i] as Array;
+            if (row.size() <= col + 1 || !(row[0] instanceof String)) { continue; }
             var y = row[col];
             var x = row[col + 1];
+            if (x == null || y == null || x < -180 || x > 180 || y < -90 || y > 90) { continue; }
             var delta = (x - lon).abs();
             if ((y - lat).abs() > dy || (delta > dx && delta < 360 - dx)) { continue; }
             var pin = new WatchUi.MapMarker(location(y, x));
@@ -87,7 +91,7 @@ class AnfIqMap extends WatchUi.MapView {
             var reload = mDirty || mLive != live || mPinLat == null ||
                 (lat - mPinLat).abs() > span * 0.2 || (lon - mPinLon).abs() > dx * 0.2;
             if (reload) {
-                var pins = [];
+                var pins = [] as Array<WatchUi.MapMarker>;
                 var trk = mFlight.mTrk;
                 // Reserve room for airports even on dense flight plans.
                 addPins(pins, trk.mWpts, 1, 30, lat, lon, span * 1.3, dx * 1.3);
@@ -98,7 +102,8 @@ class AnfIqMap extends WatchUi.MapView {
                 mPinLat = lat;
                 mPinLon = lon;
             }
-            if (reload || lat != mCenterLat || lon != mCenterLon) { centerOn(lat, lon); }
+            if (reload || (lat - mCenterLat).abs() > span / 300.0 ||
+                (lon - mCenterLon).abs() > dx / 300.0) { centerOn(lat, lon); }
             mDirty = false;
             mLive = live;
         } catch (ex) {
