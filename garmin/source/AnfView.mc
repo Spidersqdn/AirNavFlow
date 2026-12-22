@@ -50,6 +50,8 @@ class AnfView extends WatchUi.View {
     var mTrk = null;
     var mHsiDataPage = false;
     var mNativeBackMs = null;
+    var mIqMap = null;
+    private var mMapFailed = false;
     var mTimer = null;
     var mBlink = true;  // own-ship dot on MAP
     var mRange = 2;     // index in RANGES
@@ -92,6 +94,7 @@ class AnfView extends WatchUi.View {
     function onTick() as Void {
         if (!mResumeAsked) { mResumeAsked = true; askResume(); }
         mTrk.tick();
+        if (mIqMap != null) { mIqMap.refresh(); }
         mBlink = !mBlink;
         var now = System.getTimer();
         var b = System.getSystemStats().battery;
@@ -243,7 +246,7 @@ class AnfView extends WatchUi.View {
     }
 
     function packCenter() as Array<Float> {
-        var c = BM_ON ? null : Application.Storage.getValue("packCenter");
+        var c = mUsbSync != null ? null : Application.Storage.getValue("packCenter");
         if (c instanceof Array && c.size() >= 2 && c[0] != null && c[1] != null) {
             return [c[0].toFloat(), c[1].toFloat()];
         }
@@ -584,12 +587,26 @@ class AnfView extends WatchUi.View {
 
     // ---------- buttons ----------
     function activePage() as WatchUi.View {
+        if (!BM_ON && mMode == 0 && !mMapFailed && (WatchUi has :MapView)) {
+            if (mIqMap == null) {
+                try {
+                    mIqMap = new AnfIqMap(self);
+                } catch (ex) {
+                    mMapFailed = true;
+                    mStatus = "MAP INIT ERR";
+                    System.println(ex.toString());
+                    return self;
+                }
+            }
+            return mIqMap;
+        }
         return self;
     }
 
     function changePage(previous as WatchUi.View) as Void {
         var next = activePage();
         if (next != previous) {
+            if (mMode != 0) { mIqMap = null; }
             WatchUi.switchToView(next, new AnfDelegate(self), WatchUi.SLIDE_IMMEDIATE);
         } else {
             WatchUi.requestUpdate();
@@ -597,10 +614,16 @@ class AnfView extends WatchUi.View {
     }
 
     function refreshMapOverlays() as Void {
+        if (mIqMap != null) { mIqMap.invalidatePins(); }
         WatchUi.requestUpdate();
     }
 
     function openGarminMap() as Void {
+        if (!BM_ON && mIqMap != null) {
+            WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+            mIqMap.beginBrowse();
+            return;
+        }
         exitTopoPan();
         mBase = null;
         var stage = "SUPPORT";
@@ -815,6 +838,7 @@ class AnfView extends WatchUi.View {
             mRange = mRange + dir;
             if (mRange < 0) { mRange = 0; }
             if (mRange >= RANGES.size()) { mRange = RANGES.size() - 1; }
+            if (mIqMap != null) { mIqMap.invalidatePins(); }
         } else if (mMode == 1) {
             mSel = mSel + dir;
             if (mSel < 0) { mSel = 0; }

@@ -1,5 +1,5 @@
 // Country pack catalogue and selector (Hold UP > PACK) for multi-country Garmin builds.
-// USB slots are independent. The IQ build has one active country.
+// USB and Store share the same two-slot implementation.
 import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
@@ -65,9 +65,9 @@ function anfPackUrlForCode(packs as Array, code as String) as String {
 
 function anfPackMenu(v as AnfView, slot as Number) as Void {
     var packs = v.getPacks();
-    var title = BM_ON ? "SYNC DATA " + (slot + 1).toString() : "SYNC DATA";
-    var active = BM_ON ? v.mUsbSync.code(slot) : v.mPackCode;
-    var other = BM_ON ? v.mUsbSync.code(1 - slot) : "";
+    var title = "SYNC DATA " + (slot + 1).toString();
+    var active = v.mUsbSync.code(slot);
+    var other = v.mUsbSync.code(1 - slot);
     var m = new WatchUi.Menu2({ :title => title });
     for (var i = 0; i < packs.size(); i++) {
         var p = packs[i];
@@ -77,7 +77,7 @@ function anfPackMenu(v as AnfView, slot as Number) as Void {
         var sub = code.equals(active) ? (code + " · ACTIVE") : code;
         m.addItem(new WatchUi.MenuItem(name, sub, i, {}));
     }
-    if (BM_ON && active.length() > 0 && other.length() > 0) {
+    if (active.length() > 0 && other.length() > 0) {
         m.addItem(new WatchUi.MenuItem("REMOVE PACK", active, :removePack, {}));
     }
     m.addItem(new WatchUi.MenuItem("REFRESH LIST", "fetch index.json", :refreshPacks, {}));
@@ -103,7 +103,7 @@ class AnfPackMenuDelegate extends WatchUi.Menu2InputDelegate {
             mV.fetchPackIndex(false);
             return;
         }
-        if (BM_ON && id == :removePack) {
+        if (id == :removePack) {
             var code = mV.mUsbSync.code(mSlot);
             WatchUi.popView(WatchUi.SLIDE_DOWN);
             WatchUi.pushView(new WatchUi.Confirmation("REMOVE " + code + "?"),
@@ -164,7 +164,7 @@ class AnfPackDetailView extends WatchUi.View {
 
         var code = (mPack["code"] as String).toUpper();
         var name = mPack["name"] instanceof String ? (mPack["name"] as String) : code;
-        var current = BM_ON ? mV.mUsbSync.code(mSlot) : mV.mPackCode;
+        var current = mV.mUsbSync.code(mSlot);
         var isActive = code.equals(current);
 
         name = name.toUpper();
@@ -176,16 +176,7 @@ class AnfPackDetailView extends WatchUi.View {
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
         // Pack code & status details
-        var statusLine;
-        if (isActive && BM_ON) {
-            statusLine = "ACTIVE · " + mV.mUsbSync.counts(mSlot);
-        } else if (isActive && mV.mAps.size() > 0) {
-            statusLine = "ACTIVE · " + mV.mAps.size().toString() + " AP · " + mV.mAs.size().toString() + " AS";
-        } else if (isActive) {
-            statusLine = "ACTIVE · NO DATA";
-        } else {
-            statusLine = "NOT LOADED";
-        }
+        var statusLine = isActive ? "ACTIVE · " + mV.mUsbSync.counts(mSlot) : "NOT LOADED";
         dc.setColor(nc(isActive ? 0x55FF55 : 0xFFAA00), Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, mH * 36 / 100, Graphics.FONT_XTINY, "CODE: " + code,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -194,11 +185,8 @@ class AnfPackDetailView extends WatchUi.View {
         dc.drawText(cx, mH * 47 / 100, Graphics.FONT_XTINY, statusLine,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
-        var noteLine = isActive ? "Update airports + airspace" : ("Replaces " + current + " data");
-        if (BM_ON) {
-            noteLine = "Slot " + (mSlot + 1).toString() + (isActive ? " · Update" :
-                (current.length() == 0 ? " · Install" : " · Replaces " + current));
-        }
+        var noteLine = "Slot " + (mSlot + 1).toString() + (isActive ? " · Update" :
+            (current.length() == 0 ? " · Install" : " · Replaces " + current));
         dc.drawText(cx, mH * 57 / 100, Graphics.FONT_XTINY, noteLine,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
@@ -237,11 +225,7 @@ class AnfPackDetailDelegate extends WatchUi.BehaviorDelegate {
     private function confirmSync() as Void {
         WatchUi.popView(WatchUi.SLIDE_DOWN);
         WatchUi.popView(WatchUi.SLIDE_DOWN);
-        if (mV.mUsbSync != null) {
-            mV.mUsbSync.start(mView.mSlot, mPack["code"]);
-        } else {
-            mV.selectPack(mPack, true);
-        }
+        mV.mUsbSync.start(mView.mSlot, mPack["code"]);
     }
 
     function onSelect() as Boolean {
