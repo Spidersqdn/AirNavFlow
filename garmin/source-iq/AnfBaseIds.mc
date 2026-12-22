@@ -1,5 +1,5 @@
 // Connect IQ Store (.iq) build: no bundled Thailand basemap, landcover, or contours (~4.6 MB saved).
-// MAP uses AirNavFlow layers. Native Garmin maps open only from the menu.
+// The Store build uses native Garmin maps and shared country slots.
 import Toybox.Lang;
 
 const BM_ON = false;

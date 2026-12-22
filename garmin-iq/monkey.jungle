@@ -1,5 +1,5 @@
 # AirNavFlow for the Connect IQ Store (Beta / public): many watch models, own app ID.
-# AirNavFlow draws MAP without bundled Thai terrain. Garmin Map opens on demand.
+# Native Garmin MAP with route and airport markers, no bundled Thai terrain.
 project.manifest = manifest.xml
 base.sourcePath = ../garmin/source;../garmin/source-iq
 base.resourcePath = ../garmin/resources

@@ -7,10 +7,10 @@ import Toybox.WatchUi;
 class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
     private var mFlight as AnfView;
 
-    private var mMap as AnfBrowseMap;
+    private var mMap as WatchUi.MapTrackView;
     private var mLastBack = null;
 
-    function initialize(flight as AnfView, map as AnfBrowseMap) {
+    function initialize(flight as AnfView, map as WatchUi.MapTrackView) {
         BehaviorDelegate.initialize();
         mFlight = flight;
         mMap = map;
@@ -54,24 +54,10 @@ class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
                 return true;
             }
         }
-        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        // Consume a duplicate raw BACK delivered to the newly revealed MAP.
+        if (BM_ON) { mFlight.mNativeBackMs = System.getTimer(); }
+        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
         return true;
-    }
-}
-
-class AnfBrowseMap extends WatchUi.MapTrackView {
-    private var mOpened = false;
-
-    function initialize() {
-        MapTrackView.initialize();
-    }
-
-    function onShow() as Void {
-        applyBright();
-        if (!BM_ON || !mOpened) {
-            setMapMode(WatchUi.MAP_MODE_BROWSE);
-            mOpened = true;
-        }
     }
 }
 

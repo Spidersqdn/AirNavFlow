@@ -529,8 +529,3 @@ class AnfIcaoDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 }
-
-function anfInitPacks(v) as Void {
-    v.applyPackSetting();
-    v.loadStore();
-}

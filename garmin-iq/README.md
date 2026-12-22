@@ -1,21 +1,22 @@
 # AirNavFlow – Connect IQ Store (Beta) version
 
-เวอร์ชัน Store ใช้ App ID แยกจาก USB และไม่รวมแผนที่ภูมิประเทศไทย หน้า MAP เปิดได้โดยไม่ต้องสร้าง Garmin Map
+เวอร์ชัน Store ใช้ App ID แยกจาก USB เปิดหน้า MAP ด้วย Garmin MapView ใน AirNavFlow โดยไม่รวมแผนที่ภูมิประเทศไทย
 
 | | `garmin/` | `garmin-iq/` |
 |---|---|---|
 | ติดตั้ง | copy `.prg` ทาง USB | Connect IQ Store (Beta / สาธารณะ) |
-| แผนที่หน้า MAP | TOPO MAP + หน้าย่อย GARMIN MAP | แสดงข้อมูล AirNavFlow บนพื้นเรียบ เปิด GARMIN MAP จากเมนู |
+| แผนที่หน้า MAP | TOPO MAP + หน้าย่อย GARMIN MAP เปล่า | แผนที่ Garmin พร้อม WPT และสนามบิน |
 | North / Track Up | Hold UP > ORIENTATION | MAP ใช้ North Up |
-| Country Pack | Hold UP > `PACK` (`TH`, `MY`, ...) หรือ Settings | Hold UP > `PACK` (`TH`, `MY`, ...) หรือ Settings `COUNTRY PACK` |
+| Country Pack | SYNC DATA 1 และ 2 | SYNC DATA 1 และ 2 |
 | ตั้ง ROUTE | IMPORT ROUTE (รหัส) หรือ `GARMIN.SET` ทาง USB | IMPORT ROUTE (รหัส) หรือ Connect IQ app > Settings > ROUTE |
 | app ID | เดิม | ใหม่ (ติดตั้งคู่กันได้) |
 
 ## การควบคุมหน้า MAP
 
-- เมื่อได้ตำแหน่ง GPS หน้า MAP จะแสดงข้อมูลที่ซิงก์ไว้ กด UP/DOWN เพื่อซูม
+- หน้า MAP แสดงหมุดในบริเวณที่ดูได้สูงสุด 40 จุด ให้สิทธิ์จุดตามเส้นทางและนอกเส้นทางรวมกันสูงสุด 30 จุด ส่วนที่เหลือเป็นสนามบิน กด UP/DOWN เพื่อซูม
+- กด UP ค้าง เลือก SYNC DATA 1 หรือ 2 แล้วเลือกประเทศและ CONFIRM ข้อมูลเดิมที่อ่านได้จะอยู่ช่องแรก
 - กด START เพื่อเปลี่ยนหน้า หรือปัดตามแนวแกนแล้วปล่อยนิ้ว บนรุ่นที่ส่งเหตุการณ์ลาก แอปจะตรวจระยะอย่างน้อยหนึ่งในสามของความกว้างจอ
-- กด UP ค้างหรือแตะจอค้าง เลือก GARMIN MAP เพื่อดูแผนที่ของนาฬิกาโดยไม่มีข้อมูลซ้อนจากแอป กด BACK เพื่อกลับ
+- กด UP ค้างหรือแตะจอค้าง เลือก PAN / ZOOM เพื่อเลื่อนแผนที่ กด BACK เพื่อกลับไปโหมดติดตามตำแหน่ง
 - ที่ HSI หรือ TRACK กด UP ค้าง เลือก BACK TRACK เพื่อกลับลำดับจุดในแผนการบิน กดซ้ำเพื่อคืนลำดับเดิม
 - ปุ่ม BACK บนหน้าหลักย้อนตามลำดับ HSI → TRACK → MAP → `EXIT APP?` เลือก YES เพื่อออก
 

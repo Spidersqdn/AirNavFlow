@@ -492,6 +492,16 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     private function takeMapBack() as Boolean {
         if (mV.mMode != 0) { return false; }
         var now = System.getTimer();
+        if (!BM_ON && mV.mIqMap != null && mV.mIqMap.endBrowse()) {
+            mBackPressed = false;
+            mMapBackMs = now;
+            return true;
+        }
+        if (BM_ON && mV.mNativeBackMs != null) {
+            var elapsed = now - mV.mNativeBackMs;
+            if (!mBackPressed && elapsed >= 0 && elapsed < 200) { return true; }
+            mV.mNativeBackMs = null;
+        }
         // Ignore a second callback from the same press, even after leaving PAN.
         if (mMapBackMs != null && now - mMapBackMs >= 0 && now - mMapBackMs < 120) { return true; }
         var pan = mV.isTopoPanning();

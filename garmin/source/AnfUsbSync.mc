@@ -1,4 +1,4 @@
-// Two independent USB slots. Each descriptor contains the storage prefix,
+// Two independent slots shared by the USB and Store builds. Each descriptor contains the storage prefix,
 // country code, issue date, airport count and airspace count. A spare prefix
 // holds the incoming pack until its single manifest update succeeds.
 import Toybox.Application;

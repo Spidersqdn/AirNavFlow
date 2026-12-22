@@ -663,14 +663,16 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     function onSelect(item) {
         var id = item.getId();
+        if (id == :garminMap) {
+            // Replace just this menu. Keep the flight view underneath it.
+            mV.openGarminMap();
+            return;
+        }
         var previous = mV.activePage();
         WatchUi.popView(WatchUi.SLIDE_DOWN);
         if (id == :toggleOrient) {
             mV.mTrackUp = !mV.mTrackUp;
             Application.Storage.setValue("trackUp", mV.mTrackUp);
-        } else if (id == :garminMap) {
-            mV.openGarminMap();
-            return;
         } else if (id == :night) {
             setNight(!gNight);
         } else if (id == :bright) {
@@ -727,7 +729,7 @@ function anfMenu(v) {
     m.addItem(new WatchUi.ToggleMenuItem("NIGHT MODE", "red, dim", :night, gNight, {}));
     if (v.mMode == 0) {
         m.addItem(new WatchUi.MenuItem("BRIGHTNESS", brightLabel(), :bright, {}));
-        m.addItem(new WatchUi.MenuItem("GARMIN MAP", "Pan / Zoom", :garminMap, {}));
+        m.addItem(new WatchUi.MenuItem(BM_ON ? "GARMIN MAP" : "PAN / ZOOM", BM_ON ? "Pan / Zoom" : "Garmin Map", :garminMap, {}));
         if (BM_ON) {
             if (v.isTopoPanning()) {
                 m.addItem(new WatchUi.MenuItem("EXIT PAN", "back to GPS", :exitTopoPan, {}));
@@ -764,12 +766,8 @@ function anfMenu(v) {
         m.addItem(new WatchUi.MenuItem("RESET", "clear track", :reset, {}));
     }
     if (!navPage) {
-        if (BM_ON) {
-            m.addItem(new WatchUi.MenuItem("SYNC DATA 1", v.mUsbSync.label(0), :sync, {}));
-            m.addItem(new WatchUi.MenuItem("SYNC DATA 2", v.mUsbSync.label(1), :sync2, {}));
-        } else {
-            m.addItem(new WatchUi.MenuItem("SYNC DATA", v.packLabel(), :sync, {}));
-        }
+        m.addItem(new WatchUi.MenuItem("SYNC DATA 1", v.mUsbSync.label(0), :sync, {}));
+        m.addItem(new WatchUi.MenuItem("SYNC DATA 2", v.mUsbSync.label(1), :sync2, {}));
     }
     WatchUi.pushView(m, new AnfTrackMenuDelegate(v), WatchUi.SLIDE_UP);
 }
