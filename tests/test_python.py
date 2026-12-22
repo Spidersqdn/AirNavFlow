@@ -51,12 +51,12 @@ class TestPythonScripts(unittest.TestCase):
 
     def test_notam_clean(self):
         raw = "\n".join([
-            "สนามบินดอนเมือง (VTBD)",
+            "??????????????? (VTBD)",
             "(A1001/26 NOTAMN",
             "Q) VTBB/QMRLC/IV/NBO/A/000/999/1355N10036E005",
             "A) VTBD B) 2612010000 C) 2612312359",
             "E) RWY 21R CLSD)",
-            "หมายเหตุเพิ่มเติม",
+            "?????????????????",
             "(A1002/26 NOTAMN",
             "A) VTCC B) 2612010000 C) PERM",
             "E) TWY A CLSD)",
@@ -65,7 +65,7 @@ class TestPythonScripts(unittest.TestCase):
         self.assertEqual(len(blocks), 2)
         self.assertTrue(blocks[0].startswith("(A1001/26 NOTAMN"))
         self.assertTrue(blocks[0].endswith(")"))
-        self.assertNotIn("หมายเหตุ", blocks[0])
+        self.assertNotIn("????????", blocks[0])
         self.assertTrue(blocks[1].startswith("(A1002/26 NOTAMN"))
 
     def test_garmin_airports_builder(self):
@@ -73,6 +73,7 @@ class TestPythonScripts(unittest.TestCase):
         gdir = os.path.join(ROOT, "data", "garmin")
         th_dst = os.path.join(gdir, "TH.json")
         idx_dst = os.path.join(gdir, "index.json")
+        sg_dst = os.path.join(gdir, "SG.json")
         existed = os.path.exists(dst)
         gdir_existed = os.path.exists(gdir)
         try:
@@ -100,13 +101,20 @@ class TestPythonScripts(unittest.TestCase):
             codes = [p["code"] for p in idx["packs"]]
             self.assertIn("TH", codes)
             self.assertIn("MY", codes)
+            self.assertIn("SG", codes)
+            with open(sg_dst, encoding="utf-8") as fh:
+                sg = json.load(fh)
+            self.assertEqual({a[0] for a in sg["ap"]}, {"WSSS", "WSSL"})
+            self.assertEqual(len(sg["as"]), 17)
+            self.assertFalse(sg["airspaceComplete"])
+            self.assertEqual(set(sg["omittedAirspace"]), {"WSP24", "WSR6", "WSD4"})
             for p in idx["packs"]:
                 self.assertTrue(p["url"].startswith("https://"))
                 self.assertTrue(p["name"])
         finally:
             if not existed and os.path.exists(dst):
                 os.remove(dst)
-            for f in (th_dst, idx_dst):
+            for f in (th_dst, idx_dst, sg_dst):
                 if not gdir_existed and os.path.exists(f):
                     os.remove(f)
             if not gdir_existed and os.path.isdir(gdir):

@@ -2078,7 +2078,8 @@ const COUNTRY_PACKS={
     name:'ANF-Singapore',center:[1.35,103.82],zoom:11,basemap:'SG.pmtiles',terrain:'SG-terrain.pmtiles',
     mapSite:'https://spidersqdn.github.io/MapData/',
     terrainSite:'https://spidersqdn.github.io/TerrainData/',
-    enrouteSite:'',mapsOnly:true
+    enrouteSite:'',chartsSite:ANF_SITE+'data/packs/SG/charts/',
+    databaseUrl:ANF_SITE+'data/packs/SG/database.review.json'
   }
 };
 const BUILTIN_PACK_CODES=Object.keys(COUNTRY_PACKS);
@@ -2158,7 +2159,7 @@ function syncPackGlobals(code){
 function renderActivePackVersion(){
   const el=document.getElementById('activePackVersion');
   if(!el)return;
-  el.textContent=packCode==='TH'?TH_PACK_VERSION:
+  el.textContent=packCode==='TH'?TH_PACK_VERSION:packCode==='SG'?'ANF-Singapore • PARTIAL ENR 5.1 (17/20); WSP24 / WSR6 / WSD4 NOT DISPLAYED • ENROUTE PDF ONLY • VERIFY AIP / NOTAM':
     packName(packCode)+(packMapsOnly(packCode)?(packReferenceUrl(packCode)?' • MAP/TERRAIN + GEOGRAPHIC REFERENCE — AIP NOT INCLUDED':' • MAP/TERRAIN ONLY — AIP NOT INCLUDED'):localPack?' • IMPORTED DATA — VERIFY AIP / NOTAM':' • REVIEW DATA — VERIFY AIP / NOTAM');
 }
 
@@ -12781,7 +12782,7 @@ function setupDownloadAllPack(){
         syncChartAirportPicker();
         return chartDbOffline(entries,true);
       }]
-    ].filter(([label])=>!packMapsOnly(packCode)||['OSM','TERRAIN'].includes(label)||label==='PROVINCES');
+    ].filter(([label])=>(packCode!=='SG'||label!=='ENROUTE')&&(!packMapsOnly(packCode)||['OSM','TERRAIN'].includes(label)||label==='PROVINCES'));
     const failed=[];
     running=true;countryImports++;fields.disabled=true;update();
     try{

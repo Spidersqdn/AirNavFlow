@@ -11,6 +11,9 @@ on:
       - '.github/workflows/build-map-and-deploy.yml'
       - 'index.html'
       - 'sw.js'
+      - 'tools/singapore_charts.*'
+      - 'data/packs/SG/**'
+      - 'tools/garmin_airports.py'
   push:
     branches: [main]
     paths-ignore: ["notam/inbox/**"] # handled by notam-import.yml
@@ -68,9 +71,34 @@ jobs:
           done
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name): \(.size) bytes"' | tee -a "$GITHUB_STEP_SUMMARY"
 
+  stage-sg:
+    # Owner-authorized, fixed edition. Download once, then reuse immutable release.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: singapore-charts-2026-12-10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Stage Singapore charts from CAAS
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx 'singapore-charts.tar'; then
+            echo "Using existing Singapore chart archive"
+            exit 0
+          fi
+          python3 -I tools/singapore_charts.py "$RUNNER_TEMP/sg-charts"
+          tar -cf "$RUNNER_TEMP/singapore-charts.tar" -C "$RUNNER_TEMP/sg-charts" .
+          if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target main --latest=false --title "Singapore AIP charts 10 DEC 2026" --notes "CAAS AIM-SG, owner-authorized. Planning/reference only: verify current AIP and NOTAM."
+          fi
+          gh release upload "$TAG" "$RUNNER_TEMP/singapore-charts.tar" -R "$GITHUB_REPOSITORY"
+
   build:
-    needs: stage-release
-    if: always() && (needs.stage-release.result == 'success' || needs.stage-release.result == 'skipped')
+    needs: [stage-release, stage-sg]
+    if: always() && (needs.stage-release.result == 'success' || needs.stage-release.result == 'skipped') && (needs.stage-sg.result == 'success' || needs.stage-sg.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -118,6 +146,28 @@ jobs:
           size = sum(p.stat().st_size for p in Path('.').rglob('*') if p.is_file() and '.git' not in p.parts)
           print(f'Published AirNavFlow site bytes: {size} ({size / 1048576:.1f} MB)')
           assert size < 920_000_000, 'Keep headroom under GitHub Pages 1 GB limit'
+          PY
+      - name: Stage Singapore AIP charts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p data/packs/SG/charts
+          gh release download singapore-charts-2026-12-10 -R "$GITHUB_REPOSITORY" -p singapore-charts.tar -O "$RUNNER_TEMP/singapore-charts.tar" --clobber
+          tar -xf "$RUNNER_TEMP/singapore-charts.tar" -C data/packs/SG/charts
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          folder = Path("data/packs/SG/charts")
+          charts = json.loads((folder / "index.json").read_text())["charts"]
+          assert len(charts) == 123
+          for c in charts:
+              p = folder / c["f"]
+              assert p.stat().st_size == c["bytes"]
+              assert hashlib.sha256(p.read_bytes()).hexdigest() == c["sha256"]
+          size = sum(p.stat().st_size for p in Path(".").rglob("*") if p.is_file() and ".git" not in p.parts)
+          print(f"Total Pages size: {size} bytes; Singapore charts: {len(charts)}")
+          assert size < 920_000_000
           PY
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

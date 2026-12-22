@@ -4,7 +4,7 @@
    - Province borders / fonts: stale-while-revalidate
    - lib/ (vendor CSS/JS + pdf.js): fetched once into its own cache, kept across app versions
    - map/*.pmtiles is NOT handled here: the app stores it in its own cache ('fp-offline-map-v1') */
-var APP_CACHE='fp-app-v261';
+var APP_CACHE='fp-app-v262';
 var RUNTIME_CACHE='fp-runtime-v1';
 var LIB_CACHE='fp-lib-v1';   /* rename when an existing file in lib/ is replaced */
 var CORE_LIB=['lib/leaflet.css','lib/leaflet.min.js','lib/jszip.min.js','lib/pmtiles.js','lib/protomaps-leaflet.min.js'];
@@ -38,7 +38,7 @@ self.addEventListener('activate',function(e){
   }).then(function(){
     return Promise.all([
       caches.open('fp-mtb-v1').then(function(c){
-        return Promise.all(['สนามบิน ทบ','มทบ','CSAR','ผบ.ฝูง'].map(function(name){
+        return Promise.all(['??????? ??','???','CSAR','??.???'].map(function(name){
           return c.delete('data/'+encodeURIComponent(name)+'.txt');
         }));
       }).catch(function(){})
@@ -55,7 +55,7 @@ self.addEventListener('fetch',function(e){
     if(/\.pmtiles$/i.test(url.pathname))return;
     if(/\/notam\//.test(url.pathname))return;   // daily NOTAM file: always from network (app keeps its own offline copy)
     if(/\/data\//.test(url.pathname)&&!url.pathname.endsWith('/'+DISTRICTS)&&!url.pathname.endsWith('/'+CIVIL_AIRPORTS))return;    // data/*.txt backup: same, app keeps its own offline copy
-    if(/\/DataBase\/CoWork\//.test(url.pathname))return;   // shared AD/RWY/สนามบิน ทบ. + places.json (DataBase repo): app keeps its own offline copy
+    if(/\/DataBase\/CoWork\//.test(url.pathname))return;   // shared AD/RWY/??????? ??. + places.json (DataBase repo): app keeps its own offline copy
     if(/\/DataBase\/AirNavFlow\/charts\//.test(url.pathname))return;   // built-in charts: app checks size vs index.json, keeps its own offline copy (fp-charts-db-v1)
     if(/\/DataBase\/AirNavFlow\/poc\//.test(url.pathname))return;      // encrypted POC contacts: app keeps its own encrypted offline copy (fp-poc-enc-v1)
     if(req.mode==='navigate'){
