@@ -11,3 +11,6 @@ Planning/reference only; verify official AIP/NOTAM. Garmin topo remains its exis
 5. Only after validation, retire old MY/SG map release assets and old selector entries in a follow-up PR. Do not remove the individual source databases or charts.
  
 The combined pack is not a claim of complete/current aeronautical data. Seven known mirrored zones are collapsed only after matching geometry/type/limits; a changed mirrored record blocks the merge build pending review.
+
+## Retirement
+After verified MS use, the latest PWA and Garmin catalogues list only MS. Older MY/SG preferences map to MS; old offline caches remain untouched, so download MS explicitly before travelling offline. Legacy archive imports are rejected rather than relabeled as complete coverage. Individual chart and database source URLs are retained for the combined pack and older clients. Old separate PMTiles URLs will no longer be served after map repository retirement.

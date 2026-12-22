@@ -2088,15 +2088,15 @@ const COUNTRY_PACKS={
     databaseUrl:ANF_SITE+'data/packs/SG/database.review.json'
   }
 };
-const BUILTIN_PACK_CODES=Object.keys(COUNTRY_PACKS);
+const canonicalPackCode=code=>code==='MY'||code==='SG'?'MS':code;
+const BUILTIN_PACK_CODES=Object.keys(COUNTRY_PACKS).filter(code=>canonicalPackCode(code)===code);
 let packCodes=[...BUILTIN_PACK_CODES], packCode='TH', visiblePackCodes=['TH'];
 try{
   const saved=JSON.parse(localStorage.getItem('fp-countries-v1')||'{}');
-  if(Array.isArray(saved.codes))packCodes=[...new Set([...BUILTIN_PACK_CODES,...saved.codes.filter(c=>typeof c==='string'&&/^[A-Z]{2}$/.test(c))])];
-  if(packCodes.includes(saved.active))packCode=saved.active;
-  if(Array.isArray(saved.visible))visiblePackCodes=packCodes.filter(code=>saved.visible.includes(code));
+  if(Array.isArray(saved.codes))packCodes=[...new Set([...BUILTIN_PACK_CODES,...saved.codes.filter(c=>typeof c==='string'&&/^[A-Z]{2}$/.test(c)).map(canonicalPackCode)])];
+  if(packCodes.includes(canonicalPackCode(saved.active)))packCode=canonicalPackCode(saved.active);
+  if(Array.isArray(saved.visible))visiblePackCodes=packCodes.filter(code=>saved.visible.map(canonicalPackCode).includes(code));
   else visiblePackCodes=[packCode];
-  if(visiblePackCodes.includes('MS'))visiblePackCodes=visiblePackCodes.filter(c=>c!=='MY'&&c!=='SG');
 }catch(e){}
 function packName(code){return COUNTRY_PACKS[code]?.name||'ANF-'+code;}
 function packMapSite(code){return COUNTRY_PACKS[code]?.mapSite||'';}
@@ -2176,6 +2176,7 @@ function setupCountries(){
   renderActivePackVersion();
   select.value=packCode;
   function activate(code){
+    code=canonicalPackCode(code);
     select.value=packCode;
     if(code===packCode)return;
     if(offlineState.busy||elevState.busy||userMaps.some(m=>m._copying)||chartDownloading||countryImports){
@@ -2188,7 +2189,7 @@ function setupCountries(){
   select.onchange=()=>{const next=select.value;select.blur();setTimeout(()=>activate(next),50);};
   document.getElementById('addPack').onclick=()=>document.getElementById('packArchiveFile').click();
   document.getElementById('addPackManual').onclick=function(){
-    const entry=prompt('รหัสประเทศ 2 ตัว เช่น LA หรือ MY · เพิ่มไฟล์ของประเทศนี้จากเครื่อง');
+    const entry=prompt('รหัสประเทศ 2 ตัว เช่น LA หรือ MS · เพิ่มไฟล์ของประเทศนี้จากเครื่อง');
     if(!entry)return;
     const code=entry.trim().toUpperCase();
     if(!/^[A-Z]{2}$/.test(code)||code==='ZZ'){alert('กรอกรหัสประเทศ 2 ตัว');return;}
@@ -12830,7 +12831,7 @@ function setupVisiblePacks(){
   renderVisiblePackOptions();
   dialog.onclose=function(){
     const checked=[...root.querySelectorAll('input:checked')].map(input=>input.value);
-    const next=checked.includes('MS')?checked.filter(c=>c!=='MY'&&c!=='SG'):checked;
+    const next=[...new Set(checked.map(canonicalPackCode))];
     if(next.join()===visiblePackCodes.join())return;
     try{
       savePacks(packCodes,packCode,next);
@@ -12840,8 +12841,9 @@ function setupVisiblePacks(){
   };
 }
 function switchPack(code,{moveMap=true}={}){
-  const nextCodes=[...new Set([...packCodes,code])];
-  const nextVisible=[...new Set([...visiblePackCodes,code])].filter(c=>code==='MS'?c!=='MY'&&c!=='SG':(code==='MY'||code==='SG')?c!=='MS':true);
+  code=canonicalPackCode(code);
+  const nextCodes=[...new Set([...packCodes,code].map(canonicalPackCode))];
+  const nextVisible=[...new Set([...visiblePackCodes,code].map(canonicalPackCode))];
   savePacks(nextCodes,code,nextVisible);
   packCodes=nextCodes;
   visiblePackCodes=nextVisible;
@@ -13145,6 +13147,7 @@ async function readPackArchive(file){
 
 async function installPackArchive(file,status){
   const {code,sections,charts,center,geographic,historical}=await readPackArchive(file);
+  if(code==='MY'||code==='SG')throw Error('Pack MY/SG เดิมถูกแทนที่ด้วย Malaysia & Singapore (MS) กรุณาดาวน์โหลด Pack MS');
   const targets=packArchiveTargets(code,geographic);
   const chartCache='fp-charts-db-v1'+packCacheSuffix(code);
   const records=[];

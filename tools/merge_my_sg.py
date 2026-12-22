@@ -102,6 +102,7 @@ def main():
     write(ROOT / "data/garmin/MS.json", watch)
     index_path = ROOT / "data/garmin/index.json"
     index = read(index_path)
+    index["packs"] = [p for p in index["packs"] if p["code"] not in {"MY", "SG", "MS"}]
     index["packs"].append({"code": "MS", "name": "Malaysia & Singapore",
                            "url": "https://spidersqdn.github.io/AirNavFlow/data/garmin/MS.json",
                            "lat": 3.14, "lon": 101.69})
