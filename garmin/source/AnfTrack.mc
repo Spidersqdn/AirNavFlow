@@ -663,14 +663,16 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     function onSelect(item) {
         var id = item.getId();
+        if (id == :garminMap) {
+            // Replace just this menu. Keep the flight view underneath it.
+            mV.openGarminMap();
+            return;
+        }
         var previous = mV.activePage();
         WatchUi.popView(WatchUi.SLIDE_DOWN);
         if (id == :toggleOrient) {
             mV.mTrackUp = !mV.mTrackUp;
             Application.Storage.setValue("trackUp", mV.mTrackUp);
-        } else if (id == :garminMap) {
-            mV.openGarminMap();
-            return;
         } else if (id == :night) {
             setNight(!gNight);
         } else if (id == :bright) {

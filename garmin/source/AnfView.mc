@@ -49,6 +49,7 @@ class AnfView extends WatchUi.View {
     var mMode = 0;      // 0 MAP, 1 NEAREST, 2 INFO, 3 TRACK, 4 HSI
     var mTrk = null;
     var mHsiDataPage = false;
+    var mNativeBackMs = null;
     var mTimer = null;
     var mBlink = true;  // own-ship dot on MAP
     var mRange = 2;     // index in RANGES
@@ -602,8 +603,24 @@ class AnfView extends WatchUi.View {
     function openGarminMap() as Void {
         exitTopoPan();
         mBase = null;
-        var nativeMap = new AnfBrowseMap();
-        WatchUi.pushView(nativeMap, new AnfGarminMapDelegate(self, nativeMap), WatchUi.SLIDE_UP);
+        var stage = "SUPPORT";
+        try {
+            if (WatchUi has :MapTrackView) {
+                stage = "INIT";
+                var nativeMap = new WatchUi.MapTrackView();
+                stage = "BROWSE";
+                nativeMap.setMapMode(WatchUi.MAP_MODE_BROWSE);
+                stage = "OPEN";
+                WatchUi.switchToView(nativeMap, new AnfGarminMapDelegate(self, nativeMap), WatchUi.SLIDE_IMMEDIATE);
+                return;
+            }
+        } catch (ex) {
+            System.println("GARMIN MAP " + stage + ": " + ex.toString());
+        }
+        // Never pop a second time on a failed transition.
+        mStatus = "MAP " + stage + " ERR";
+        if (WatchUi has :showToast) { WatchUi.showToast(mStatus, {}); }
+        WatchUi.requestUpdate();
     }
 
     function isTopoPanned() as Boolean {
