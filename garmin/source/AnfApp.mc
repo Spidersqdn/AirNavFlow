@@ -431,9 +431,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
                     mV.movePage(dx < 0 ? 1 : -1);
                 } else if (dy.abs() >= threshold && dy.abs() * 2 >= dx.abs() * 3) {
                     anfSwipeMs = anfDragMs;
-                    if (BM_ON && mV.mMode == 0) {
-                        mV.movePage(dy < 0 ? 1 : -1);
-                    } else if (!BM_ON && mV.mMode == 0 && dy < 0) {
+                    if (!BM_ON && mV.mMode == 0 && dy < 0) {
                         anfMenu(mV);
                     } else if (mV.mMode == 3 || mV.mMode == 4) {
                         scrollNavVertical(dy < 0 ? 1 : -1);
@@ -463,10 +461,6 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         anfSwipeMs = now;
         if (mV.isTopoPanning()) { return true; }
         var dir = evt.getDirection();
-        if (BM_ON && mV.mMode == 0 && (dir == WatchUi.SWIPE_UP || dir == WatchUi.SWIPE_DOWN)) {
-            mV.movePage(dir == WatchUi.SWIPE_UP ? 1 : -1);
-            return true;
-        }
         if (!BM_ON && mV.mMode == 0 && dir == WatchUi.SWIPE_UP) {
             anfMenu(mV);
             return true;
