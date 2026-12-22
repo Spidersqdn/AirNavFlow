@@ -954,7 +954,7 @@ test('four countries offer map and terrain only; no Thai database or ENROUTE fal
   // fetchPackData is async, so extract its complete source between neighboring functions.
   const dbSource=APP_JS.slice(APP_JS.indexOf('async function fetchPackData('),APP_JS.indexOf('async function storedPackResponse('));
   vm.runInNewContext(config+'\n'+helpers.filter(n=>n!=='fetchPackData').map(n=>extractFunction(APP_JS,n)).join('\n')+'\n'+dbSource+'\nthis.codes=BUILTIN_PACK_CODES',ctx);
-  assert.deepEqual(Array.from(ctx.codes),['TH','MY','MM','LA','KH','VN','SG']);
+  assert.deepEqual(Array.from(ctx.codes),['TH','MY','MM','LA','KH','VN','MS','SG']);
   for(const code of ['MM','LA','KH','VN']){
     assert.equal(await ctx.mapSrc(code+'.pmtiles',code),'https://spidersqdn.github.io/MapData/'+code+'.pmtiles');
     assert.equal(await ctx.mapSrc(code+'-terrain.pmtiles',code),'https://spidersqdn.github.io/TerrainData/'+code+'-terrain.pmtiles');
@@ -966,6 +966,10 @@ test('four countries offer map and terrain only; no Thai database or ENROUTE fal
     await assert.rejects(ctx.fetchPackData('airports',code),/Database/);
   }
   assert.equal(requested.length,8);
+  assert.equal(ctx.packMapsOnly('MS'),false);
+  assert.equal(ctx.packHasOnlineDatabase('MS'),true);
+  assert.equal(await ctx.mapSrc('MY-SG.pmtiles','MS'),'https://spidersqdn.github.io/MapData/MY-SG.pmtiles');
+  assert.equal(await ctx.mapSrc('MY-SG-terrain.pmtiles','MS'),'https://spidersqdn.github.io/TerrainData/MY-SG-terrain.pmtiles');
   assert.equal(ctx.packMapsOnly('SG'),false);
   assert.equal(ctx.packHasOnlineDatabase('SG'),true);
   assert.equal(ctx.packChartsSite('SG'),'https://spidersqdn.github.io/AirNavFlow/data/packs/SG/charts/');

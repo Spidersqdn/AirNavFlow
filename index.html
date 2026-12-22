@@ -2074,6 +2074,12 @@ const COUNTRY_PACKS={
     terrainSite:'https://spidersqdn.github.io/TerrainData/',
     enrouteSite:'',mapsOnly:true
   },
+  MS:{
+    name:'ANF-Malaysia & Singapore',center:[4,109],zoom:5,basemap:'MY-SG.pmtiles',terrain:'MY-SG-terrain.pmtiles',
+    mapSite:'https://spidersqdn.github.io/MapData/',terrainSite:'https://spidersqdn.github.io/TerrainData/',
+    enrouteSite:DB_SITE+'packs/MY/',chartsSite:DB_SITE+'packs/MY/charts/',
+    databaseUrl:ANF_SITE+'data/packs/MS/database.review.json'
+  },
   SG:{
     name:'ANF-Singapore',center:[1.35,103.82],zoom:11,basemap:'SG.pmtiles',terrain:'SG-terrain.pmtiles',
     mapSite:'https://spidersqdn.github.io/MapData/',
@@ -2090,6 +2096,7 @@ try{
   if(packCodes.includes(saved.active))packCode=saved.active;
   if(Array.isArray(saved.visible))visiblePackCodes=packCodes.filter(code=>saved.visible.includes(code));
   else visiblePackCodes=[packCode];
+  if(visiblePackCodes.includes('MS'))visiblePackCodes=visiblePackCodes.filter(c=>c!=='MY'&&c!=='SG');
 }catch(e){}
 function packName(code){return COUNTRY_PACKS[code]?.name||'ANF-'+code;}
 function packMapSite(code){return COUNTRY_PACKS[code]?.mapSite||'';}
@@ -11076,7 +11083,7 @@ function chartDbPreset(c,on){
   c.gcp=g.map(function(p){return {x:p[0],y:p[1],lat:p[2],lng:p[3]};});c.gcpAuto=true;
 }
 function chartIcao(c){
-  var m=String(c.db||'').match(/(?:^|\/)((?:V[A-Z]|WM|WB)[A-Z]{2})\b/i)||String(c.name||'').match(/\b((?:V[A-Z]|WM|WB)[A-Z]{2})\b/i);
+  var m=String(c.db||'').match(/(?:^|\/)((?:V[A-Z]|WM|WB|WS)[A-Z]{2})\b/i)||String(c.name||'').match(/\b((?:V[A-Z]|WM|WB|WS)[A-Z]{2})\b/i);
   return m?m[1].toUpperCase():String(c.db||'').slice(0,4).toUpperCase();
 }
 /* NOT TO SCALE (no grid fit): north-up, pinned at one known point (crossing of a lat + a long label, from
@@ -11106,6 +11113,10 @@ function chartDbMerge(){
   if(!chartCur())chartSetCur(charts[0]||null);
 }
 async function fetchPackChartIndex(code){
+  if(code==='MS'){
+    const lists=await Promise.all([fetchPackChartIndex('MY'),fetchPackChartIndex('SG')]);
+    return lists.flat().map(e=>({...e,pack:'MS'}));
+  }
   const site=packChartsSite(code);
   if(!site)return [];
   const lsKey='fp-charts-db-pub'+packCacheSuffix(code);
@@ -12818,7 +12829,8 @@ function setupVisiblePacks(){
   };
   renderVisiblePackOptions();
   dialog.onclose=function(){
-    const next=[...root.querySelectorAll('input:checked')].map(input=>input.value);
+    const checked=[...root.querySelectorAll('input:checked')].map(input=>input.value);
+    const next=checked.includes('MS')?checked.filter(c=>c!=='MY'&&c!=='SG'):checked;
     if(next.join()===visiblePackCodes.join())return;
     try{
       savePacks(packCodes,packCode,next);
@@ -12829,7 +12841,7 @@ function setupVisiblePacks(){
 }
 function switchPack(code,{moveMap=true}={}){
   const nextCodes=[...new Set([...packCodes,code])];
-  const nextVisible=[...new Set([...visiblePackCodes,code])];
+  const nextVisible=[...new Set([...visiblePackCodes,code])].filter(c=>code==='MS'?c!=='MY'&&c!=='SG':(code==='MY'||code==='SG')?c!=='MS':true);
   savePacks(nextCodes,code,nextVisible);
   packCodes=nextCodes;
   visiblePackCodes=nextVisible;

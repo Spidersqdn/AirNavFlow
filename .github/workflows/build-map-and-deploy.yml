@@ -14,6 +14,7 @@ on:
       - 'tools/singapore_charts.*'
       - 'data/packs/SG/**'
       - 'tools/garmin_airports.py'
+      - 'tools/merge_my_sg.py'
   push:
     branches: [main]
     paths-ignore: ["notam/inbox/**"] # handled by notam-import.yml
@@ -106,6 +107,12 @@ jobs:
         run: python3 -I tools/civil_airport_reference.py
       - name: Airport data for the Garmin watch app (garmin/)
         run: python3 -I tools/garmin_airports.py
+      - name: Build combined Malaysia Singapore planning database and Garmin pack
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --max-time 90 https://spidersqdn.github.io/DataBase/AirNavFlow/packs/MY/database.review.json -o "$RUNNER_TEMP/my-db.json"
+          curl --fail --location --retry 3 --max-time 90 https://spidersqdn.github.io/DataBase/AirNavFlow/packs/MY/garmin.json -o "$RUNNER_TEMP/my-watch.json"
+          python3 -I tools/merge_my_sg.py "$RUNNER_TEMP/my-db.json" "$RUNNER_TEMP/my-watch.json"
       - name: Stage Thailand PMTiles from AirNavFlow release into map/
         env:
           GH_TOKEN: ${{ github.token }}
