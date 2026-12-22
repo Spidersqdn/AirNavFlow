@@ -36,4 +36,4 @@ python tools/garmin_sea.py
 
 ## Singapore
 
-The regional trial includes Singapore overview TOPO. The SG sync catalogue is labelled Singapore REVIEW: two civil airports and 20/20 ENR 5.1 records. WSR6~ is an approximate review shape (about 257 m discrepancy at the published ATZ join). It is not a clearance boundary. Verify current CAAS AIP and NOTAM; never use for navigation.
+The regional trial includes Singapore overview TOPO. The SG sync catalogue is labelled Singapore: two civil airports and 20/20 ENR 5.1 records. WSR6~ is an approximate review shape (about 257 m discrepancy at the published ATZ join). It is not a clearance boundary. Verify current CAAS AIP and NOTAM; never use for navigation.

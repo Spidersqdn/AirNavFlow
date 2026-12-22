@@ -102,6 +102,7 @@ class TestPythonScripts(unittest.TestCase):
             self.assertIn("TH", codes)
             self.assertIn("MY", codes)
             self.assertIn("SG", codes)
+            self.assertEqual(next(p["name"] for p in idx["packs"] if p["code"] == "SG"), "Singapore")
             with open(sg_dst, encoding="utf-8") as fh:
                 sg = json.load(fh)
             self.assertEqual({a[0] for a in sg["ap"]}, {"WSSS", "WSSL"})

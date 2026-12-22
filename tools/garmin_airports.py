@@ -119,7 +119,7 @@ assert len(sg_ap) == 2 and len(sg_as) == 20 and not sg_db['omittedAirspace']
 assert sg_db['approximateAirspace'] == ['WSR6']
 sg_payload = {'v': sg_db['effectiveDate'], 'ap': sg_ap, 'as': sg_as, 'notForNavigation': True, 'airspaceComplete': False, 'enr51RecordsComplete': True, 'approximateAirspace': sg_db['approximateAirspace'], 'omittedAirspace': []}
 (garmin_dir / 'SG.json').write_text(json.dumps(sg_payload, separators=(',', ':')), encoding='utf-8')
-packs.append({'code': 'SG', 'name': 'Singapore REVIEW', 'url': f'{ANF_BASE}/SG.json', 'lat': 1.35, 'lon': 103.82})
+packs.append({'code': 'SG', 'name': 'Singapore', 'url': f'{ANF_BASE}/SG.json', 'lat': 1.35, 'lon': 103.82})
 index_dst = garmin_dir / "index.json"
 index_payload = {"v": today, "packs": packs}
 index_dst.write_text(json.dumps(index_payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
