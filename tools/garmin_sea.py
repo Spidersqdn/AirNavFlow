@@ -18,9 +18,9 @@ PLACES = {  # smoke checks, including both sides of Malaysia
     "TH": (100.5, 13.75), "MY": (101.69, 3.14), "MY-east": (116.07, 5.98),
     "MM": (96.16, 16.8), "MM-west": (92.9, 20.14), "MM-north": (97.4, 25.4),
     "LA": (102.61, 17.96), "KH": (104.93, 11.56), "VN": (105.85, 21.03),
-    "VN-east": (109.19, 12.24),
+    "VN-east": (109.19, 12.24), "SG": (103.82, 1.35),
 }
-COUNTRIES = {"THA", "MYS", "MMR", "LAO", "KHM", "VNM"}
+COUNTRIES = {"THA", "MYS", "MMR", "LAO", "KHM", "VNM", "SGP"}
 MAX_BYTES = 5400  # limits on new cell input, not an estimate of VM heap
 MAX_POINTS = 360
 MAX_CELLS = 120

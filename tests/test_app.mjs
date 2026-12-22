@@ -121,7 +121,7 @@ function buildSandbox() {
     pts: [],
     RWY_INFO: { VTBD: [[{ lat: 13.90, lng: 100.60 }, { lat: 13.92, lng: 100.61 }]] },
     chartMeta: { sel: '', items: {} },
-    APX: { VTCC: ['VTCC', 'CNX', '?????????', '?????????', 18.7714, 98.9628, 1036] },
+    APX: { VTCC: ['VTCC', 'CNX', 'เชียงใหม่', 'เชียงใหม่', 18.7714, 98.9628, 1036] },
   };
   vm.createContext(ctx);
 
@@ -206,7 +206,7 @@ test('PWA manifest, service worker assets, and CONTEXT.md length', () => {
 /* ---------- 2. Security / Privacy Guard ---------- */
 
 test('Security: no plaintext POC files or phone numbers in index.html / data/', () => {
-  for (const plain of ['???.txt', 'CSAR.txt', '??.???.txt']) {
+  for (const plain of ['มทบ.txt', 'CSAR.txt', 'ผบ.ฝูง.txt']) {
     assert.equal(fs.existsSync(path.join(ROOT, 'data', plain)), false, `plaintext POC file present: data/${plain}`);
   }
   const phoneRx = /0[689]\d-\d{3}-\d{4}/g;
@@ -226,7 +226,7 @@ test('parseCoordInput handles digits-only, DDM, DMS, decimal, and rejects invali
   assert.ok(Math.abs(app.parseCoordInput('1003645', false) - (100 + 36.45 / 60)) < 1e-6);
 
   // DDM with prefix/suffix
-  assert.ok(Math.abs(app.parseCoordInput("13�54.750'N", true) - (13 + 54.75 / 60)) < 1e-6);
+  assert.ok(Math.abs(app.parseCoordInput("13°54.750'N", true) - (13 + 54.75 / 60)) < 1e-6);
   assert.ok(Math.abs(app.parseCoordInput('N13 54.750', true) - (13 + 54.75 / 60)) < 1e-6);
   assert.ok(Math.abs(app.parseCoordInput('E100 36.450', false) - (100 + 36.45 / 60)) < 1e-6);
   assert.ok(Math.abs(app.parseCoordInput('13 54.750 S', true) + (13 + 54.75 / 60)) < 1e-6);
@@ -250,12 +250,12 @@ test('parseCoordInput handles digits-only, DDM, DMS, decimal, and rejects invali
 });
 
 test('formatDDM / formatDigitsInput / ddmShort formatting', () => {
-  assert.equal(app.formatDDM(13 + 54.75 / 60, true), "13�54.750'N");
-  assert.equal(app.formatDDM(100 + 36.45 / 60, false), "100�36.450'E");
+  assert.equal(app.formatDDM(13 + 54.75 / 60, true), "13°54.750'N");
+  assert.equal(app.formatDDM(100 + 36.45 / 60, false), "100°36.450'E");
   assert.equal(app.formatDigitsInput(13 + 54.75 / 60, true), '135475');
   assert.equal(app.formatDigitsInput(100 + 36.45 / 60, false), '1003645');
-  assert.equal(app.ddmShort(13 + 54.75 / 60, true), "N13�54.75'");
-  assert.equal(app.ddmShort(100 + 36.45 / 60, false), "E100�36.45'");
+  assert.equal(app.ddmShort(13 + 54.75 / 60, true), "N13°54.75'");
+  assert.equal(app.ddmShort(100 + 36.45 / 60, false), "E100°36.45'");
 });
 
 test('MGRS round-trip accuracy across Thailand (< 5 m)', () => {
@@ -364,7 +364,7 @@ test('Live notam/latest.txt parses cleanly if present', () => {
 
 test('CSV export -> import round-trip with Thai names & special chars', () => {
   app.pts = [
-    { lat: 13.9125, lng: 100.60675, name: 'VTBD ????????', remark: 'DEP, RWY "21R"' },
+    { lat: 13.9125, lng: 100.60675, name: 'VTBD ดอนเมือง', remark: 'DEP, RWY "21R"' },
     { lat: 14.874444, lng: 100.663333, name: 'VTBL', remark: 'ARR' },
   ];
   const off = [{ lat: 14.5, lng: 100.8, name: 'OFF 1', remark: 'Landmark' }];
@@ -374,7 +374,7 @@ test('CSV export -> import round-trip with Thai names & special chars', () => {
   const back = app.parseCsvRoute(csv);
   assert.equal(back.route.length, 2);
   assert.equal(back.off.length, 1);
-  assert.equal(back.route[0].name, 'VTBD ????????');
+  assert.equal(back.route[0].name, 'VTBD ดอนเมือง');
   assert.equal(back.route[0].remark, 'DEP, RWY "21R"');
   assert.ok(Math.abs(back.route[1].lat - 14.874444) < 1e-5);
   assert.equal(back.off[0].name, 'OFF 1');
@@ -385,7 +385,7 @@ test('GPX, Garmin GPX, Garmin route text, and .SET binary export', () => {
     { lat: 13.9125, lng: 100.60675, name: 'VTBD & Co', remark: 'Start' },
     { lat: 14.874444, lng: 100.663333, name: 'VTBL', remark: '' },
   ];
-  const off = [{ lat: 14.2, lng: 100.5, name: '????????', remark: '' }];
+  const off = [{ lat: 14.2, lng: 100.5, name: 'จุดสำรอง', remark: '' }];
 
   const gpx = app.buildRouteGpx(off);
   assert.match(gpx, /<rtept lat="13\.9125000" lon="100\.6067500"><name>VTBD &amp; Co<\/name>/);
@@ -426,7 +426,7 @@ test('parseDataTxt parses the public CoWork backups', () => {
 /* ---------- 7. Encryption / Hash Helpers ---------- */
 
 test('chartSha matches Node SHA-256 and chartOpen decrypts ANF1 AES-GCM', async () => {
-  for (const s of ['', 'AirNavFlow', '????????????? 2026']) {
+  for (const s of ['', 'AirNavFlow', 'ทดสอบรหัสผ่าน 2026']) {
     const expected = createHash('sha256').update(s, 'utf8').digest('hex');
     assert.equal(app.chartSha(s), expected);
   }
@@ -434,7 +434,7 @@ test('chartSha matches Node SHA-256 and chartOpen decrypts ANF1 AES-GCM', async 
   const rawKey = webcrypto.getRandomValues(new Uint8Array(32));
   const iv = webcrypto.getRandomValues(new Uint8Array(12));
   const key = await webcrypto.subtle.importKey('raw', rawKey, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
-  const plainText = '11 | ?.?. ????? | 44 | ??????? | 081-000-0000\n';
+  const plainText = '11 | พ.อ. ทดสอบ | 44 | ตำแหน่ง | 081-000-0000\n';
   const ct = new Uint8Array(await webcrypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(plainText)));
 
   const blob = new Uint8Array(4 + 12 + ct.length);
@@ -504,24 +504,24 @@ test('parseMetar decodes Thai & international METARs and flight categories', () 
 });
 
 test('rwyWindComponents and densityAltitudeFt accuracy', () => {
-  // Pure headwind (wind 210� 10 kt on RWY 210�)
+  // Pure headwind (wind 210° 10 kt on RWY 210°)
   const hw = app.rwyWindComponents(210, 10, null, 210);
   assert.equal(hw.hw, 10);
   assert.equal(hw.xw, 0);
 
-  // Pure tailwind (wind 030� 10 kt on RWY 210�)
+  // Pure tailwind (wind 030° 10 kt on RWY 210°)
   const tw = app.rwyWindComponents(30, 10, null, 210);
   assert.equal(tw.hw, -10);
   assert.equal(tw.xw, 0);
 
-  // Pure crosswind from right (wind 300� 12G20 kt on RWY 210�)
+  // Pure crosswind from right (wind 300° 12G20 kt on RWY 210°)
   const xr = app.rwyWindComponents(300, 12, 20, 210);
   assert.equal(xr.hw, 0);
   assert.equal(xr.xw, 12);
   assert.equal(xr.xwSide, 'R');
   assert.equal(xr.gXw, 20);
 
-  // Pure crosswind from left (wind 120� 10 kt on RWY 210�)
+  // Pure crosswind from left (wind 120° 10 kt on RWY 210°)
   const xl = app.rwyWindComponents(120, 10, null, 210);
   assert.equal(xl.hw, 0);
   assert.equal(xl.xw, 10);
@@ -531,9 +531,9 @@ test('rwyWindComponents and densityAltitudeFt accuracy', () => {
   assert.equal(app.rwyWindComponents(0, 0, null, 210).hw, 0);
   assert.equal(app.rwyWindComponents('VRB', 5, null, 210).vrb, true);
 
-  // Density altitude at sea level ISA (0 ft, 15�C, 1013.25 hPa) == 0 ft
+  // Density altitude at sea level ISA (0 ft, 15°C, 1013.25 hPa) == 0 ft
   assert.equal(app.densityAltitudeFt(0, 15, 1013.25), 0);
-  // Hot Bangkok day: VTBD 9 ft, 35�C, QNH 1010 (~2,500 ft DA)
+  // Hot Bangkok day: VTBD 9 ft, 35°C, QNH 1010 (~2,500 ft DA)
   const da = app.densityAltitudeFt(9, 35, 1010);
   assert.ok(da > 2400 && da < 2600, `unexpected VTBD DA: ${da}`);
 });
@@ -622,7 +622,7 @@ test('windTriangle E6B accuracy (WCA, HDG, GS, wraparound, and WIND>TAS)', () =>
   assert.ok(Math.abs(rx.hdg - 9.594) < 0.02);
   assert.ok(Math.abs(rx.gs - 118.32) < 0.05);
 
-  // Left crosswind wrapping across 360� (CRS 005, wind 275/20kt, TAS 120) -> HDG ~355.4�
+  // Left crosswind wrapping across 360° (CRS 005, wind 275/20kt, TAS 120) -> HDG ~355.4°
   const lx = app.windTriangle(120, 5, 275, 20);
   assert.ok(Math.abs(lx.wca + 9.594) < 0.02);
   assert.ok(Math.abs(lx.hdg - 355.406) < 0.02);
@@ -640,15 +640,15 @@ test('North Up / Track Up bearing helpers and screen-to-map delta rotation', () 
   assert.equal(app.normalizeBearing(-15), 345);
   assert.ok(Number.isNaN(app.normalizeBearing('')));
 
-  // Shortest-arc smoothing across 359� <-> 001�
+  // Shortest-arc smoothing across 359° <-> 001°
   assert.ok(Math.abs(app.smoothBearing(350, 10, 0.5) - 0) < 1e-6);
   assert.ok(Math.abs(app.smoothBearing(10, 350, 0.5) - 0) < 1e-6);
 
-  // Heading East (090�): map rotates -90� CCW so East is UP;
+  // Heading East (090°): map rotates -90° CCW so East is UP;
   // tapping/dragging UP on screen (0, -100) maps to +East (+100, 0) in Leaflet pane coords
   const [rx, ry] = app.rotateMapDelta(0, -100, 90);
   assert.ok(Math.abs(rx - 100) < 1e-6 && Math.abs(ry) < 1e-6);
-  // Heading South (180�): dragging UP (0, -100) maps to +South (0, +100)
+  // Heading South (180°): dragging UP (0, -100) maps to +South (0, +100)
   const [sx, sy] = app.rotateMapDelta(0, -100, 180);
   assert.ok(Math.abs(sx) < 1e-6 && Math.abs(sy - 100) < 1e-6);
 });
@@ -910,7 +910,7 @@ test('country downloads exclude encrypted entries and confidential charts requir
   assert.equal(ctx.chartDbEntries()[0].f, 'local.pdf');
   assert.equal(ctx.confidentialCharts()[0].f, 'b.pdf');
   assert.doesNotMatch(APP_JS, /loadRtaAirfields/);
-  assert.equal(fs.existsSync(path.join(ROOT, 'data', '??????? ??.txt')), false);
+  assert.equal(fs.existsSync(path.join(ROOT, 'data', 'สนามบิน ทบ.txt')), false);
 });
 
 test('country tile sites split MY while preserving TH and local pack archive keys', async () => {
@@ -975,7 +975,7 @@ test('four countries offer map and terrain only; no Thai database or ENROUTE fal
   assert.equal(ctx.packHasOnlineDatabase('MY'),true);
   assert.equal(ctx.packMapsOnly('MY'),false);
   assert.match(APP_JS,/localDatabaseOnly\?await importPackDatabase\(/);
-  assert.match(APP_JS,/MAP\/TERRAIN ONLY - AIP NOT INCLUDED/);
+  assert.match(APP_JS,/MAP\/TERRAIN ONLY — AIP NOT INCLUDED/);
   assert.match(APP_JS,/\['OSM','TERRAIN'\]\.includes\(label\)/);
 });
 
@@ -1153,7 +1153,7 @@ test('civil airport references are separate from the AIP dataset', async () => {
   const refs=await ctx.loadCivilAirportReference('LA');
   assert.equal(refs.length,1);
   ctx.drawCivilAirportReference(refs[0]);
-  assert.match(calls[0][1].icon.html,/? ABC<\/span>/);
+  assert.match(calls[0][1].icon.html,/✈ ABC<\/span>/);
   assert.doesNotMatch(calls[0][1].icon.html,/REF/);
   assert.match(calls[0][2],/NOT FOR NAVIGATION/);
   assert.doesNotMatch(extractFunction(APP_JS,'drawCivilAirportReference'),/APX|visibleAirports|drawPackAirport/);

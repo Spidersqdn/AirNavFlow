@@ -51,12 +51,12 @@ class TestPythonScripts(unittest.TestCase):
 
     def test_notam_clean(self):
         raw = "\n".join([
-            "??????????????? (VTBD)",
+            "สนามบินดอนเมือง (VTBD)",
             "(A1001/26 NOTAMN",
             "Q) VTBB/QMRLC/IV/NBO/A/000/999/1355N10036E005",
             "A) VTBD B) 2612010000 C) 2612312359",
             "E) RWY 21R CLSD)",
-            "?????????????????",
+            "หมายเหตุเพิ่มเติม",
             "(A1002/26 NOTAMN",
             "A) VTCC B) 2612010000 C) PERM",
             "E) TWY A CLSD)",
@@ -65,7 +65,7 @@ class TestPythonScripts(unittest.TestCase):
         self.assertEqual(len(blocks), 2)
         self.assertTrue(blocks[0].startswith("(A1001/26 NOTAMN"))
         self.assertTrue(blocks[0].endswith(")"))
-        self.assertNotIn("????????", blocks[0])
+        self.assertNotIn("หมายเหตุ", blocks[0])
         self.assertTrue(blocks[1].startswith("(A1002/26 NOTAMN"))
 
     def test_garmin_airports_builder(self):
