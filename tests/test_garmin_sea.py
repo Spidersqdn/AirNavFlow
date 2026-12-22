@@ -31,6 +31,12 @@ class RegionalPack(unittest.TestCase):
                 self.assertNotIn(r*100+c, seen)
                 seen.add(r*100+c)
 
+    def test_singapore_coverage(self):
+        self.assertIn('SGP', sea.COUNTRIES)
+        pos = sea.PLACES['SG']
+        self.assertFalse(sea.bm.inside(pos))
+        self.assertEqual(sea.bounds(sea.bm.cell_of(pos)), (102, 0, 104, 2))
+
     def test_dense_tile(self):
         lines = [Line(109.124, 10.5)] * 2000
         d = {key: lines for key in "bcvrkpe"}
