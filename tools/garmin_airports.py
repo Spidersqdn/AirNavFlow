@@ -120,6 +120,37 @@ assert sg_db['approximateAirspace'] == ['WSR6']
 sg_payload = {'v': sg_db['effectiveDate'], 'ap': sg_ap, 'as': sg_as, 'notForNavigation': True, 'airspaceComplete': False, 'enr51RecordsComplete': True, 'approximateAirspace': sg_db['approximateAirspace'], 'omittedAirspace': []}
 (garmin_dir / 'SG.json').write_text(json.dumps(sg_payload, separators=(',', ':')), encoding='utf-8')
 packs.append({'code': 'SG', 'name': 'Singapore', 'url': f'{ANF_BASE}/SG.json', 'lat': 1.35, 'lon': 103.82})
+# Myanmar is a dated, incomplete review pack, not an operational AIRAC release.
+# Snapshot of DataBase review PR #69; never stamp it with today's date.
+mm = json.loads((Path(root) / "data/packs/MM/garmin.review.json").read_text(encoding="utf-8"))
+assert mm["releaseReady"] is False and mm["notForNavigation"] is True
+assert mm["airspaceComplete"] is False and len(mm["withheldAirspace"]) == 12
+assert len(mm["ap"]) == 34 and len(mm["as"]) == 98
+assert len({a[0] for a in mm["ap"]}) == 34
+assert not set(mm["withheldAirspace"]) & {z[1].split("-S")[0] for z in mm["as"]}
+for a in mm["ap"]:
+    assert len(a) == 6 and len(a[0]) == 4 and -90 <= a[2] <= 90 and -180 <= a[3] <= 180
+    assert all(len(row) == 2 and all(isinstance(x, str) for x in row) for row in a[5])
+    a[5].insert(0, ["STATUS", "REVIEW - NOT FOR NAVIGATION"])
+    a[5].insert(1, ["LAST REVIEW", mm["lastReviewedAt"]])
+for z in mm["as"]:
+    assert len(z) == 5 and z[0] in ("P", "R", "D")
+    d = z[4]
+    if z[3] == "P":
+        assert 6 <= len(d) <= 128 and len(d) % 2 == 0
+        assert all(-90 <= lat <= 90 and -180 <= lon <= 180 for lat, lon in zip(d[::2], d[1::2]))
+    else:
+        assert z[3] in ("C", "S") and len(d) == (3 if z[3] == "C" else 5)
+        assert -90 <= d[0] <= 90 and -180 <= d[1] <= 180 and d[2] > 0
+        assert all(0 <= bearing <= 360 for bearing in d[3:])
+    z[2] = "REVIEW: " + z[2]
+# Existing Garmin builds use v to detect stale data. Use the actual ENR source
+# date, not the future candidate effective date or the review/build date.
+mm["v"] = mm["sourcePageDate"]
+(garmin_dir / "MM.json").write_text(json.dumps(mm, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+packs.append({"code": "MM", "name": "Myanmar REVIEW", "url": f"{ANF_BASE}/MM.json",
+              "lat": 21.0, "lon": 96.0, "notForNavigation": True,
+              "lastReviewedAt": mm["lastReviewedAt"], "sourcePageDate": mm["sourcePageDate"]})
 index_dst = garmin_dir / "index.json"
 index_payload = {"v": today, "packs": packs}
 index_dst.write_text(json.dumps(index_payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
