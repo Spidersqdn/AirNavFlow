@@ -1289,4 +1289,40 @@ test('waypoint editors place RADIAL / DME before LAT / LONG and default to radia
   }
 });
 
+test('GAS ?routes=1 lists active saved Garmin routes newest-first and skips expired', () => {
+  const gasSrc = fs.readFileSync(path.join(ROOT, 'gas/Code.js'), 'utf8');
+  const now = Date.now();
+  const propsData = {
+    GITHUB_TOKEN: 'secret',
+    r_1111: JSON.stringify({ t: 'VTBD 13.91 100.60;WP2 14.00 100.20;VTBK 14.10 99.92|OFF1 14.05 100.30', ts: now - 1000 }),
+    r_2222: JSON.stringify({ t: 'VTBS 13.69 100.75;VTCC 18.77 98.96', ts: now - 3600000 }),
+    r_3333: JSON.stringify({ t: 'OLD1 13.00 100.00;OLD2 14.00 100.00', ts: now - 8 * 864e5 }),
+  };
+  const ctx = {
+    PropertiesService: { getScriptProperties: () => ({ getProperties: () => propsData }) },
+    ContentService: {
+      MimeType: { JSON: 'application/json' },
+      createTextOutput: s => ({ text: s, setMimeType() { return this; } }),
+    },
+    Date, Math, JSON, Object, String,
+  };
+  vm.runInNewContext(gasSrc, ctx);
+  const out = ctx.doGet({ parameter: { routes: '1' } });
+  const parsed = JSON.parse(out.text);
+  assert.equal(parsed.days, 7);
+  assert.equal(parsed.max, 50);
+  assert.equal(parsed.routes.length, 2);
+  assert.equal(parsed.routes[0].code, '1111');
+  assert.equal(parsed.routes[0].from, 'VTBD');
+  assert.equal(parsed.routes[0].to, 'VTBK');
+  assert.equal(parsed.routes[0].pts, 3);
+  assert.equal(parsed.routes[0].off, 1);
+  assert.equal(parsed.routes[1].code, '2222');
+  assert.equal(parsed.routes[1].from, 'VTBS');
+  assert.equal(parsed.routes[1].to, 'VTCC');
+  assert.equal(parsed.routes[1].off, 0);
+  assert.match(extractFunction(APP_JS, 'openGarminCodeList'), /WX_NOAA_PROXY\+'\?routes=1'/);
+});
+
+
 
