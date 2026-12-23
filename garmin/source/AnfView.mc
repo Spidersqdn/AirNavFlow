@@ -42,7 +42,8 @@ class AnfView extends WatchUi.View {
     var mLat = null;
     var mLon = null;
     var mTrackUp = false;
-    var mLastTrack = 0.0;
+    var mLastTrack = null;  // no reliable ground track yet
+    var mTopoTrack = null;  // current GPS ground track for TOPO MAP (>= 2 kt)
     var mMapAngle = 0.0;
     var mHdg = null;    // degrees true, only when moving
     var mGsKt = 0.0;
@@ -576,9 +577,16 @@ class AnfView extends WatchUi.View {
         if (info.heading != null && mGsKt > 5) {
             mHdg = Math.toDegrees(info.heading);
             if (mHdg < 0) { mHdg += 360; }
-            mLastTrack = mHdg;
         } else {
             mHdg = null;
+        }
+        // Allow slow movement on TOPO without changing the HSI heading threshold.
+        mTopoTrack = null;
+        if (info.position != null && info.accuracy != null && info.accuracy >= Position.QUALITY_POOR &&
+            info.speed != null && info.heading != null && mGsKt >= 2.0) {
+            mTopoTrack = Math.toDegrees(info.heading);
+            if (mTopoTrack < 0) { mTopoTrack += 360; }
+            mLastTrack = mTopoTrack;
         }
         mTrk.onPos(info, mLat, mLon, mGsKt);
         WatchUi.requestUpdate();
@@ -1027,13 +1035,31 @@ class AnfView extends WatchUi.View {
         ]);
     }
 
+    function topoOrientLabel() {
+        if (!mTrackUp) { return "North Up"; }
+        if (mLastTrack == null) { return "Track Up / WAIT"; }
+        if (mTopoTrack == null) { return "Track Up / HOLD"; }
+        return "Track Up";
+    }
+
+    function setTopoOrientation(trackUp as Boolean) as Void {
+        mTrackUp = trackUp;
+        var saved = true;
+        try { Application.Storage.setValue("trackUp", trackUp); }
+        catch (ex) { saved = false; System.println("Orientation storage: " + ex.toString()); }
+        if (WatchUi has :showToast) {
+            WatchUi.showToast(saved ? topoOrientLabel() : "ORIENTATION NOT SAVED", {});
+        }
+        WatchUi.requestUpdate();
+    }
+
     function drawMap(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var cx = w / 2;
         var cy = (h * MAP_SHIP_Y).toNumber();
         var rng = RANGES[mRange];
-        mMapAngle = mTrackUp ? mLastTrack : 0.0;
+        mMapAngle = mTrackUp && mLastTrack != null ? mLastTrack : 0.0;
         var angle = Math.toRadians(mMapAngle);
         gMapCos = Math.cos(angle);
         gMapSin = Math.sin(angle);
@@ -1108,8 +1134,8 @@ class AnfView extends WatchUi.View {
 
         // own ship: blinking yellow dot (1 s on / 1 s off), track line when moving
         dc.setColor(nc(Graphics.COLOR_YELLOW), Graphics.COLOR_TRANSPARENT);
-        if (mHdg != null) {
-            var t = Math.toRadians(mHdg - mMapAngle);
+        if (mTopoTrack != null) {
+            var t = Math.toRadians(mTopoTrack - mMapAngle);
             dc.drawLine(shipX + 8 * Math.sin(t), shipY - 8 * Math.cos(t), shipX + rad * Math.sin(t), shipY - rad * Math.cos(t));
         }
         if (mBlink) {

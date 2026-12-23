@@ -670,9 +670,11 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
         }
         var previous = mV.activePage();
         WatchUi.popView(WatchUi.SLIDE_DOWN);
-        if (id == :toggleOrient) {
-            mV.mTrackUp = !mV.mTrackUp;
-            Application.Storage.setValue("trackUp", mV.mTrackUp);
+        if (id == :orientation) {
+            anfOrientationMenu(mV);
+            return;
+        } else if (id == :northUp || id == :trackUp) {
+            mV.setTopoOrientation(id == :trackUp);
         } else if (id == :night) {
             setNight(!gNight);
         } else if (id == :bright) {
@@ -723,6 +725,13 @@ class AnfTrackMenuDelegate extends WatchUi.Menu2InputDelegate {
     }
 }
 
+function anfOrientationMenu(v) {
+    var m = new WatchUi.Menu2({ :title => "TOPO ORIENTATION" });
+    m.addItem(new WatchUi.MenuItem("NORTH UP", v.mTrackUp ? "True north" : "ACTIVE", :northUp, {}));
+    m.addItem(new WatchUi.MenuItem("TRACK UP", v.mTrackUp ? v.topoOrientLabel() : "GPS ground track", :trackUp, {}));
+    WatchUi.pushView(m, new AnfTrackMenuDelegate(v), WatchUi.SLIDE_UP);
+}
+
 function anfMenu(v) {
     var m = new WatchUi.Menu2({ :title => "AirNavFlow" });
     // SPD 14 DEC: NIGHT MODE first on every page
@@ -736,7 +745,7 @@ function anfMenu(v) {
             } else {
                 m.addItem(new WatchUi.MenuItem("PAN MAP", "BACK to exit", :panTopo, {}));
             }
-            m.addItem(new WatchUi.MenuItem("ORIENTATION", v.mTrackUp ? "Track Up" : "North Up", :toggleOrient, {}));
+            m.addItem(new WatchUi.MenuItem("ORIENTATION", "TOPO: " + v.topoOrientLabel(), :orientation, {}));
             if (LC_ON) {
                 m.addItem(new WatchUi.ToggleMenuItem("FOREST / WATER", "green + blue fill", :cover, gCover, {}));
             }
