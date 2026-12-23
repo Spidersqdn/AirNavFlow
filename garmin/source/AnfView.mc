@@ -42,7 +42,7 @@ class AnfView extends WatchUi.View {
     var mLat = null;
     var mLon = null;
     var mTrackUp = false;
-    var mLastTrack = 0.0;
+    var mLastTrack = null;  // no reliable ground track yet
     var mMapAngle = 0.0;
     var mHdg = null;    // degrees true, only when moving
     var mGsKt = 0.0;
@@ -1027,13 +1027,31 @@ class AnfView extends WatchUi.View {
         ]);
     }
 
+    function topoOrientLabel() {
+        if (!mTrackUp) { return "North Up"; }
+        if (mLastTrack == null) { return "Track Up / WAIT"; }
+        if (mHdg == null) { return "Track Up / HOLD"; }
+        return "Track Up";
+    }
+
+    function setTopoOrientation(trackUp as Boolean) as Void {
+        mTrackUp = trackUp;
+        var saved = true;
+        try { Application.Storage.setValue("trackUp", trackUp); }
+        catch (ex) { saved = false; System.println("Orientation storage: " + ex.toString()); }
+        if (WatchUi has :showToast) {
+            WatchUi.showToast(saved ? topoOrientLabel() : "ORIENTATION NOT SAVED", {});
+        }
+        WatchUi.requestUpdate();
+    }
+
     function drawMap(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var cx = w / 2;
         var cy = (h * MAP_SHIP_Y).toNumber();
         var rng = RANGES[mRange];
-        mMapAngle = mTrackUp ? mLastTrack : 0.0;
+        mMapAngle = mTrackUp && mLastTrack != null ? mLastTrack : 0.0;
         var angle = Math.toRadians(mMapAngle);
         gMapCos = Math.cos(angle);
         gMapSin = Math.sin(angle);
