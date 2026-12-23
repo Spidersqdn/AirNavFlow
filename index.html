@@ -29,7 +29,7 @@
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--ink);color:var(--text);font-family:var(--sans)}
 body{position:fixed;top:0;left:0;right:0;width:100%;display:flex;flex-direction:row;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
-#panel{width:var(--panel-w,390px);flex:none;display:flex;flex-direction:column;background:#3d4249;border-right:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#panel{width:var(--panel-w,390px);flex:none;display:flex;flex-direction:column;background:#3d4249;border-right:1px solid var(--line);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #mapwrap{flex:1;position:relative;min-width:0}
 #map{position:absolute;inset:0;background:#555b63;cursor:crosshair}
 header{padding:16px 18px 12px;border-bottom:1px solid var(--line)}
@@ -66,17 +66,19 @@ button:hover{border-color:var(--cyan)}
 .params .wind-ctrl select{flex:1;min-width:0;padding:5px 3px;font-size:11px}
 .params .wind-ctrl button{flex:0 0 auto;padding:4px 7px;font-size:11px;font-weight:600;border-color:var(--cyan);color:var(--cyan);background:var(--panel2);white-space:nowrap}
 .params .wind-ctrl button:disabled{opacity:.5;cursor:wait}
-.leg-sub{display:block;font-size:10.5px;line-height:1.25;color:var(--cyan);white-space:nowrap}
+.leg-sub{display:block;font-size:9.5px;line-height:1.2;color:var(--cyan);white-space:nowrap}
 .leg-sub.gs{color:var(--mute)}
 .leg-sub.err{color:var(--red);font-weight:600}
-.legs{padding:10px 18px;border-bottom:1px solid var(--line)}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th{font-weight:400;color:var(--mute);text-align:right;padding:4px 4px 6px;font-size:12px}
+.legs{padding:8px 10px;border-bottom:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th{font-weight:400;color:var(--mute);text-align:right;padding:4px 2px 5px;font-size:10.5px;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
-td{padding:7px 4px;border-top:1px solid var(--line);text-align:right;font-family:var(--mono)}
-td:first-child{font-family:var(--sans)}
+td{padding:6px 2px;border-top:1px solid var(--line);text-align:right;font-family:var(--mono);vertical-align:top}
+td:first-child{font-family:var(--sans);min-width:0;word-break:break-word}
+td:not(:first-child){white-space:nowrap}
+td:last-child{padding-right:0}
 td button{padding:0 7px;line-height:22px;color:var(--red);background:none;border:none}
-.dot{display:inline-block;width:20px;height:20px;border-radius:50%;background:#9333ea;color:#fff;text-align:center;font:600 12px/20px var(--mono);margin-right:6px}
+.dot{display:inline-block;width:18px;height:18px;border-radius:50%;background:#9333ea;color:#fff;text-align:center;font:600 11px/18px var(--mono);margin-right:4px}
 .empty{color:var(--mute);font-size:14px;line-height:1.6;padding:8px 0}
 .notam-input-panel{padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
 .notam-input-panel textarea{width:100%;height:82px;font-size:11px;font-family:var(--mono);resize:vertical}
@@ -113,6 +115,8 @@ td button{padding:0 7px;line-height:22px;color:var(--red);background:none;border
 .pl{font-size:11px;color:var(--mute);font-family:var(--sans)}
 .wp-rmk{font-weight:400;font-style:italic;opacity:.85}
 .wp-coord{font-size:11px;color:var(--mute);font-family:ui-monospace,Menlo,Consolas,monospace;line-height:1.35;white-space:nowrap}
+.legs .wp-coord{font-size:10px;line-height:1.3;white-space:normal}
+.legs .wp-coord .wp-ll,.legs .wp-coord .wp-rad{white-space:nowrap}
 .wp-editor .wp-coord,.offroute-tooltip .wp-coord,.mapinfo-popup .wp-coord{color:inherit;opacity:.85;margin:2px 0 4px}
 .ap h4{margin:0 0 4px;font-size:14px}.ap div{font-size:12px;line-height:1.5}.ap .ap-info{margin-top:6px;max-height:240px;max-height:min(240px,34vh);overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px}.ap .ap-sec{margin:6px 0 2px;font-size:11px;font-weight:700;color:#1f6fb2;border-bottom:1px solid #d5dde5;line-height:1.4}.ap .ap-row{font-size:11.5px;line-height:1.4;font-family:var(--mono);color:#222}.ap .ap-row b{font-family:var(--sans);font-weight:700;color:#111;margin-right:4px}.ap .ap-add-btn{margin-top:8px;background:#f5b335;color:#1a1200;border:none;font-weight:600;padding:5px 10px}
 .ap-wx .wx-head{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.ap-wx .wx-cat{display:inline-block;padding:0 5px;border-radius:3px;font:700 10px/15px var(--mono);color:#fff;letter-spacing:.3px}.wx-VFR{background:#1e8e3e}.wx-MVFR{background:#1a73e8}.wx-IFR{background:#d93025}.wx-LIFR{background:#9c27b0}
@@ -1015,17 +1019,17 @@ td .wp-delete{
 /* Waypoint row controls: ↑ / ↓ vertically, Delete / Insert vertically */
 .wp-row-actions{
   display:grid;
-  grid-template-columns:24px 24px;
-  grid-template-rows:24px 24px;
-  gap:2px 4px;
+  grid-template-columns:22px 22px;
+  grid-template-rows:22px 22px;
+  gap:2px;
   align-items:center;
   justify-content:end;
 }
 .wp-row-actions .wp-move,
 .wp-row-actions .wp-delete,
 .wp-row-actions .insert-wp-mini{
-  width:24px;
-  height:24px;
+  width:22px;
+  height:22px;
   margin:0;
   padding:0;
   display:flex;
@@ -1611,7 +1615,7 @@ html.night-mode .app-dlg-box button.app-dlg-pri{background:#8f1d14!important;bor
   <label>ใช้กับ<select id="refScope"></select></label>
   <input id="refSearch" type="search" aria-label="ค้นหาสนามบิน" placeholder="ค้นหา ICAO หรือชื่อสนามบิน">
   <label>สนามบินอ้างอิง<select id="refAirport"></select></label>
-  <div class="wp-help">MINI MAP และ MSN CARD · AUTO ใช้ค่าเดิมของแต่ละหน้า</div>
+  <div class="wp-help">ตารางเส้นทาง, MINI MAP และ MSN CARD · AUTO ใช้ค่าเดิมของแต่ละจุด</div>
 </details>
 <div class="actions">
   <button id="undo">BACK</button>
@@ -3695,18 +3699,18 @@ function openOffRouteEditor(marker,p,index){
       '<label>สัญลักษณ์ / Symbol<select id="offEditSym" onchange="mmSymToggle(this)">'+['','E','H'].map(function(v){return '<option value="'+v+'"'+((p.sym||'')===v?' selected':'')+'>'+(v===''?'▲ Waypoint':v==='E'?'E (EMER)':'H (Helipad)')+'</option>';}).join('')+'</select></label>'+
       '<div class="wp-sym-rwy" style="display:'+(p.sym?'':'none')+'"><label>ร่อนลง (L/D)°<input id="offEditLd" type="text" inputmode="numeric" maxlength="3" value="'+esc(p.ld||'')+'"></label><label>วิ่งขึ้น (T/O)°<input id="offEditTo" type="text" inputmode="numeric" maxlength="3" value="'+esc(p.to||'')+'"></label></div>'+
       '<div class="wp-edit-tabs offroute-tabs">'+
-        '<button type="button" id="offEditLatBtn" class="active">LAT / LONG</button>'+
-        '<button type="button" id="offEditRadBtn">RADIAL / DME</button>'+
+        '<button type="button" id="offEditRadBtn" class="active">RADIAL / DME</button>'+
+        '<button type="button" id="offEditLatBtn">LAT / LONG</button>'+
         '<button type="button" id="offEditMapBtn" class="offroute-map-edit-btn">EDIT ON MAP</button>'+
       '</div>'+
-      '<div id="offEditLat" class="wp-edit-mode on">'+
-        '<label>Latitude 6 digits (DDMMmm)<input id="offEditLatVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lat,true))+'"></label>'+
-        '<label>Longitude 7 digits (DDDMMmm)<input id="offEditLngVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lng,false))+'"></label>'+
-      '</div>'+
-      '<div id="offEditRad" class="wp-edit-mode">'+
+      '<div id="offEditRad" class="wp-edit-mode on">'+
         '<label>Reference Airport (ICAO)<input id="offEditRefIcao" type="text" value="'+esc(radialInfo.icao)+'" placeholder="VTBD"></label>'+
         '<label>Radial (°)<input id="offEditRadial" type="number" min="0" max="359.9" step="0.1" value="'+radialInfo.radial.toFixed(1)+'"></label>'+
         '<label>DME (NM)<input id="offEditDme" type="number" min="0" step="0.1" value="'+radialInfo.dme.toFixed(1)+'"></label>'+
+      '</div>'+
+      '<div id="offEditLat" class="wp-edit-mode">'+
+        '<label>Latitude 6 digits (DDMMmm)<input id="offEditLatVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lat,true))+'"></label>'+
+        '<label>Longitude 7 digits (DDDMMmm)<input id="offEditLngVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lng,false))+'"></label>'+
       '</div>'+
       '<div class="wp-editor-actions offroute-edit-actions">'+
         '<button type="button" class="offroute-save" id="offEditSave">Save</button>'+
@@ -3721,7 +3725,7 @@ function openOffRouteEditor(marker,p,index){
   marker.once('popupopen',function(e){
     var root=e.popup.getElement();
     if(!root)return;
-    var mode='latlon';
+    var mode='radial';
     var committed=false;
     var launchingMapEdit=false;
 
@@ -3733,6 +3737,7 @@ function openOffRouteEditor(marker,p,index){
     var refInput=root.querySelector('#offEditRefIcao');
     var radialInput=root.querySelector('#offEditRadial');
     var dmeInput=root.querySelector('#offEditDme');
+    var initRadVal=radialInput.value, initDmeVal=dmeInput.value;
 
     function currentDraftPoint(){
       return getOffRouteEditPoint(index,p);
@@ -3755,6 +3760,8 @@ function openOffRouteEditor(marker,p,index){
       var ref={lat:ap[4],lng:ap[5]};
       radialInput.value=course(ref,ep).toFixed(1);
       dmeInput.value=dist(ref,ep).toFixed(1);
+      initRadVal=radialInput.value;
+      initDmeVal=dmeInput.value;
     }
 
     latBtn.onclick=function(){setMode('latlon');};
@@ -3801,6 +3808,10 @@ function openOffRouteEditor(marker,p,index){
           alert("Invalid coordinates. e.g. 135475 / 0994500 (or N13 54.750 / E099 45.000)");
           return;
         }
+      }else if(radialInput.value===initRadVal && dmeInput.value===initDmeVal){
+        lat=editPoint.lat;lng=editPoint.lng;
+        var keepIcao=refInput.value.trim().toUpperCase();
+        if(keepIcao && APX[keepIcao])p.refIcao=keepIcao;
       }else{
         var icao=refInput.value.trim().toUpperCase();
         var ap=APX[icao];
@@ -3937,6 +3948,7 @@ function drawOffRouteMarkers(){
 
     m.addTo(offRouteLayer);
   });
+  refreshOutputRef();
 }
 
 /* BACK TRACK: reverse the route in place (destination becomes departure); no new waypoints */
@@ -4818,7 +4830,7 @@ function drawLines(){
     return;
   }
 
-  var h='<table><thead><tr><th>Waypoint</th><th>Dist.</th><th>'+(hasWind?'CRS / HDG':'CRS(T)')+'</th><th>'+(hasWind?'ETE / GS':'ETE')+'</th><th>ELEV</th><th></th></tr></thead><tbody>';
+  var h='<table><thead><tr><th>Waypoint</th><th>Dist.</th><th>'+(hasWind?'CRS/HDG':'CRS(T)')+'</th><th>'+(hasWind?'ETE/GS':'ETE')+'</th><th>ELEV</th><th></th></tr></thead><tbody>';
   pts.forEach(function(p,i){
     var lg=legs[i-1];
     var crsCell='', eteCell='';
@@ -4830,20 +4842,20 @@ function drawLines(){
         }else{
           var wcaR=Math.round(lg.wt.wca);
           var wcaTxt=(wcaR>0?'+':'')+wcaR+'°';
-          crsCell+='<span class="leg-sub">HDG '+String(Math.round(lg.wt.hdg)%360).padStart(3,'0')+'° ('+wcaTxt+')</span>';
+          crsCell+='<span class="leg-sub">'+String(Math.round(lg.wt.hdg)%360).padStart(3,'0')+'° ('+wcaTxt+')</span>';
         }
       }
       if(lg.wt&&lg.wt.unflyable){
         eteCell='<span class="leg-sub err">–</span>';
       }else if(isFinite(lg.hrs)){
-        eteCell=fmtT(lg.hrs)+(lg.wt?'<span class="leg-sub gs">GS '+Math.round(lg.wt.gs)+' kt</span>':'');
+        eteCell=fmtT(lg.hrs)+(lg.wt?'<span class="leg-sub gs">GS '+Math.round(lg.wt.gs)+'kt</span>':'');
       }
     }
 
     h+='<tr><td data-edit-wp="'+i+'" style="cursor:pointer"><span class="dot">'+(i+1)+'</span>'+
       (p.name?'<b>'+esc(p.name)+'</b>':(i===0?'ต้นทาง':''))+
       (p.remark?' <span class="wp-rmk">('+esc(p.remark)+')</span>':'')+
-      (p.place?'<div class="pl">'+esc(p.place)+'</div>':'')+wpCoordHtml(p)+'</td>'+
+      (p.place?'<div class="pl">'+esc(p.place)+'</div>':'')+wpRouteCoordHtml(p)+'</td>'+
       '<td>'+(lg?fmtD(lg.d):'')+'</td>'+
       '<td>'+crsCell+'</td>'+
       '<td>'+eteCell+'</td>'+
@@ -4912,18 +4924,18 @@ function openWaypointEditor(marker,p,index){
       '<label>สัญลักษณ์ / Symbol<select id="editWpSym" onchange="mmSymToggle(this)">'+['','E','H'].map(function(v){return '<option value="'+v+'"'+((p.sym||'')===v?' selected':'')+'>'+(v===''?'▲ Waypoint':v==='E'?'E (EMER)':'H (Helipad)')+'</option>';}).join('')+'</select></label>'+
       '<div class="wp-sym-rwy"'+((index===0||index===pts.length-1)?' data-end="1"':'')+' style="display:'+((p.sym||index===0||index===pts.length-1)?'':'none')+'"><label>ร่อนลง (L/D)°<input id="editWpLd" type="text" inputmode="numeric" maxlength="3" value="'+esc(p.ld||'')+'"></label><label>วิ่งขึ้น (T/O)°<input id="editWpTo" type="text" inputmode="numeric" maxlength="3" value="'+esc(p.to||'')+'"></label></div>'+
       '<div class="wp-edit-tabs route-tabs">'+
-        '<button type="button" id="editModeLatBtn" class="active">LAT / LONG</button>'+
-        '<button type="button" id="editModeRadBtn">RADIAL / DME</button>'+
+        '<button type="button" id="editModeRadBtn" class="active">RADIAL / DME</button>'+
+        '<button type="button" id="editModeLatBtn">LAT / LONG</button>'+
         '<button type="button" id="editWpMapBtn" class="route-map-edit-btn">EDIT ON MAP</button>'+
       '</div>'+
-      '<div id="editModeLat" class="wp-edit-mode on">'+
-        '<label>Latitude 6 digits (DDMMmm)<input id="editWpLat" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lat,true))+'"></label>'+
-        '<label>Longitude 7 digits (DDDMMmm)<input id="editWpLng" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lng,false))+'"></label>'+
-      '</div>'+
-      '<div id="editModeRad" class="wp-edit-mode">'+
+      '<div id="editModeRad" class="wp-edit-mode on">'+
         '<label>Reference Airport (ICAO)<input id="editWpRefIcao" type="text" value="'+esc(radialInfo.icao)+'" placeholder="VTBD"></label>'+
         '<label>Radial (°)<input id="editWpRadial" type="number" min="0" max="359.9" step="0.1" value="'+radialInfo.radial.toFixed(1)+'"></label>'+
         '<label>DME (NM)<input id="editWpDme" type="number" min="0" step="0.1" value="'+radialInfo.dme.toFixed(1)+'"></label>'+
+      '</div>'+
+      '<div id="editModeLat" class="wp-edit-mode">'+
+        '<label>Latitude 6 digits (DDMMmm)<input id="editWpLat" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lat,true))+'"></label>'+
+        '<label>Longitude 7 digits (DDDMMmm)<input id="editWpLng" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lng,false))+'"></label>'+
       '</div>'+
       '<div class="wp-editor-actions route-edit-actions">'+
         '<button type="button" class="wp-editor-save" id="editWpSave">Save</button>'+
@@ -4940,7 +4952,7 @@ function openWaypointEditor(marker,p,index){
     var root=e.popup.getElement();
     if(!root)return;
 
-    var mode='latlon';
+    var mode='radial';
     var committed=false;
     var launchingMapEdit=false;
 
@@ -4958,6 +4970,7 @@ function openWaypointEditor(marker,p,index){
     var refInput=root.querySelector('#editWpRefIcao');
     var radialInput=root.querySelector('#editWpRadial');
     var dmeInput=root.querySelector('#editWpDme');
+    var initRadVal=radialInput.value, initDmeVal=dmeInput.value;
 
     function currentRouteEditorPosition(){
       if(routeMapEditIndex===index && routeMapEditDraft){
@@ -4980,6 +4993,8 @@ function openWaypointEditor(marker,p,index){
       var ref={lat:ap[4],lng:ap[5]};
       radialInput.value=course(ref,ep).toFixed(1);
       dmeInput.value=dist(ref,ep).toFixed(1);
+      initRadVal=radialInput.value;
+      initDmeVal=dmeInput.value;
     }
 
     function setEditMode(next){
@@ -5023,6 +5038,9 @@ function openWaypointEditor(marker,p,index){
           alert("Invalid coordinates. e.g. 135475 / 0994500 (or N13 54.750 / E099 45.000)");
           return null;
         }
+      }else if(radialInput.value===initRadVal && dmeInput.value===initDmeVal){
+        lat=editPoint.lat;
+        lng=editPoint.lng;
       }else{
         refIcao=refInput.value.trim().toUpperCase();
         var ap=APX[refIcao];
@@ -6056,7 +6074,7 @@ function buildRouteKml(offSel){
 
 function exportRouteKmz(){
   if(pts.length<2){
-    alert('Add at least two waypoints before exporting.');
+    openGarminCodeList('ต้องมีอย่างน้อย 2 จุดก่อน Export เส้นทาง');
     return;
   }
   if(typeof JSZip==='undefined'){
@@ -6134,6 +6152,11 @@ function askKmzOffRoute(offs){
       box.appendChild(btn('1. All W.Pt',true,function(){pick(allD,'ไม่มี Off-Route');}));
       box.appendChild(btn('2. W.Pt with in 20NM',true,function(){pick(within,'ไม่มี Off-Route ภายใน 20 NM');}));
       box.appendChild(btn('3. No W.Pt (for FalCon2CP, KMZ)',true,openInFalcon));
+      if(exportFmt==='garmin'){
+        var gb=btn('📋 ดูรหัส GARMIN ที่บันทึกไว้ใน GAS',false,function(){close(null);openGarminCodeList();});
+        gb.style.borderColor='#5cd0e6';gb.style.color='#5cd0e6';
+        box.appendChild(gb);
+      }
       box.appendChild(btn('ยกเลิก',false,function(){close(null);}));
     }
     function pick(near,emptyMsg){
@@ -6282,6 +6305,84 @@ function sendWatchCode(offSel){
         '('+pts.length+' จุด'+(nOff?' + Off-Route '+nOff+' จุด':'')+', ใช้ได้ '+(j.days||7)+' วัน · เปิด Garmin Connect)');
     })
     .catch(function(e){alert('ขอรหัสไม่สำเร็จ'+(e&&e.message?'\n'+e.message:''));});
+}
+function openGarminCodeList(notice){
+  var bg=document.createElement('div');
+  bg.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+  var box=document.createElement('div');
+  box.className='app-dlg-box';
+  box.style.cssText='background:#3a3f46;color:#fff;border:1px solid #666d76;border-radius:10px;padding:16px;max-width:400px;width:100%;max-height:85vh;display:flex;flex-direction:column;font:14px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)';
+  bg.appendChild(box);
+  function close(){if(bg.parentNode)document.body.removeChild(bg);}
+  var head=document.createElement('div');
+  head.style.cssText='font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px';
+  var title=document.createElement('span');title.textContent='รหัส GARMIN ที่บันทึกไว้ใน GAS';
+  var count=document.createElement('span');count.style.cssText='font-size:12px;color:#c0c5cc;font-weight:400';
+  head.appendChild(title);head.appendChild(count);box.appendChild(head);
+  if(notice){
+    var nt=document.createElement('div');
+    nt.style.cssText='font-size:12px;color:#f5b335;margin-bottom:8px';
+    nt.textContent=notice;
+    box.appendChild(nt);
+  }
+  var list=document.createElement('div');
+  list.style.cssText='overflow:auto;flex:1 1 auto;min-height:80px;border:1px solid #666d76;border-radius:8px;padding:6px 8px;margin-bottom:8px';
+  box.appendChild(list);
+  function fmtTime(ts){
+    try{return new Date(ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
+    catch(e){return '';}
+  }
+  function load(){
+    if(!navigator.onLine){list.innerHTML='<div style="padding:12px 4px;color:#c0c5cc">ต้องต่ออินเทอร์เน็ตเพื่อดูรายการจาก GAS</div>';return;}
+    list.innerHTML='<div style="padding:12px 4px;color:#c0c5cc">กำลังโหลดรายการจาก GAS…</div>';
+    count.textContent='';
+    fetch(WX_NOAA_PROXY+'?routes=1')
+      .then(function(r){return r.json();})
+      .then(function(j){
+        var arr=(j&&Array.isArray(j.routes))?j.routes:[];
+        count.textContent=arr.length+(j&&j.max?'/'+j.max:'');
+        if(!arr.length){list.innerHTML='<div style="padding:12px 4px;color:#c0c5cc">ยังไม่มีเส้นทางที่บันทึกไว้ใน GAS</div>';return;}
+        list.innerHTML='';
+        var now=Date.now();
+        arr.forEach(function(item){
+          var row=document.createElement('div');
+          row.style.cssText='display:flex;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid #4a5058';
+          var codeBtn=document.createElement('button');
+          codeBtn.type='button';
+          codeBtn.textContent=item.code;
+          codeBtn.title='แตะเพื่อคัดลอกรหัส';
+          codeBtn.style.cssText='flex:none;padding:4px 8px;border-radius:6px;border:1px solid #5cd0e6;background:#2f3338;color:#5cd0e6;font:700 16px/1.2 var(--mono);cursor:pointer;min-width:60px';
+          codeBtn.onclick=function(){
+            if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(item.code).catch(function(){});
+            var orig=codeBtn.textContent;codeBtn.textContent='OK';setTimeout(function(){codeBtn.textContent=orig;},900);
+          };
+          var info=document.createElement('div');
+          info.style.cssText='flex:1;min-width:0';
+          var rtName=(item.from&&item.to&&item.from!==item.to)?(item.from+' → '+item.to):(item.from||'ROUTE');
+          var daysLeft=Math.max(0,Math.ceil(((item.exp||0)-now)/864e5));
+          info.innerHTML='<div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(rtName)+'</div>'+
+            '<div style="font-size:11.5px;color:#c0c5cc">'+(item.pts||0)+' จุด'+(item.off?' + Off '+item.off:'')+' · '+esc(fmtTime(item.ts))+(daysLeft?' · เหลือ '+daysLeft+' วัน':'')+'</div>';
+          row.appendChild(codeBtn);row.appendChild(info);list.appendChild(row);
+        });
+      })
+      .catch(function(e){
+        list.innerHTML='<div style="padding:12px 4px;color:#ff944d">โหลดรายการไม่สำเร็จ'+(e&&e.message?' ('+esc(e.message)+')':'')+'</div>';
+      });
+  }
+  var bar=document.createElement('div');
+  bar.style.cssText='display:flex;gap:8px';
+  function mkBtn(label,pri,fn){
+    var b=document.createElement('button');b.type='button';b.textContent=label;
+    if(pri)b.className='app-dlg-pri';
+    b.style.cssText='flex:1;padding:9px;border-radius:8px;border:1px solid #666d76;background:'+(pri?'#4a5058':'transparent')+';color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer';
+    b.onclick=fn;return b;
+  }
+  bar.appendChild(mkBtn('↻ รีเฟรช',true,load));
+  bar.appendChild(mkBtn('ปิด',false,close));
+  box.appendChild(bar);
+  bg.onclick=function(e){if(e.target===bg)close();};
+  document.body.appendChild(bg);
+  load();
 }
 function writeRouteFile(offSel,fmt){
   fmt=fmt||'kmz';
@@ -6562,18 +6663,18 @@ function openImportedRoutePopup(marker,p,index){
     '<label>สัญลักษณ์ / Symbol<select id="impEditSym" onchange="mmSymToggle(this)">'+['','E','H'].map(function(v){return '<option value="'+v+'"'+((p.sym||'')===v?' selected':'')+'>'+(v===''?'▲ Waypoint':v==='E'?'E (EMER)':'H (Helipad)')+'</option>';}).join('')+'</select></label>'+
     '<div class="wp-sym-rwy" style="display:'+(p.sym?'':'none')+'"><label>ร่อนลง (L/D)°<input id="impEditLd" type="text" inputmode="numeric" maxlength="3" value="'+esc(p.ld||'')+'"></label><label>วิ่งขึ้น (T/O)°<input id="impEditTo" type="text" inputmode="numeric" maxlength="3" value="'+esc(p.to||'')+'"></label></div>'+
     '<div class="wp-edit-tabs offroute-tabs">'+
-      '<button type="button" id="impEditLatBtn" class="active">LAT / LONG</button>'+
-      '<button type="button" id="impEditRadBtn">RADIAL / DME</button>'+
+      '<button type="button" id="impEditRadBtn" class="active">RADIAL / DME</button>'+
+      '<button type="button" id="impEditLatBtn">LAT / LONG</button>'+
       '<button type="button" id="impEditMapBtn" class="offroute-map-edit-btn">EDIT ON MAP</button>'+
     '</div>'+
-    '<div id="impEditLat" class="wp-edit-mode on">'+
-      '<label>Latitude 6 digits (DDMMmm)<input id="impEditLatVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lat,true))+'"></label>'+
-      '<label>Longitude 7 digits (DDDMMmm)<input id="impEditLngVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lng,false))+'"></label>'+
-    '</div>'+
-    '<div id="impEditRad" class="wp-edit-mode">'+
+    '<div id="impEditRad" class="wp-edit-mode on">'+
       '<label>Reference Airport (ICAO)<input id="impEditRefIcao" type="text" value="'+esc(radialInfo.icao)+'" placeholder="VTBD"></label>'+
       '<label>Radial (°)<input id="impEditRadial" type="number" min="0" max="359.9" step="0.1" value="'+radialInfo.radial.toFixed(1)+'"></label>'+
       '<label>DME (NM)<input id="impEditDme" type="number" min="0" step="0.1" value="'+radialInfo.dme.toFixed(1)+'"></label>'+
+    '</div>'+
+    '<div id="impEditLat" class="wp-edit-mode">'+
+      '<label>Latitude 6 digits (DDMMmm)<input id="impEditLatVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lat,true))+'"></label>'+
+      '<label>Longitude 7 digits (DDDMMmm)<input id="impEditLngVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lng,false))+'"></label>'+
     '</div>'+
     '<div class="wp-editor-actions offroute-edit-actions" style="margin-top:8px">'+
       '<button type="button" class="offroute-save" id="impEditSave">Save</button>'+
@@ -6589,10 +6690,11 @@ function openImportedRoutePopup(marker,p,index){
   marker.unbindPopup();marker.bindPopup(html,{closeButton:true});
   marker.once('popupopen',function(e){
     var root=e.popup.getElement();if(!root)return;
-    var mode='latlon',committed=false,launchingMapEdit=false;
+    var mode='radial',committed=false,launchingMapEdit=false;
     var latBtn=root.querySelector('#impEditLatBtn'),radBtn=root.querySelector('#impEditRadBtn'),mapBtn=root.querySelector('#impEditMapBtn');
     var latBox=root.querySelector('#impEditLat'),radBox=root.querySelector('#impEditRad');
     var refInput=root.querySelector('#impEditRefIcao'),radialInput=root.querySelector('#impEditRadial'),dmeInput=root.querySelector('#impEditDme');
+    var initRadVal=radialInput.value, initDmeVal=dmeInput.value;
     function currentDraftPoint(){return getImpRouteEditPoint(index,p);}
     function setMode(next){
       mode=next;var isLat=mode==='latlon';
@@ -6603,6 +6705,7 @@ function openImportedRoutePopup(marker,p,index){
       var ic=refInput.value.trim().toUpperCase(),ap=APX[ic];if(!ap)return;
       var ep=currentDraftPoint(),ref={lat:ap[4],lng:ap[5]};
       radialInput.value=course(ref,ep).toFixed(1);dmeInput.value=dist(ref,ep).toFixed(1);
+      initRadVal=radialInput.value;initDmeVal=dmeInput.value;
     }
     latBtn.onclick=function(){setMode('latlon');};
     radBtn.onclick=function(){setMode('radial');refreshRadialFromRef();};
@@ -6628,6 +6731,10 @@ function openImportedRoutePopup(marker,p,index){
           alert("Invalid coordinates. e.g. 135475 / 0994500 (or N13 54.750 / E099 45.000)");
           return null;
         }
+      }else if(radialInput.value===initRadVal && dmeInput.value===initDmeVal){
+        lat=editPoint.lat;lng=editPoint.lng;
+        var keepIc=refInput.value.trim().toUpperCase();
+        if(keepIc && APX[keepIc])p.refIcao=keepIc;
       }else{
         var ic=refInput.value.trim().toUpperCase(),ap=APX[ic],radial=parseFloat(radialInput.value),dme=parseFloat(dmeInput.value);
         if(!ap){alert('Reference airport ICAO not found in database');return null;}
@@ -6869,24 +6976,54 @@ function outputAirport(p){
 }
 function refreshOutputRef(){
   var box=document.getElementById('outputRef');
-  box.hidden=!pts.length;
-  if(!pts.length)return;
+  if(!box)return;
+  var allPts=pts.concat(offRoutePts);
+  box.hidden=!allPts.length;
+  if(!allPts.length)return;
   var scope=document.getElementById('refScope');
   var airport=document.getElementById('refAirport');
-  var selected=pts.indexOf(scope.selectedPoint);
-  scope.innerHTML='<option value="-1">ทุก WPT ในเส้นทางนี้</option>';
+  var hasRoute=pts.length>0, hasOff=offRoutePts.length>0;
+  var selVal=scope.selectedScope||'all';
+  if(scope.selectedPoint){
+    var ri=pts.indexOf(scope.selectedPoint), oi=offRoutePts.indexOf(scope.selectedPoint);
+    if(ri>=0)selVal='r:'+ri;
+    else if(oi>=0)selVal='o:'+oi;
+    else{scope.selectedPoint=null;selVal='all';}
+  }else if((selVal==='route'&&!hasRoute)||(selVal==='offroute'&&!hasOff)){
+    selVal='all';
+  }
+  scope.innerHTML='';
+  scope.add(new Option(hasRoute&&hasOff?'ทุก WPT (เส้นทางบิน + OFF-ROUTE)':(hasRoute?'ทุก WPT ในเส้นทางนี้':'ทุก OFF-ROUTE WPT'),'all'));
+  if(hasRoute&&hasOff){
+    scope.add(new Option('เฉพาะ WPT เส้นทางบิน','route'));
+    scope.add(new Option('เฉพาะ OFF-ROUTE WPT','offroute'));
+  }
   pts.forEach(function(p,i){
     var label=(i+1)+' · '+(p.name||'WPT')+' — '+(p.outputRef||'AUTO');
-    scope.add(new Option(label,i));
+    scope.add(new Option(label,'r:'+i));
   });
-  scope.value=String(selected);
-  scope.selectedPoint=pts[selected];
-  var first=pts[0].outputRef||'';
-  var mixed=pts.some(function(p){return (p.outputRef||'')!==first;});
-  document.getElementById('refStatus').textContent=mixed?'หลายค่า':first||'AUTO';
-  var value=selected<0?first:pts[selected].outputRef||'';
+  offRoutePts.forEach(function(p,i){
+    var label='OFF '+(i+1)+' · '+(p.name||'WPT')+' — '+(p.outputRef||'AUTO');
+    scope.add(new Option(label,'o:'+i));
+  });
+  scope.value=selVal;
+  scope.selectedScope=selVal;
+  function scopeTargets(v){
+    if(v==='route')return pts;
+    if(v==='offroute')return offRoutePts;
+    if(v&&v.indexOf('r:')===0){var p=pts[Number(v.slice(2))];return p?[p]:allPts;}
+    if(v&&v.indexOf('o:')===0){var q=offRoutePts[Number(v.slice(2))];return q?[q]:allPts;}
+    return allPts;
+  }
+  var allFirst=allPts[0].outputRef||'';
+  var allMixed=allPts.some(function(p){return (p.outputRef||'')!==allFirst;});
+  document.getElementById('refStatus').textContent=allMixed?'หลายค่า':allFirst||'AUTO';
+  var targets=scopeTargets(selVal);
+  var tFirst=targets[0]?targets[0].outputRef||'':'';
+  var tMixed=targets.some(function(p){return (p.outputRef||'')!==tFirst;});
+  var value=tFirst;
   airport.innerHTML='<option value="">AUTO</option>';
-  if(selected<0 && mixed){
+  if(tMixed){
     var prompt=new Option('หลายค่า · เลือกเพื่อใช้กับทุกจุด','*');
     prompt.disabled=true;
     airport.add(prompt);
@@ -6906,15 +7043,18 @@ function refreshOutputRef(){
   if(value && value!=='*' && !APX[value])airport.add(new Option(value+' (ไม่พบใน Pack)',value));
   airport.value=value;
   scope.onchange=function(){
-    scope.selectedPoint=pts[Number(scope.value)];
+    var v=scope.value;
+    scope.selectedScope=v;
+    scope.selectedPoint=v.indexOf('r:')===0?pts[Number(v.slice(2))]:(v.indexOf('o:')===0?offRoutePts[Number(v.slice(2))]:null);
     refreshOutputRef();
   };
   airport.onchange=function(){
     if(airport.value && !APX[airport.value])return;
-    var targets=scope.selectedPoint?[scope.selectedPoint]:pts;
-    targets.forEach(function(p){p.outputRef=airport.value;});
+    scopeTargets(scope.value).forEach(function(p){p.outputRef=airport.value;});
     saveRoute();
+    saveOffRoute();
     refreshOutputRef();
+    drawLines();
   };
 }
 function checkOutputRefs(points){
@@ -8669,7 +8809,7 @@ function mmPptxShapes(list,k,media){
 function mmOffKey(p){return (p.mmAirport?'airport|':'')+(p.name||'')+'|'+(+p.lat).toFixed(4)+'|'+(+p.lng).toFixed(4);}
 function mmOffSkip(){try{var a=JSON.parse(localStorage.getItem('fp-mm-offx')||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
 function exportMiniMap(){
-  if(!checkOutputRefs(pts.concat(otherPts)))return;
+  if(!checkOutputRefs(pts.concat(otherPts,offRoutePts)))return;
   if(pts.length<2){alert('ต้องมี waypoint อย่างน้อย 2 จุดก่อน export MINI MAP');return;}
   var btn=document.getElementById('exportMiniMap');
   btn.disabled=true;var lbl=btn.textContent;btn.textContent='กำลังสร้าง…';
@@ -11918,7 +12058,7 @@ function saveOffRoute(){
   try{
     localStorage.setItem(OFFROUTE_KEY,JSON.stringify(
       offRoutePts.map(function(p){
-        return {lat:p.lat,lng:p.lng,name:p.name||'',remark:p.remark||'',sym:p.sym||'',to:p.to||'',ld:p.ld||'',place:p.place||'',refIcao:(p.refIcao||'').toUpperCase()};
+        return {outputRef:p.outputRef||'',lat:p.lat,lng:p.lng,name:p.name||'',remark:p.remark||'',sym:p.sym||'',to:p.to||'',ld:p.ld||'',place:p.place||'',refIcao:(p.refIcao||'').toUpperCase()};
       })
     ));
   }catch(e){}
@@ -11929,6 +12069,7 @@ function loadOffRoute(){
     if(!Array.isArray(d))return;
     offRoutePts=d.filter(function(p){return isFinite(p.lat)&&isFinite(p.lng);}).map(function(p){
       p.refIcao=(p.refIcao||'').toUpperCase();
+      p.outputRef=(p.outputRef||'').toUpperCase();
       return p;
     });
     drawOffRouteMarkers();
@@ -12411,6 +12552,11 @@ function wpCoordHtml(p,cls){
   if(!p||!isFinite(p.lat)||!isFinite(p.lng))return '';
   var g=latLngToMgrs(p.lat,p.lng);
   return '<div class="wp-coord'+(cls?' '+cls:'')+'">'+esc(wpCoordText(p))+(g?'<br>MGRS '+esc(g):'')+'</div>';
+}
+function wpRouteCoordHtml(p,cls){
+  if(!p||!isFinite(p.lat)||!isFinite(p.lng))return '';
+  var r=typeof mmRadial==='function'?mmRadial(p):'';
+  return '<div class="wp-coord'+(cls?' '+cls:'')+'"><span class="wp-ll">'+esc(ddmShort(p.lat,true))+'</span> <span class="wp-ll">'+esc(ddmShort(p.lng,false))+'</span>'+(r?'<div class="wp-rad">'+esc(r)+'</div>':'')+'</div>';
 }
 
 /* MGRS (WGS84) -> [lat,lng]; e.g. "47PPS7676053459". null if invalid. */

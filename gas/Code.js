@@ -69,6 +69,7 @@ function pickAttachment(m) {
  * Deploy once as Web App (Execute as: Me, Who has access: Anyone) and set WX_NOAA_PROXY in index.html.
  */
 function doGet(e) {
+  if (e && e.parameter && e.parameter.routes != null) return routeList();
   if (e && e.parameter && e.parameter.route != null) return routeGet(String(e.parameter.route));
   const icao = String((e && e.parameter && e.parameter.icao) || '').toUpperCase().trim();
   const jsonOut = obj => ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
@@ -212,4 +213,33 @@ function routeGet(code) {
   try { o = JSON.parse(v); } catch (err) {}
   if (!o.t || o.ts < Date.now() - ROUTE_DAYS * 864e5) return routeJson({ error: 'not_found' });
   return routeJson({ route: o.t });
+}
+
+function routeList() {
+  const props = PropertiesService.getScriptProperties();
+  const all = props.getProperties();
+  const now = Date.now();
+  const ttl = ROUTE_DAYS * 864e5;
+  const list = [];
+  Object.keys(all).forEach(k => {
+    if (!/^r_\d{4}$/.test(k)) return;
+    let o = {};
+    try { o = JSON.parse(all[k]); } catch (err) { return; }
+    if (!o.t || !o.ts || o.ts < now - ttl) return;
+    const parts = String(o.t).split('|');
+    const main = parts[0] ? parts[0].split(';').filter(Boolean) : [];
+    const off = parts[1] ? parts[1].split(';').filter(Boolean) : [];
+    const nm = s => String(s || '').trim().split(/\s+/)[0] || '';
+    list.push({
+      code: k.slice(2),
+      from: nm(main[0]),
+      to: nm(main[main.length - 1]),
+      pts: main.length,
+      off: off.length,
+      ts: o.ts,
+      exp: o.ts + ttl
+    });
+  });
+  list.sort((a, b) => b.ts - a.ts);
+  return routeJson({ routes: list, days: ROUTE_DAYS, max: ROUTE_MAX_COUNT });
 }

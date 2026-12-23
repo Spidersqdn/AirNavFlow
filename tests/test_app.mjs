@@ -1172,3 +1172,157 @@ test('legacy Malaysia and Singapore selections migrate to combined MS without me
   assert.equal(ctx.result.packCodes.includes('SG'),false);
   assert.deepEqual(Array.from(ctx.result.visiblePackCodes).sort(),['MS','TH']);
 });
+
+test('route table shows Radial/DME instead of MGRS and omits HDG prefix on wind HDG', () => {
+  const helpers = ['esc', 'ddmShort', 'mmPad3', 'outputAirport', 'mmRadial', 'wpRouteCoordHtml', 'dist', 'course', 'nearestAirportForPoint'];
+  const vtbd = ['VTBD', 'DMK', 'Don Mueang', 'Bangkok', 13.9125, 100.6067, 9];
+  const vtbk = ['VTBK', 'KPS', 'Kamphaeng Saen', 'Nakhon Pathom', 14.1017, 99.9175, 33];
+  const ctx = {
+    R_NM: 3440.065,
+    rad: Math.PI / 180,
+    deg: 180 / Math.PI,
+    APX: { VTBD: vtbd, VTBK: vtbk },
+    visibleAirports: [vtbd, vtbk],
+    Math,
+  };
+  vm.runInNewContext(helpers.map(n => extractFunction(APP_JS, n)).join('\n'), ctx);
+
+  const p = { lat: 14.0, lng: 100.8, name: 'WP1', refIcao: '', outputRef: '' };
+  const htmlAuto = ctx.wpRouteCoordHtml(p);
+  assert.match(htmlAuto, /N14°00\.00'/);
+  assert.match(htmlAuto, /E100°48\.00'/);
+  assert.match(htmlAuto, /R-\d{3}\/[\d.]+ VTBD/);
+  assert.doesNotMatch(htmlAuto, /MGRS/);
+
+  p.outputRef = 'VTBK';
+  const htmlOverride = ctx.wpRouteCoordHtml(p);
+  assert.match(htmlOverride, /R-\d{3}\/[\d.]+ VTBK/);
+
+  const drawSrc = extractFunction(APP_JS, 'drawLines');
+  assert.match(drawSrc, /wpRouteCoordHtml\(p\)/);
+  assert.doesNotMatch(drawSrc, /<span class="leg-sub">HDG /);
+  assert.match(drawSrc, /<span class="leg-sub">'\+String\(Math\.round\(lg\.wt\.hdg\)%360\)\.padStart\(3,'0'\)\+'° \(/);
+});
+
+test('RADIAL / DME REF adjusts both route and off-route waypoints and persists outputRef', () => {
+  const makeSelect = () => {
+    const el = {
+      options: [],
+      value: '',
+      _innerHTML: '',
+      get innerHTML() { return this._innerHTML; },
+      set innerHTML(v) { this._innerHTML = v; if (v === '') this.options = []; },
+      add(opt) { this.options.push(opt); },
+      onchange: null,
+    };
+    return el;
+  };
+  const els = {
+    outputRef: { hidden: true },
+    refScope: makeSelect(),
+    refAirport: makeSelect(),
+    refStatus: { textContent: '' },
+    refSearch: { value: '', oninput: null },
+  };
+  const storage = {};
+  let drawLinesCalls = 0, drawOffCalls = 0;
+  const ctx = {
+    APX: {
+      VTBD: ['VTBD', 'DMK', 'Don Mueang', 'Bangkok', 13.9125, 100.6067, 9],
+      VTBK: ['VTBK', 'KPS', 'Kamphaeng Saen', 'Nakhon Pathom', 14.1017, 99.9175, 33],
+    },
+    pts: [{ lat: 14.0, lng: 100.5, name: 'WP1', outputRef: '' }],
+    offRoutePts: [{ lat: 14.2, lng: 100.2, name: 'OFF1', outputRef: '' }],
+    OFFROUTE_KEY: 'fp-offroute-v1',
+    Option: function(text, value) { return { text, value: String(value), disabled: false, hidden: false, selected: false }; },
+    document: { getElementById: id => els[id] },
+    localStorage: {
+      getItem: k => (k in storage ? storage[k] : null),
+      setItem: (k, v) => { storage[k] = String(v); },
+    },
+    saveRoute: () => {},
+    drawLines: () => { drawLinesCalls++; },
+    drawOffRouteMarkers: () => { drawOffCalls++; },
+    Array, Object, Number, String, JSON, isFinite,
+  };
+  const helpers = ['refreshOutputRef', 'saveOffRoute', 'loadOffRoute'];
+  vm.runInNewContext(helpers.map(n => extractFunction(APP_JS, n)).join('\n'), ctx);
+
+  ctx.refreshOutputRef();
+  assert.equal(els.outputRef.hidden, false);
+  assert.deepEqual(els.refScope.options.map(o => o.value), ['all', 'route', 'offroute', 'r:0', 'o:0']);
+  assert.equal(els.refStatus.textContent, 'AUTO');
+
+  // Apply to all (route + off-route)
+  els.refAirport.value = 'VTBK';
+  els.refAirport.onchange();
+  assert.equal(ctx.pts[0].outputRef, 'VTBK');
+  assert.equal(ctx.offRoutePts[0].outputRef, 'VTBK');
+  assert.equal(els.refStatus.textContent, 'VTBK');
+  assert.equal(drawLinesCalls, 1);
+
+  // Apply only to off-route waypoint
+  els.refScope.value = 'o:0';
+  els.refScope.onchange();
+  els.refAirport.value = 'VTBD';
+  els.refAirport.onchange();
+  assert.equal(ctx.pts[0].outputRef, 'VTBK');
+  assert.equal(ctx.offRoutePts[0].outputRef, 'VTBD');
+  assert.equal(els.refStatus.textContent, 'หลายค่า');
+
+  // Verify off-route outputRef survives saveOffRoute -> loadOffRoute
+  ctx.offRoutePts = [];
+  ctx.loadOffRoute();
+  assert.equal(ctx.offRoutePts.length, 1);
+  assert.equal(ctx.offRoutePts[0].outputRef, 'VTBD');
+  assert.equal(drawOffCalls, 1);
+});
+
+test('waypoint editors place RADIAL / DME before LAT / LONG and default to radial mode', () => {
+  for (const fn of ['openWaypointEditor', 'openOffRouteEditor', 'openImportedRoutePopup']) {
+    const src = extractFunction(APP_JS, fn);
+    const radIdx = src.indexOf('>RADIAL / DME<');
+    const latIdx = src.indexOf('>LAT / LONG<');
+    assert.ok(radIdx > 0 && latIdx > radIdx, `${fn}: RADIAL / DME should appear before LAT / LONG`);
+    assert.match(src, /RadBtn" class="active">RADIAL \/ DME</);
+    assert.match(src, /var mode='radial'/);
+  }
+});
+
+test('GAS ?routes=1 lists active saved Garmin routes newest-first and skips expired', () => {
+  const gasSrc = fs.readFileSync(path.join(ROOT, 'gas/Code.js'), 'utf8');
+  const now = Date.now();
+  const propsData = {
+    GITHUB_TOKEN: 'secret',
+    r_1111: JSON.stringify({ t: 'VTBD 13.91 100.60;WP2 14.00 100.20;VTBK 14.10 99.92|OFF1 14.05 100.30', ts: now - 1000 }),
+    r_2222: JSON.stringify({ t: 'VTBS 13.69 100.75;VTCC 18.77 98.96', ts: now - 3600000 }),
+    r_3333: JSON.stringify({ t: 'OLD1 13.00 100.00;OLD2 14.00 100.00', ts: now - 8 * 864e5 }),
+  };
+  const ctx = {
+    PropertiesService: { getScriptProperties: () => ({ getProperties: () => propsData }) },
+    ContentService: {
+      MimeType: { JSON: 'application/json' },
+      createTextOutput: s => ({ text: s, setMimeType() { return this; } }),
+    },
+    Date, Math, JSON, Object, String,
+  };
+  vm.runInNewContext(gasSrc, ctx);
+  const out = ctx.doGet({ parameter: { routes: '1' } });
+  const parsed = JSON.parse(out.text);
+  assert.equal(parsed.days, 7);
+  assert.equal(parsed.max, 50);
+  assert.equal(parsed.routes.length, 2);
+  assert.equal(parsed.routes[0].code, '1111');
+  assert.equal(parsed.routes[0].from, 'VTBD');
+  assert.equal(parsed.routes[0].to, 'VTBK');
+  assert.equal(parsed.routes[0].pts, 3);
+  assert.equal(parsed.routes[0].off, 1);
+  assert.equal(parsed.routes[1].code, '2222');
+  assert.equal(parsed.routes[1].from, 'VTBS');
+  assert.equal(parsed.routes[1].to, 'VTCC');
+  assert.equal(parsed.routes[1].off, 0);
+  assert.match(extractFunction(APP_JS, 'openGarminCodeList'), /WX_NOAA_PROXY\+'\?routes=1'/);
+});
+
+
+
