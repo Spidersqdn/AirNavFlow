@@ -1278,3 +1278,15 @@ test('RADIAL / DME REF adjusts both route and off-route waypoints and persists o
   assert.equal(drawOffCalls, 1);
 });
 
+test('waypoint editors place RADIAL / DME before LAT / LONG and default to radial mode', () => {
+  for (const fn of ['openWaypointEditor', 'openOffRouteEditor', 'openImportedRoutePopup']) {
+    const src = extractFunction(APP_JS, fn);
+    const radIdx = src.indexOf('>RADIAL / DME<');
+    const latIdx = src.indexOf('>LAT / LONG<');
+    assert.ok(radIdx > 0 && latIdx > radIdx, `${fn}: RADIAL / DME should appear before LAT / LONG`);
+    assert.match(src, /RadBtn" class="active">RADIAL \/ DME</);
+    assert.match(src, /var mode='radial'/);
+  }
+});
+
+

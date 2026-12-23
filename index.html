@@ -3699,18 +3699,18 @@ function openOffRouteEditor(marker,p,index){
       '<label>สัญลักษณ์ / Symbol<select id="offEditSym" onchange="mmSymToggle(this)">'+['','E','H'].map(function(v){return '<option value="'+v+'"'+((p.sym||'')===v?' selected':'')+'>'+(v===''?'▲ Waypoint':v==='E'?'E (EMER)':'H (Helipad)')+'</option>';}).join('')+'</select></label>'+
       '<div class="wp-sym-rwy" style="display:'+(p.sym?'':'none')+'"><label>ร่อนลง (L/D)°<input id="offEditLd" type="text" inputmode="numeric" maxlength="3" value="'+esc(p.ld||'')+'"></label><label>วิ่งขึ้น (T/O)°<input id="offEditTo" type="text" inputmode="numeric" maxlength="3" value="'+esc(p.to||'')+'"></label></div>'+
       '<div class="wp-edit-tabs offroute-tabs">'+
-        '<button type="button" id="offEditLatBtn" class="active">LAT / LONG</button>'+
-        '<button type="button" id="offEditRadBtn">RADIAL / DME</button>'+
+        '<button type="button" id="offEditRadBtn" class="active">RADIAL / DME</button>'+
+        '<button type="button" id="offEditLatBtn">LAT / LONG</button>'+
         '<button type="button" id="offEditMapBtn" class="offroute-map-edit-btn">EDIT ON MAP</button>'+
       '</div>'+
-      '<div id="offEditLat" class="wp-edit-mode on">'+
-        '<label>Latitude 6 digits (DDMMmm)<input id="offEditLatVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lat,true))+'"></label>'+
-        '<label>Longitude 7 digits (DDDMMmm)<input id="offEditLngVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lng,false))+'"></label>'+
-      '</div>'+
-      '<div id="offEditRad" class="wp-edit-mode">'+
+      '<div id="offEditRad" class="wp-edit-mode on">'+
         '<label>Reference Airport (ICAO)<input id="offEditRefIcao" type="text" value="'+esc(radialInfo.icao)+'" placeholder="VTBD"></label>'+
         '<label>Radial (°)<input id="offEditRadial" type="number" min="0" max="359.9" step="0.1" value="'+radialInfo.radial.toFixed(1)+'"></label>'+
         '<label>DME (NM)<input id="offEditDme" type="number" min="0" step="0.1" value="'+radialInfo.dme.toFixed(1)+'"></label>'+
+      '</div>'+
+      '<div id="offEditLat" class="wp-edit-mode">'+
+        '<label>Latitude 6 digits (DDMMmm)<input id="offEditLatVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lat,true))+'"></label>'+
+        '<label>Longitude 7 digits (DDDMMmm)<input id="offEditLngVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lng,false))+'"></label>'+
       '</div>'+
       '<div class="wp-editor-actions offroute-edit-actions">'+
         '<button type="button" class="offroute-save" id="offEditSave">Save</button>'+
@@ -3725,7 +3725,7 @@ function openOffRouteEditor(marker,p,index){
   marker.once('popupopen',function(e){
     var root=e.popup.getElement();
     if(!root)return;
-    var mode='latlon';
+    var mode='radial';
     var committed=false;
     var launchingMapEdit=false;
 
@@ -3737,6 +3737,7 @@ function openOffRouteEditor(marker,p,index){
     var refInput=root.querySelector('#offEditRefIcao');
     var radialInput=root.querySelector('#offEditRadial');
     var dmeInput=root.querySelector('#offEditDme');
+    var initRadVal=radialInput.value, initDmeVal=dmeInput.value;
 
     function currentDraftPoint(){
       return getOffRouteEditPoint(index,p);
@@ -3759,6 +3760,8 @@ function openOffRouteEditor(marker,p,index){
       var ref={lat:ap[4],lng:ap[5]};
       radialInput.value=course(ref,ep).toFixed(1);
       dmeInput.value=dist(ref,ep).toFixed(1);
+      initRadVal=radialInput.value;
+      initDmeVal=dmeInput.value;
     }
 
     latBtn.onclick=function(){setMode('latlon');};
@@ -3805,6 +3808,10 @@ function openOffRouteEditor(marker,p,index){
           alert("Invalid coordinates. e.g. 135475 / 0994500 (or N13 54.750 / E099 45.000)");
           return;
         }
+      }else if(radialInput.value===initRadVal && dmeInput.value===initDmeVal){
+        lat=editPoint.lat;lng=editPoint.lng;
+        var keepIcao=refInput.value.trim().toUpperCase();
+        if(keepIcao && APX[keepIcao])p.refIcao=keepIcao;
       }else{
         var icao=refInput.value.trim().toUpperCase();
         var ap=APX[icao];
@@ -4917,18 +4924,18 @@ function openWaypointEditor(marker,p,index){
       '<label>สัญลักษณ์ / Symbol<select id="editWpSym" onchange="mmSymToggle(this)">'+['','E','H'].map(function(v){return '<option value="'+v+'"'+((p.sym||'')===v?' selected':'')+'>'+(v===''?'▲ Waypoint':v==='E'?'E (EMER)':'H (Helipad)')+'</option>';}).join('')+'</select></label>'+
       '<div class="wp-sym-rwy"'+((index===0||index===pts.length-1)?' data-end="1"':'')+' style="display:'+((p.sym||index===0||index===pts.length-1)?'':'none')+'"><label>ร่อนลง (L/D)°<input id="editWpLd" type="text" inputmode="numeric" maxlength="3" value="'+esc(p.ld||'')+'"></label><label>วิ่งขึ้น (T/O)°<input id="editWpTo" type="text" inputmode="numeric" maxlength="3" value="'+esc(p.to||'')+'"></label></div>'+
       '<div class="wp-edit-tabs route-tabs">'+
-        '<button type="button" id="editModeLatBtn" class="active">LAT / LONG</button>'+
-        '<button type="button" id="editModeRadBtn">RADIAL / DME</button>'+
+        '<button type="button" id="editModeRadBtn" class="active">RADIAL / DME</button>'+
+        '<button type="button" id="editModeLatBtn">LAT / LONG</button>'+
         '<button type="button" id="editWpMapBtn" class="route-map-edit-btn">EDIT ON MAP</button>'+
       '</div>'+
-      '<div id="editModeLat" class="wp-edit-mode on">'+
-        '<label>Latitude 6 digits (DDMMmm)<input id="editWpLat" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lat,true))+'"></label>'+
-        '<label>Longitude 7 digits (DDDMMmm)<input id="editWpLng" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lng,false))+'"></label>'+
-      '</div>'+
-      '<div id="editModeRad" class="wp-edit-mode">'+
+      '<div id="editModeRad" class="wp-edit-mode on">'+
         '<label>Reference Airport (ICAO)<input id="editWpRefIcao" type="text" value="'+esc(radialInfo.icao)+'" placeholder="VTBD"></label>'+
         '<label>Radial (°)<input id="editWpRadial" type="number" min="0" max="359.9" step="0.1" value="'+radialInfo.radial.toFixed(1)+'"></label>'+
         '<label>DME (NM)<input id="editWpDme" type="number" min="0" step="0.1" value="'+radialInfo.dme.toFixed(1)+'"></label>'+
+      '</div>'+
+      '<div id="editModeLat" class="wp-edit-mode">'+
+        '<label>Latitude 6 digits (DDMMmm)<input id="editWpLat" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lat,true))+'"></label>'+
+        '<label>Longitude 7 digits (DDDMMmm)<input id="editWpLng" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lng,false))+'"></label>'+
       '</div>'+
       '<div class="wp-editor-actions route-edit-actions">'+
         '<button type="button" class="wp-editor-save" id="editWpSave">Save</button>'+
@@ -4945,7 +4952,7 @@ function openWaypointEditor(marker,p,index){
     var root=e.popup.getElement();
     if(!root)return;
 
-    var mode='latlon';
+    var mode='radial';
     var committed=false;
     var launchingMapEdit=false;
 
@@ -4963,6 +4970,7 @@ function openWaypointEditor(marker,p,index){
     var refInput=root.querySelector('#editWpRefIcao');
     var radialInput=root.querySelector('#editWpRadial');
     var dmeInput=root.querySelector('#editWpDme');
+    var initRadVal=radialInput.value, initDmeVal=dmeInput.value;
 
     function currentRouteEditorPosition(){
       if(routeMapEditIndex===index && routeMapEditDraft){
@@ -4985,6 +4993,8 @@ function openWaypointEditor(marker,p,index){
       var ref={lat:ap[4],lng:ap[5]};
       radialInput.value=course(ref,ep).toFixed(1);
       dmeInput.value=dist(ref,ep).toFixed(1);
+      initRadVal=radialInput.value;
+      initDmeVal=dmeInput.value;
     }
 
     function setEditMode(next){
@@ -5028,6 +5038,9 @@ function openWaypointEditor(marker,p,index){
           alert("Invalid coordinates. e.g. 135475 / 0994500 (or N13 54.750 / E099 45.000)");
           return null;
         }
+      }else if(radialInput.value===initRadVal && dmeInput.value===initDmeVal){
+        lat=editPoint.lat;
+        lng=editPoint.lng;
       }else{
         refIcao=refInput.value.trim().toUpperCase();
         var ap=APX[refIcao];
@@ -6567,18 +6580,18 @@ function openImportedRoutePopup(marker,p,index){
     '<label>สัญลักษณ์ / Symbol<select id="impEditSym" onchange="mmSymToggle(this)">'+['','E','H'].map(function(v){return '<option value="'+v+'"'+((p.sym||'')===v?' selected':'')+'>'+(v===''?'▲ Waypoint':v==='E'?'E (EMER)':'H (Helipad)')+'</option>';}).join('')+'</select></label>'+
     '<div class="wp-sym-rwy" style="display:'+(p.sym?'':'none')+'"><label>ร่อนลง (L/D)°<input id="impEditLd" type="text" inputmode="numeric" maxlength="3" value="'+esc(p.ld||'')+'"></label><label>วิ่งขึ้น (T/O)°<input id="impEditTo" type="text" inputmode="numeric" maxlength="3" value="'+esc(p.to||'')+'"></label></div>'+
     '<div class="wp-edit-tabs offroute-tabs">'+
-      '<button type="button" id="impEditLatBtn" class="active">LAT / LONG</button>'+
-      '<button type="button" id="impEditRadBtn">RADIAL / DME</button>'+
+      '<button type="button" id="impEditRadBtn" class="active">RADIAL / DME</button>'+
+      '<button type="button" id="impEditLatBtn">LAT / LONG</button>'+
       '<button type="button" id="impEditMapBtn" class="offroute-map-edit-btn">EDIT ON MAP</button>'+
     '</div>'+
-    '<div id="impEditLat" class="wp-edit-mode on">'+
-      '<label>Latitude 6 digits (DDMMmm)<input id="impEditLatVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lat,true))+'"></label>'+
-      '<label>Longitude 7 digits (DDDMMmm)<input id="impEditLngVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lng,false))+'"></label>'+
-    '</div>'+
-    '<div id="impEditRad" class="wp-edit-mode">'+
+    '<div id="impEditRad" class="wp-edit-mode on">'+
       '<label>Reference Airport (ICAO)<input id="impEditRefIcao" type="text" value="'+esc(radialInfo.icao)+'" placeholder="VTBD"></label>'+
       '<label>Radial (°)<input id="impEditRadial" type="number" min="0" max="359.9" step="0.1" value="'+radialInfo.radial.toFixed(1)+'"></label>'+
       '<label>DME (NM)<input id="impEditDme" type="number" min="0" step="0.1" value="'+radialInfo.dme.toFixed(1)+'"></label>'+
+    '</div>'+
+    '<div id="impEditLat" class="wp-edit-mode">'+
+      '<label>Latitude 6 digits (DDMMmm)<input id="impEditLatVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lat,true))+'"></label>'+
+      '<label>Longitude 7 digits (DDDMMmm)<input id="impEditLngVal" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" value="'+esc(formatDigitsInput(editPoint.lng,false))+'"></label>'+
     '</div>'+
     '<div class="wp-editor-actions offroute-edit-actions" style="margin-top:8px">'+
       '<button type="button" class="offroute-save" id="impEditSave">Save</button>'+
@@ -6594,10 +6607,11 @@ function openImportedRoutePopup(marker,p,index){
   marker.unbindPopup();marker.bindPopup(html,{closeButton:true});
   marker.once('popupopen',function(e){
     var root=e.popup.getElement();if(!root)return;
-    var mode='latlon',committed=false,launchingMapEdit=false;
+    var mode='radial',committed=false,launchingMapEdit=false;
     var latBtn=root.querySelector('#impEditLatBtn'),radBtn=root.querySelector('#impEditRadBtn'),mapBtn=root.querySelector('#impEditMapBtn');
     var latBox=root.querySelector('#impEditLat'),radBox=root.querySelector('#impEditRad');
     var refInput=root.querySelector('#impEditRefIcao'),radialInput=root.querySelector('#impEditRadial'),dmeInput=root.querySelector('#impEditDme');
+    var initRadVal=radialInput.value, initDmeVal=dmeInput.value;
     function currentDraftPoint(){return getImpRouteEditPoint(index,p);}
     function setMode(next){
       mode=next;var isLat=mode==='latlon';
@@ -6608,6 +6622,7 @@ function openImportedRoutePopup(marker,p,index){
       var ic=refInput.value.trim().toUpperCase(),ap=APX[ic];if(!ap)return;
       var ep=currentDraftPoint(),ref={lat:ap[4],lng:ap[5]};
       radialInput.value=course(ref,ep).toFixed(1);dmeInput.value=dist(ref,ep).toFixed(1);
+      initRadVal=radialInput.value;initDmeVal=dmeInput.value;
     }
     latBtn.onclick=function(){setMode('latlon');};
     radBtn.onclick=function(){setMode('radial');refreshRadialFromRef();};
@@ -6633,6 +6648,10 @@ function openImportedRoutePopup(marker,p,index){
           alert("Invalid coordinates. e.g. 135475 / 0994500 (or N13 54.750 / E099 45.000)");
           return null;
         }
+      }else if(radialInput.value===initRadVal && dmeInput.value===initDmeVal){
+        lat=editPoint.lat;lng=editPoint.lng;
+        var keepIc=refInput.value.trim().toUpperCase();
+        if(keepIc && APX[keepIc])p.refIcao=keepIc;
       }else{
         var ic=refInput.value.trim().toUpperCase(),ap=APX[ic],radial=parseFloat(radialInput.value),dme=parseFloat(dmeInput.value);
         if(!ap){alert('Reference airport ICAO not found in database');return null;}
