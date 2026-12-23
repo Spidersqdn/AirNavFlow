@@ -1324,5 +1324,20 @@ test('GAS ?routes=1 lists active saved Garmin routes newest-first and skips expi
   assert.match(extractFunction(APP_JS, 'openGarminCodeList'), /WX_NOAA_PROXY\+'\?routes=1'/);
 });
 
+test('parseGarminRouteText parses main route and off-route points from GAS route text', () => {
+  const ctx = { Math, String, parseFloat, isFinite };
+  vm.runInNewContext(extractFunction(APP_JS, 'parseGarminRouteText'), ctx);
+  const res = ctx.parseGarminRouteText('VTBD 13.91250 100.60670;WP2 14.00000 100.20000|OFF1 14.05000 100.30000;BAD 999 999');
+  assert.equal(res.route.length, 2);
+  assert.equal(res.route[0].name, 'VTBD');
+  assert.equal(res.route[0].lat, 13.9125);
+  assert.equal(res.route[1].name, 'WP2');
+  assert.equal(res.off.length, 1);
+  assert.equal(res.off[0].name, 'OFF1');
+  assert.equal(res.off[0].lng, 100.3);
+  assert.match(extractFunction(APP_JS, 'importGarminCode'), /WX_NOAA_PROXY\+'\?route='\+encodeURIComponent\(code\)/);
+});
+
+
 
 

@@ -6311,7 +6311,7 @@ function openGarminCodeList(notice){
   bg.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px';
   var box=document.createElement('div');
   box.className='app-dlg-box';
-  box.style.cssText='background:#3a3f46;color:#fff;border:1px solid #666d76;border-radius:10px;padding:16px;max-width:400px;width:100%;max-height:85vh;display:flex;flex-direction:column;font:14px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)';
+  box.style.cssText='background:#3a3f46;color:#fff;border:1px solid #666d76;border-radius:10px;padding:16px;max-width:420px;width:100%;max-height:85vh;display:flex;flex-direction:column;font:14px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)';
   bg.appendChild(box);
   function close(){if(bg.parentNode)document.body.removeChild(bg);}
   var head=document.createElement('div');
@@ -6325,6 +6325,23 @@ function openGarminCodeList(notice){
     nt.textContent=notice;
     box.appendChild(nt);
   }
+  var impRow=document.createElement('div');
+  impRow.style.cssText='display:flex;gap:6px;margin-bottom:8px';
+  var codeIn=document.createElement('input');
+  codeIn.type='text';codeIn.inputMode='numeric';codeIn.maxLength=4;codeIn.placeholder='กรอกรหัส 4 หลัก';
+  codeIn.style.cssText='flex:1;min-width:0;padding:8px 10px;border-radius:6px;border:1px solid #666d76;background:#2f3338;color:#fff;font:600 16px/1.2 var(--mono);letter-spacing:2px';
+  var impGo=document.createElement('button');
+  impGo.type='button';impGo.textContent='IMPORT';impGo.className='app-dlg-pri';
+  impGo.style.cssText='flex:none;padding:8px 14px;border-radius:6px;border:1px solid #5cd0e6;background:#2f7fd1;color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer';
+  function runManual(){
+    var c=codeIn.value.replace(/\D/g,'');
+    if(!/^\d{4}$/.test(c)){alert('กรุณากรอกรหัส 4 หลัก');codeIn.focus();return;}
+    close();
+    importGarminCode(c);
+  }
+  impGo.onclick=runManual;
+  codeIn.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();runManual();}};
+  impRow.appendChild(codeIn);impRow.appendChild(impGo);box.appendChild(impRow);
   var list=document.createElement('div');
   list.style.cssText='overflow:auto;flex:1 1 auto;min-height:80px;border:1px solid #666d76;border-radius:8px;padding:6px 8px;margin-bottom:8px';
   box.appendChild(list);
@@ -6346,12 +6363,12 @@ function openGarminCodeList(notice){
         var now=Date.now();
         arr.forEach(function(item){
           var row=document.createElement('div');
-          row.style.cssText='display:flex;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid #4a5058';
+          row.style.cssText='display:flex;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid #4a5058';
           var codeBtn=document.createElement('button');
           codeBtn.type='button';
           codeBtn.textContent=item.code;
           codeBtn.title='แตะเพื่อคัดลอกรหัส';
-          codeBtn.style.cssText='flex:none;padding:4px 8px;border-radius:6px;border:1px solid #5cd0e6;background:#2f3338;color:#5cd0e6;font:700 16px/1.2 var(--mono);cursor:pointer;min-width:60px';
+          codeBtn.style.cssText='flex:none;padding:4px 8px;border-radius:6px;border:1px solid #5cd0e6;background:#2f3338;color:#5cd0e6;font:700 15px/1.2 var(--mono);cursor:pointer;min-width:56px';
           codeBtn.onclick=function(){
             if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(item.code).catch(function(){});
             var orig=codeBtn.textContent;codeBtn.textContent='OK';setTimeout(function(){codeBtn.textContent=orig;},900);
@@ -6362,7 +6379,13 @@ function openGarminCodeList(notice){
           var daysLeft=Math.max(0,Math.ceil(((item.exp||0)-now)/864e5));
           info.innerHTML='<div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(rtName)+'</div>'+
             '<div style="font-size:11.5px;color:#c0c5cc">'+(item.pts||0)+' จุด'+(item.off?' + Off '+item.off:'')+' · '+esc(fmtTime(item.ts))+(daysLeft?' · เหลือ '+daysLeft+' วัน':'')+'</div>';
-          row.appendChild(codeBtn);row.appendChild(info);list.appendChild(row);
+          var impBtn=document.createElement('button');
+          impBtn.type='button';
+          impBtn.textContent='IMPORT';
+          impBtn.title='นำเข้าเส้นทางนี้เข้าแอพ';
+          impBtn.style.cssText='flex:none;padding:5px 8px;border-radius:6px;border:1px solid #2f7fd1;background:#2f7fd1;color:#fff;font:600 12px/1.2 system-ui,sans-serif;cursor:pointer';
+          impBtn.onclick=function(){close();importGarminCode(item.code);};
+          row.appendChild(codeBtn);row.appendChild(info);row.appendChild(impBtn);list.appendChild(row);
         });
       })
       .catch(function(e){
@@ -6885,13 +6908,23 @@ function askImportMode(r){
     document.body.appendChild(bg);
   });
 }
-function importRouteKmz(file){
-  var r;
-  readKmzFile(file).then(function(xml){
-    r=parseImportText(xml,file.name);
-    if(!r.route.length&&!r.off.length){alert('ไม่พบ Waypoint หรือเส้นทางในไฟล์');return 'cancel';}
-    return !r.route.length?'off':pts.length?askImportMode(r):'replace';
-  }).then(function(mode){
+function parseGarminRouteText(txt){
+  function parsePart(s){
+    return String(s||'').split(';').map(function(tok){
+      var m=/^(\S+)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)$/.exec(tok.trim());
+      if(!m)return null;
+      var lat=parseFloat(m[2]),lng=parseFloat(m[3]);
+      if(!isFinite(lat)||!isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return null;
+      return {lat:lat,lng:lng,name:m[1],remark:'',place:'',refIcao:''};
+    }).filter(Boolean);
+  }
+  var parts=String(txt||'').split('|');
+  return {route:parsePart(parts[0]),off:parts.length>1?parsePart(parts[1]):[]};
+}
+function applyImportedRoute(r,label){
+  if(!r||(!r.route.length&&!r.off.length)){alert('ไม่พบ Waypoint หรือเส้นทาง');return Promise.resolve();}
+  var modeP=!r.route.length?Promise.resolve('off'):pts.length?askImportMode(r):Promise.resolve('replace');
+  return modeP.then(function(mode){
     if(mode==='cancel')return;
     if(mode==='off'){r.off=r.route.concat(r.off);r.route=[];}
     else{
@@ -6924,7 +6957,62 @@ function importRouteKmz(file){
       r.route.forEach(function(p,i){setTimeout(function(){geocode(p);},i*1100);});
       r.off.forEach(function(p,i){setTimeout(function(){geocodeImportedRoute(p);},(r.route.length+i)*1100);});
     }
-    if(st)st.textContent='นำเข้า '+file.name+': route +'+r.route.length+' จุด'+(r.off.length?', Imported ROUTE +'+r.off.length+' จุด':'');
+    if(st)st.textContent='นำเข้า '+label+': route +'+r.route.length+' จุด'+(r.off.length?', Imported ROUTE +'+r.off.length+' จุด':'');
+  });
+}
+function importGarminCode(code){
+  code=String(code||'').replace(/\D/g,'');
+  if(!/^\d{4}$/.test(code)){alert('กรุณากรอกรหัส 4 หลัก');return;}
+  if(!navigator.onLine){alert('ต้องต่ออินเทอร์เน็ตเพื่อนำเข้ารหัสจาก GAS');return;}
+  if(st)st.textContent='กำลังโหลดเส้นทาง GAS '+code+'…';
+  fetch(WX_NOAA_PROXY+'?route='+encodeURIComponent(code))
+    .then(function(r){return r.json();})
+    .then(function(j){
+      if(!j||!j.route){
+        if(j&&j.error==='not_found')throw new Error('ไม่พบรหัส '+code+' ใน GAS (อาจหมดอายุแล้ว)');
+        throw new Error(j&&j.error||'ไม่พบข้อมูลเส้นทาง');
+      }
+      return applyImportedRoute(parseGarminRouteText(j.route),'GAS '+code);
+    })
+    .catch(function(e){
+      alert('นำเข้ารหัส GAS ไม่สำเร็จ: '+(e&&e.message?e.message:e));
+    });
+}
+function openImportPicker(){
+  var bg=document.createElement('div');
+  bg.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+  var box=document.createElement('div');
+  box.className='app-dlg-box';
+  box.style.cssText='background:#3a3f46;color:#fff;border:1px solid #666d76;border-radius:10px;padding:16px;max-width:340px;width:100%;font:14px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)';
+  function close(){if(bg.parentNode)document.body.removeChild(bg);}
+  var t=document.createElement('div');
+  t.style.cssText='margin-bottom:10px;font-weight:700';
+  t.textContent='IMPORT เส้นทาง';
+  box.appendChild(t);
+  function mkBtn(label,pri,fn){
+    var b=document.createElement('button');b.type='button';b.textContent=label;
+    if(pri)b.className='app-dlg-pri';
+    b.style.cssText='display:block;width:100%;margin:6px 0;padding:10px;border-radius:8px;border:1px solid #666d76;background:'+(pri?'#4a5058':'transparent')+';color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer';
+    b.onclick=fn;return b;
+  }
+  box.appendChild(mkBtn('📁 เลือกไฟล์ (KMZ / KML / GPX / CSV)',true,function(){
+    close();
+    document.getElementById('importKmzFile').click();
+  }));
+  var gb=mkBtn('📲 Import จากรหัส GAS (Garmin)',true,function(){
+    close();
+    openGarminCodeList();
+  });
+  gb.style.borderColor='#5cd0e6';gb.style.color='#5cd0e6';
+  box.appendChild(gb);
+  box.appendChild(mkBtn('ยกเลิก',false,close));
+  bg.onclick=function(e){if(e.target===bg)close();};
+  bg.appendChild(box);
+  document.body.appendChild(bg);
+}
+function importRouteKmz(file){
+  readKmzFile(file).then(function(xml){
+    return applyImportedRoute(parseImportText(xml,file.name),file.name);
   }).catch(function(e){
     alert('นำเข้าไฟล์ไม่สำเร็จ: '+(e&&e.message?e.message:e));
   });
@@ -11738,7 +11826,7 @@ cbMapRender();
 chartDbMerge();chartRender();chartLoadSaved();chartDbLoadIndex();
 
 document.getElementById('exportKmz').onclick=exportRouteKmz;
-document.getElementById('importKmz').onclick=function(){document.getElementById('importKmzFile').click();};
+document.getElementById('importKmz').onclick=openImportPicker;
 document.getElementById('importKmzFile').onchange=function(){
   var f=this.files&&this.files[0];
   this.value='';
