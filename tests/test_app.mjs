@@ -955,7 +955,7 @@ test('four countries offer map and terrain only; no Thai database or ENROUTE fal
   const dbSource=APP_JS.slice(APP_JS.indexOf('async function fetchPackData('),APP_JS.indexOf('async function storedPackResponse('));
   vm.runInNewContext(config+'\n'+helpers.filter(n=>n!=='fetchPackData').map(n=>extractFunction(APP_JS,n)).join('\n')+'\n'+dbSource+'\nthis.codes=BUILTIN_PACK_CODES',ctx);
   assert.deepEqual(Array.from(ctx.codes),['TH','MM','LA','KH','VN','MS']);
-  for(const code of ['MM','LA','KH','VN']){
+  for(const code of ['MM','LA','VN']){
     assert.equal(await ctx.mapSrc(code+'.pmtiles',code),'https://spidersqdn.github.io/MapData/'+code+'.pmtiles');
     assert.equal(await ctx.mapSrc(code+'-terrain.pmtiles',code),'https://spidersqdn.github.io/TerrainData/'+code+'-terrain.pmtiles');
     assert.equal(ctx.packMapsOnly(code),true);
@@ -965,7 +965,14 @@ test('four countries offer map and terrain only; no Thai database or ENROUTE fal
     await assert.rejects(ctx.mapSrc('enroute.pmtiles',code));
     await assert.rejects(ctx.fetchPackData('airports',code),/Database/);
   }
-  assert.equal(requested.length,8);
+  assert.equal(await ctx.mapSrc('KH.pmtiles','KH'),'https://spidersqdn.github.io/MapData/KH.pmtiles');
+  assert.equal(await ctx.mapSrc('KH-terrain.pmtiles','KH'),'https://spidersqdn.github.io/TerrainData/KH-terrain.pmtiles');
+  assert.equal(await ctx.mapSrc('enroute.pmtiles','KH'),'https://spidersqdn.github.io/DataBase/AirNavFlow/packs/KH/enroute.pmtiles');
+  assert.equal(ctx.packMapsOnly('KH'),false);
+  assert.equal(ctx.packHasOnlineDatabase('KH'),true);
+  assert.equal(ctx.packChartsSite('KH'),'https://spidersqdn.github.io/DataBase/AirNavFlow/packs/KH/charts/');
+  assert.equal(ctx.packEnrouteSite('KH'),'https://spidersqdn.github.io/DataBase/AirNavFlow/packs/KH/');
+  assert.equal(requested.length,9);
   assert.equal(ctx.packMapsOnly('MS'),false);
   assert.equal(ctx.packHasOnlineDatabase('MS'),true);
   assert.equal(await ctx.mapSrc('MY-SG.pmtiles','MS'),'https://spidersqdn.github.io/MapData/MY-SG.pmtiles');
