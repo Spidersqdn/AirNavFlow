@@ -2056,7 +2056,8 @@ const COUNTRY_PACKS={
     name:'ANF-Myanmar',center:[19.8,96.2],zoom:5,basemap:'MM.pmtiles',terrain:'MM-terrain.pmtiles',
     mapSite:'https://spidersqdn.github.io/MapData/',
     terrainSite:'https://spidersqdn.github.io/TerrainData/',
-    enrouteSite:'',mapsOnly:true,
+    enrouteSite:'',
+    databaseUrl:DB_SITE+'packs/MM/database.review.json',
     referenceUrl:DB_SITE+'packs/MM/reference.json'
   },
   LA:{
@@ -2078,7 +2079,8 @@ const COUNTRY_PACKS={
     name:'ANF-Vietnam',center:[16.2,107.8],zoom:5,basemap:'VN.pmtiles',terrain:'VN-terrain.pmtiles',
     mapSite:'https://spidersqdn.github.io/MapData/',
     terrainSite:'https://spidersqdn.github.io/TerrainData/',
-    enrouteSite:'',mapsOnly:true
+    enrouteSite:DB_SITE+'packs/VN/',
+    databaseUrl:DB_SITE+'packs/VN/database.review.json'
   },
   MS:{
     name:'ANF-Malaysia & Singapore',center:[4,109],zoom:5,basemap:'MY-SG.pmtiles',terrain:'MY-SG-terrain.pmtiles',
@@ -10224,20 +10226,47 @@ function umapSave(){
 var UMapRaster=L.GridLayer.extend({
   createTile:function(c,done){
     var key=this.options.keyWhite&&this.options.keyWhite(),fr=this.options.frame&&this.options.frame();
-    if(key||fr){ /* inside the map frame: white -> transparent (if on) + opacity; outside (legends) stays solid white */
-      var cv=document.createElement('canvas');cv.width=cv.height=256;
+    var hi=(window.devicePixelRatio||1)>=1.5&&this.options.maxNativeZoom!=null&&c.z<this.options.maxNativeZoom;
+    if(key||fr||hi){ /* inside the map frame: white -> transparent (if on) + opacity; HiDPI uses 4 child tiles (z+1) on 512px canvas */
+      var sz=hi?512:256,cv=document.createElement('canvas');cv.width=cv.height=sz;
       var mm=this.options.mime,map=this._map,poly=null,op=fr&&this.options.inOp?this.options.inOp():1;
-      if(fr&&map){var o=L.point(c.x*256,c.y*256);poly=fr.map(function(q){return map.project(L.latLng(q[1],q[0]),c.z).subtract(o);});}
-      this.options.pm.getZxy(c.z,c.x,c.y).then(function(r){
-        if(!r||!r.data){done(null,cv);return;}
-        var u=URL.createObjectURL(new Blob([r.data],{type:mm})),im=new Image();
-        im.onload=function(){URL.revokeObjectURL(u);var x=cv.getContext('2d');x.drawImage(im,0,0,256,256);if(key)try{whiteToAlpha(x,256,256);}catch(e){}
-          var path=function(){x.beginPath();poly.forEach(function(p,i){i?x.lineTo(p.x,p.y):x.moveTo(p.x,p.y);});x.closePath();};
-          if(poly&&op<1){x.save();x.globalCompositeOperation='destination-out';x.fillStyle='rgba(0,0,0,'+(1-op)+')';path();x.fill();x.restore();}
-          if(poly){x.save();x.beginPath();x.rect(-1,-1,258,258);poly.forEach(function(p,i){i?x.lineTo(p.x,p.y):x.moveTo(p.x,p.y);});x.closePath();x.clip('evenodd');x.clearRect(-1,-1,258,258);x.drawImage(im,0,0,256,256);x.restore();}
-          done(null,cv);};
-        im.onerror=function(){URL.revokeObjectURL(u);done(null,cv);};
-        im.src=u;
+      var pz=hi?c.z+1:c.z;
+      if(fr&&map){var o=L.point(c.x*sz,c.y*sz);poly=fr.map(function(q){return map.project(L.latLng(q[1],q[0]),pz).subtract(o);});}
+      var finish=function(x,drawRaw){
+        if(key)try{whiteToAlpha(x,sz,sz);}catch(e){}
+        var path=function(){x.beginPath();poly.forEach(function(p,i){i?x.lineTo(p.x,p.y):x.moveTo(p.x,p.y);});x.closePath();};
+        if(poly&&op<1){x.save();x.globalCompositeOperation='destination-out';x.fillStyle='rgba(0,0,0,'+(1-op)+')';path();x.fill();x.restore();}
+        if(poly){x.save();x.beginPath();x.rect(-1,-1,sz+2,sz+2);poly.forEach(function(p,i){i?x.lineTo(p.x,p.y):x.moveTo(p.x,p.y);});x.closePath();x.clip('evenodd');x.clearRect(-1,-1,sz+2,sz+2);drawRaw(x);x.restore();}
+        done(null,cv);
+      };
+      var loadImg=function(data){
+        return new Promise(function(res){
+          if(!data){res(null);return;}
+          var u=URL.createObjectURL(new Blob([data],{type:mm})),im=new Image();
+          im.onload=function(){URL.revokeObjectURL(u);res(im);};
+          im.onerror=function(){URL.revokeObjectURL(u);res(null);};
+          im.src=u;
+        });
+      };
+      if(hi){
+        var subs=[[0,0],[1,0],[0,1],[1,1]],pm=this.options.pm;
+        Promise.all(subs.map(function(d){return pm.getZxy(c.z+1,c.x*2+d[0],c.y*2+d[1]).then(function(r){return loadImg(r&&r.data);}).catch(function(){return null;});})).then(function(imgs){
+          if(imgs.some(Boolean)){
+            var drawAll=function(x){imgs.forEach(function(im,i){if(im)x.drawImage(im,subs[i][0]*256,subs[i][1]*256,256,256);});};
+            var x=cv.getContext('2d');drawAll(x);finish(x,drawAll);return;
+          }
+          pm.getZxy(c.z,c.x,c.y).then(function(r){return loadImg(r&&r.data);}).then(function(im){
+            if(!im){done(null,cv);return;}
+            var drawOne=function(x){x.drawImage(im,0,0,sz,sz);};
+            var x=cv.getContext('2d');drawOne(x);finish(x,drawOne);
+          }).catch(function(){done(null,cv);});
+        }).catch(function(){done(null,cv);});
+        return cv;
+      }
+      this.options.pm.getZxy(c.z,c.x,c.y).then(function(r){return loadImg(r&&r.data);}).then(function(im){
+        if(!im){done(null,cv);return;}
+        var drawOne=function(x){x.drawImage(im,0,0,sz,sz);};
+        var x=cv.getContext('2d');drawOne(x);finish(x,drawOne);
       }).catch(function(){done(null,cv);});
       return cv;
     }

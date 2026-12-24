@@ -33,6 +33,13 @@ EXTERNAL_PACKS = [
         "lat": 11.55,
         "lon": 104.92,
     },
+    {
+        "code": "VN",
+        "name": "Vietnam",
+        "url": f"{DB_PACKS_BASE}/VN/garmin.json",
+        "lat": 16.05,
+        "lon": 108.20,
+    },
 ]
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

@@ -955,7 +955,7 @@ test('four countries offer map and terrain only; no Thai database or ENROUTE fal
   const dbSource=APP_JS.slice(APP_JS.indexOf('async function fetchPackData('),APP_JS.indexOf('async function storedPackResponse('));
   vm.runInNewContext(config+'\n'+helpers.filter(n=>n!=='fetchPackData').map(n=>extractFunction(APP_JS,n)).join('\n')+'\n'+dbSource+'\nthis.codes=BUILTIN_PACK_CODES',ctx);
   assert.deepEqual(Array.from(ctx.codes),['TH','MM','LA','KH','VN','MS']);
-  for(const code of ['MM','LA','VN']){
+  for(const code of ['LA']){
     assert.equal(await ctx.mapSrc(code+'.pmtiles',code),'https://spidersqdn.github.io/MapData/'+code+'.pmtiles');
     assert.equal(await ctx.mapSrc(code+'-terrain.pmtiles',code),'https://spidersqdn.github.io/TerrainData/'+code+'-terrain.pmtiles');
     assert.equal(ctx.packMapsOnly(code),true);
@@ -965,6 +965,10 @@ test('four countries offer map and terrain only; no Thai database or ENROUTE fal
     await assert.rejects(ctx.mapSrc('enroute.pmtiles',code));
     await assert.rejects(ctx.fetchPackData('airports',code),/Database/);
   }
+  assert.equal(await ctx.mapSrc('MM.pmtiles','MM'),'https://spidersqdn.github.io/MapData/MM.pmtiles');
+  assert.equal(await ctx.mapSrc('MM-terrain.pmtiles','MM'),'https://spidersqdn.github.io/TerrainData/MM-terrain.pmtiles');
+  assert.equal(ctx.packMapsOnly('MM'),false);
+  assert.equal(ctx.packHasOnlineDatabase('MM'),true);
   assert.equal(await ctx.mapSrc('KH.pmtiles','KH'),'https://spidersqdn.github.io/MapData/KH.pmtiles');
   assert.equal(await ctx.mapSrc('KH-terrain.pmtiles','KH'),'https://spidersqdn.github.io/TerrainData/KH-terrain.pmtiles');
   assert.equal(await ctx.mapSrc('enroute.pmtiles','KH'),'https://spidersqdn.github.io/DataBase/AirNavFlow/packs/KH/enroute.pmtiles');
@@ -972,7 +976,13 @@ test('four countries offer map and terrain only; no Thai database or ENROUTE fal
   assert.equal(ctx.packHasOnlineDatabase('KH'),true);
   assert.equal(ctx.packChartsSite('KH'),'https://spidersqdn.github.io/DataBase/AirNavFlow/packs/KH/charts/');
   assert.equal(ctx.packEnrouteSite('KH'),'https://spidersqdn.github.io/DataBase/AirNavFlow/packs/KH/');
-  assert.equal(requested.length,9);
+  assert.equal(await ctx.mapSrc('VN.pmtiles','VN'),'https://spidersqdn.github.io/MapData/VN.pmtiles');
+  assert.equal(await ctx.mapSrc('VN-terrain.pmtiles','VN'),'https://spidersqdn.github.io/TerrainData/VN-terrain.pmtiles');
+  assert.equal(await ctx.mapSrc('enroute.pmtiles','VN'),'https://spidersqdn.github.io/DataBase/AirNavFlow/packs/VN/enroute.pmtiles');
+  assert.equal(ctx.packMapsOnly('VN'),false);
+  assert.equal(ctx.packHasOnlineDatabase('VN'),true);
+  assert.equal(ctx.packEnrouteSite('VN'),'https://spidersqdn.github.io/DataBase/AirNavFlow/packs/VN/');
+  assert.equal(requested.length,10);
   assert.equal(ctx.packMapsOnly('MS'),false);
   assert.equal(ctx.packHasOnlineDatabase('MS'),true);
   assert.equal(await ctx.mapSrc('MY-SG.pmtiles','MS'),'https://spidersqdn.github.io/MapData/MY-SG.pmtiles');
@@ -1016,9 +1026,13 @@ test('live pack switching updates all pack globals without location.reload()', (
   assert.equal(ctx.packSuffix,'-MM');
   assert.equal(ctx.localPack,false);
   assert.equal(ctx.localChartsOnly,true);
-  assert.equal(ctx.localDatabaseOnly,true);
+  assert.equal(ctx.localDatabaseOnly,false);
   assert.equal(ctx.OFFLINE_MAP_URL,'map/MM.pmtiles');
   assert.equal(ctx.ELEV_URL,'map/MM-terrain.pmtiles');
+
+  ctx.syncPackGlobals('LA');
+  assert.equal(ctx.packCode,'LA');
+  assert.equal(ctx.localDatabaseOnly,true);
 
   ctx.syncPackGlobals('TH');
   assert.equal(ctx.packCode,'TH');
