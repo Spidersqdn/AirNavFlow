@@ -6,7 +6,7 @@
 ## ข้อมูลเข้านาฬิกา
 | ข้อมูล | ที่มา | วิธีส่ง |
 |---|---|---|
-| สนามบิน + Airspace P/R/D (หลายประเทศ: TH, MY, ...) | สารบัญ `data/garmin/index.json` + `data/garmin/TH.json` (สร้างตอน deploy โดย `tools/garmin_airports.py`; คง `data/garmin-airports.json` ไว้ให้ `.prg` เก่า) และ `DataBase/AirNavFlow/packs/<CODE>/garmin.json` | MAP → กด UP ค้าง → **SYNC DATA 1** หรือ **SYNC DATA 2** บน `.prg` (รุ่น `.iq` ใช้ **SYNC DATA**) → เลือกประเทศ → **CONFIRM** |
+| สนามบิน + Airspace P/R/D (หลายประเทศ: TH, MY, ...) | สารบัญ `data/garmin/index.json` + `data/garmin/TH.json` (สร้างตอน deploy โดย `tools/garmin_airports.py`; คง `data/garmin-airports.json` ไว้ให้ `.prg` เก่า) และ `DataBase/AirNavFlow/packs/<CODE>/garmin.json` | MAP → กด UP ค้าง → **SYNC DATA 1** หรือ **SYNC DATA 2** → เลือกประเทศ → **CONFIRM** |
 | เส้นทาง + Off-Route ไม่ใช้คอม | เว็บ AirNavFlow > EXPORT > **GARMIN** ได้รหัส 4 หลัก (เก็บ 7 วัน) | นาฬิกา UP ค้าง → **IMPORT ROUTE** ใส่รหัส ดึงผ่าน iPhone ที่จับคู่ Garmin Connect |
 | เส้นทาง + Off-Route (.prg) | เว็บ AirNavFlow > EXPORT > **.SET** หรือ `.gpx` ผ่าน `gpx-import.html` | USB ตามขั้นตอนด้านล่าง |
 | เส้นทาง + Off-Route (Store Beta) | เว็บ AirNavFlow > EXPORT > GARMIN (copy ข้อความ) | มือถือ Connect IQ app > AirNavFlow > Settings > ROUTE |
@@ -48,7 +48,7 @@
 - กด UP/DOWN เลือกระยะ 5–80 NM แตะสนามบินหรือ waypoint เพื่อดูรายละเอียด เส้นชั้นความสูงห่าง 500 ft ที่ระยะไม่เกิน 20 NM และ 1000 ft ที่ระยะ 40 NM ข้อมูลอยู่ใน `resources-basemap/basemap/` สร้างด้วย `tools/garmin_basemap.py`
 - **ป่า/พื้นที่สีเขียว + แหล่งน้ำ + ทะเล**: ลงสีเขียวอ่อน = ป่า/ต้นไม้ ≥50% (5–40 NM), สีฟ้า = อ่าง เขื่อน ทะเลสาบ และทะเล (อ่าวไทย อันดามัน) ที่ระยะ 5–40 NM กริด 30″ ที่ 5 NM, 1′ ที่ 10–20 NM, 3′ ที่ 40 NM ปิด/เปิดที่ Hold UP > `FOREST / WATER` (ไม่แสดงใน NIGHT MODE) ข้อมูล ESA WorldCover 2021 (CC BY 4.0) ใน `resources-cover/landcover/` สร้างด้วย `tools/garmin_landcover.py` (fenix 5 Plus / 5X / 6 Pro ไม่มีชุดนี้และไม่มีเส้นชั้นความสูง `resources-cover/contours/` เพราะรุ่นเก่ารับจำนวนไฟล์ข้อมูลได้น้อย ตั้งใน monkey.jungle)
 - **โหมด PAN (`PAN MAP` บน TOPO MAP):** กด UP ค้าง > `PAN MAP` เพื่อเลื่อนแผนที่ (ขึ้นกากบาทแดง + แถบโค้งซ้ายที่ปุ่ม UP/DOWN แสดง `+ −` / `^ v` / `< >` + วงกลมเล็ก 3 วงที่ปุ่ม START) ลากด้วยนิ้วได้ หรือกด **START** วนฟังก์ชันปุ่ม UP/DOWN 3 แบบ: 1) `+ −` ซูมเข้า/ออก (ค่าเริ่มต้น) 2) `^ v` เลื่อนขึ้น/ลง 3) `< >` เลื่อนซ้าย/ขวา กด **BACK** ย้อนกลับทีละขั้น (`< > → ^ v → + −`) และกด **BACK** ที่หน้า `+ −` (หรือ Hold UP > `EXIT PAN`) เพื่อออกจากโหมด PAN กลับตำแหน่ง GPS
-- **GARMIN MAP (หน้าย่อยของ MAP ใน `.prg` / หน้าหลักใน `.iq`):** กด UP ค้างบน MAP > **`GARMIN MAP`** (หรือ **`PAN / ZOOM`** ในรุ่น `.iq`) จะเปิดแผนที่ในเครื่องในโหมด **Pan/Zoom ของนาฬิกา (`MAP_MODE_BROWSE`)** ทันที พร้อมซ้อนสนามบิน ขอบเขต Airspace แบบจุด และเส้น ROUTE สีม่วง — ใช้ปุ่ม START วน 3 โหมด (`+ −` / `^ v` / `< >`), UP/DOWN ซูม/เลื่อน, และลากนิ้วได้เต็มรูปแบบ กด **BACK** ที่หน้า Zoom เพื่อปิดหน้าย่อย
+- **GARMIN MAP (หน้าย่อยของ MAP ทั้งใน `.prg` และ `.iq`):** กด UP ค้างบน MAP > **`GARMIN MAP`** จะเปิดแผนที่ในเครื่องในโหมด **Pan/Zoom ของนาฬิกา (`MAP_MODE_BROWSE`)** ทันที — ใช้ปุ่ม START วน 3 โหมด (`+ −` / `^ v` / `< >`), UP/DOWN ซูม/เลื่อน, และลากนิ้วได้เต็มรูปแบบ กด **BACK** เพื่อซ่อนเครื่องมือและกด **BACK** อีกครั้งเพื่อปิดหน้าย่อยกลับ TOPO MAP
 
 ### TRACK
 
@@ -93,11 +93,10 @@ source/AnfView.mc     AIRSPACE MAP / NEAREST / INFO, SYNC หลายประ�
 source/AnfTrack.mc    TRACK, เส้นทางจาก Settings, เมนู
 source/AnfHsi.mc      HSI
 source/AnfCode.mc     รับเส้นทางจาก Apps Script ด้วยรหัส 4 หลัก
-source-basemap/AnfEntry.mc    ตัวเลือก ROUTE CODE / AIRPORT ICAO ของ Garmin สำหรับ .prg
-source-iq/AnfEntry.mc         ตัวเลือกแบบสัมผัสของ .iq
-source-basemap/AnfUsbSync.mc  จัดเก็บข้อมูล .prg แยกสองช่อง
-source-basemap/       AnfBaseIds.mc (BM_ON = true สำหรับ .prg)
-source-iq/            AnfBaseIds.mc stub (BM_ON = false สำหรับ .iq Store build)
+source-basemap/AnfEntry.mc    ตัวเลือก ROUTE CODE / AIRPORT ICAO ของ Garmin (ใช้ร่วมกันทั้ง .prg และ .iq)
+source/AnfUsbSync.mc          จัดเก็บข้อมูลแยกสองช่อง (SYNC DATA 1 และ 2 ใช้ร่วมกันทั้ง .prg และ .iq)
+source-basemap/               AnfBaseIds.mc (BM_ON = true ใช้ร่วมกันทั้ง .prg และ .iq)
+source-cover/                 AnfCoverIds.mc + AnfContourIds.mc (ป่า/น้ำ + เส้นชั้นความสูง; รุ่น 5+/6 Pro ใช้ source-lite/)
 resources/            ไอคอน, heli.png / heli_red.png, settings PACK + ROUTE
 ```
 

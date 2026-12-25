@@ -29,7 +29,7 @@ gas/                  deployed Google Apps Script source and manifest
 tools/                notam-gmail.gs (manual setup) + AUTOMATION-TH.md
 KM/                   knowledge notes; start at KM/README.md
 garmin/               Connect IQ watch app for fenix 7 / 7 Pro (Monkey C, USB .prg); see garmin/README.md
-garmin-iq/            Store/Beta build: own app ID + 35 map watches; jungle reuses ../garmin/source + resources
+garmin-iq/            Store/Beta build: own app ID + 42 map watches; jungle reuses ../garmin sources + resources 100%
 tools/garmin_airports.py  builds data/garmin-airports.json at deploy (not committed)
 .github/workflows/    build-map-and-deploy.yml, ci.yml, cowork-sync.yml, notam-import.yml, apps-script-deploy.yml
 .github/scripts/      notam_import.py
@@ -161,11 +161,11 @@ tests/                test_app.mjs (Node) + test_python.py (unittest), run by ci
 | OFFLINE DATA | `downloadOfflineMap`, `deleteOfflineMap`, `renderOfflineInfo`, `downloadElev`, `deleteElev`, `renderElevInfo`, `umapEnrBtn`, `chartDbOfflineState` |
 
 ### Garmin watch app (`garmin/`, 2026-12)
-- `garmin/` = USB .prg for fenix 7 Sapphire Solar (`fenix7`, 260×260 64-color MIP, fw 28.08 / CIQ 6.0.4) + 7 Pro family (bundles `resources-basemap/` + `resources-cover/` via `source-basemap/`); `garmin-iq/` = Store/Beta `.iq` (own app ID, 42 map watches, uses `source-iq/` without Thai basemap/cover ~4.6 MB -> lightweight ~200 KB with **GARMIN MAP** `MapTrackView` default for any country). SPD builds/tests on Windows 11 VS Code (Connect IQ SDK 9.x) with private local `developer_key` (never commit).
+- `garmin/` = USB `.prg` for fenix 5 Plus / 6 Pro / 7 / 8 / E / 9 (bundles `resources-basemap/` + `resources-cover/` via `source-basemap/` + `source-cover/`, or `source-lite/` on fenix 5 Plus / 6 Pro); `garmin-iq/` = Store/Beta `.iq` (own app ID, 42 map watches, `monkey.jungle` reuses the exact same `../garmin` sources & resources so UI/menus/TOPO MAP/pickers match `.prg` 100%). SPD builds/tests on Windows 11 VS Code (Connect IQ SDK 9.x) with private local `developer_key` (never commit).
 - Pages cycle `MAP → TRACK → HSI` via swipe left/right or `START`. TRACK `UP`/`DOWN` or vertical swipe cycles 3 sub-pages (Parameters / Next Waypoint / Nearest Airport; `START/PAUSE REC` and `FLOWN TRACK` live in Hold UP); HSI toggles Compass / NAV DATA (vertical swipe or Hold UP `HSI VIEW`). Hold UP → `AIRPORT DATA` (`NEAREST` / multi-country ICAO picker); Airport `INFO` uses 3 large 2-line rows matching NEAREST. See `garmin/README.md`.
-- Multi-country data: `tools/garmin_airports.py` builds legacy `data/garmin-airports.json` plus `data/garmin/TH.json` and `data/garmin/index.json` (lists `TH` + DataBase packs e.g. `MY` from `DataBase/AirNavFlow/packs/MY/garmin.json`, expandable to `VN`/`MM`/`LA`/`KH`). Watch selects 1 active pack via Hold UP > `PACK` (`AnfPack.mc`, offline TH/MY fallback) or Garmin Connect Settings `COUNTRY PACK`, cleans up excess Storage keys (`a<i>`/`s<k>`) on switch, and shows status like `MY · 40 AP`. USB sideload uses `GARMIN.SET` (`EXPORT > .SET` or `garmin/gpx-import.html`) in `GARMIN/Apps/Settings`; route draws in `COLOR_PURPLE` with Wpt labels and immediately focuses HSI on route.
-- TOPO MAP (`.prg`) supports North Up / Track Up (red dart arrow, ship 1/3 up), 64-color MIP pastel airspace fills (`VTD` yellow / `VTR` orange / `VTP` pink) below basemap + outlines/labels above, and explicit Hold UP `PAN MAP` (`BACK` exits). `.iq` uses `GARMIN MAP` (`MAP_MODE_PREVIEW` default, Hold UP > `PAN / ZOOM` opens `MAP_MODE_BROWSE`).
-- Note: Linux VM has no Connect IQ SDK (`monkeyc`); SPD compiles/tests `.prg`/`.iq` locally in VS Code.
+- Multi-country data: `tools/garmin_airports.py` builds legacy `data/garmin-airports.json` plus `data/garmin/TH.json` and `data/garmin/index.json`. Both `.prg` and `.iq` support two offline slots (`SYNC DATA 1` and `SYNC DATA 2`). USB sideload uses `GARMIN.SET` (`EXPORT > .SET` or `garmin/gpx-import.html`) in `GARMIN/Apps/Settings`; route draws in `COLOR_PURPLE` with Wpt labels and immediately focuses HSI on route.
+- TOPO MAP (default on both `.prg` and `.iq`) supports North Up / Track Up (red dart arrow, ship 1/3 up), 64-color MIP pastel airspace fills (`VTD` yellow / `VTR` orange / `VTP` pink) below basemap + outlines/labels above, explicit Hold UP `PAN MAP` (`BACK` exits), and sub-page `GARMIN MAP` (`AnfUsbMap` native Pan/Zoom).
+- Note: Linux VM has no local `monkeyc`, though CI uses `ghcr.io/blackshadev/garmin-connectiq-tools` (SDK 9.3.0) with a disposable key; SPD exports signed `.prg`/`.iq` locally in VS Code.
 
 ## 7. Parked / future
 - Support bot knowledge: `KM/BOT_GUIDE.md`, `USER_GUIDE.md`, `FAQ.md`, `FEEDBACK.md`.

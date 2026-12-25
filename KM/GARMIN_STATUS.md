@@ -1,17 +1,17 @@
 # Garmin Watch App — สถานะงานและบันทึกอัปเดต
 
-อัปเดตล่าสุด: 2026-12-19 | ใช้บันทึกสถานะปัจจุบัน ประวัติการแก้ ปัญหาที่เจอจริงบนเครื่อง และแผนงานถัดไปของแอปนาฬิกา Garmin (`garmin/` และ `garmin-iq/`)
+อัปเดตล่าสุด: 2026-12-25 | ใช้บันทึกสถานะปัจจุบัน ประวัติการแก้ ปัญหาที่เจอจริงบนเครื่อง และแผนงานถัดไปของแอปนาฬิกา Garmin (`garmin/` และ `garmin-iq/`)
 
 ## 1. สถานะปัจจุบัน
-- **รุ่น USB `.prg` (`garmin/`):** ใช้งานบน fēnix 7 / 7 Pro มี TOPO MAP เฉพาะไทย (`resources-basemap/` + `resources-cover/`) + หน้าย่อย GARMIN MAP
-- **รุ่น Store Beta `.iq` (`garmin-iq/`):** ขึ้น Connect IQ Store Beta แล้ว (~82 KB, รองรับ 42 รุ่นที่มีแผนที่) ใช้ **GARMIN MAP** (แผนที่ TopoActive ในตัวนาฬิกา) เป็นหน้า MAP หลัก บินได้ทุกประเทศ
+- **รุ่น USB `.prg` (`garmin/`):** ใช้งานบน fēnix 7 / 7 Pro มี TOPO MAP (`resources-basemap/` + `resources-cover/`) + หน้าย่อย GARMIN MAP
+- **รุ่น Store Beta `.iq` (`garmin-iq/`):** ขึ้น Connect IQ Store Beta (รองรับ 42 รุ่นที่มีแผนที่) ใช้โค้ดและทรัพยากรชุดเดียวกับ `.prg` 100% (หน้าตาแอป TOPO MAP, เมนู Hold UP, ORIENTATION North/Track Up, PAN MAP, FOREST / WATER, หน้าย่อย GARMIN MAP และ Picker กรอกรหัสเหมือน `.prg` ทุกหน้า; รุ่น fēnix 5 Plus / 6 Pro ใช้ชุด lite อัตโนมัติ)
   - Developer Dashboard: `https://apps-developer.garmin.com/en-US/developer/dashboard`
   - ลิงก์ติดตั้ง Beta บน iPhone (ต้องตัด `-developer` ออก): `https://apps.garmin.com/apps/a2b9ec4e-fbbb-4150-94eb-0ba52490de9f`
 - **ข้อมูล Country Pack หลายประเทศ:**
   - สารบัญ: `https://spidersqdn.github.io/AirNavFlow/data/garmin/index.json` (สร้างตอน deploy โดย `tools/garmin_airports.py`; คง `data/garmin-airports.json` เดิมไว้ให้ `.prg` เก่า)
   - ไทย (`TH`): `https://spidersqdn.github.io/AirNavFlow/data/garmin/TH.json`
-  - มาเลเซีย (`MY`): `https://spidersqdn.github.io/DataBase/AirNavFlow/packs/MY/garmin.json` (~20 KB, 40 สนามบิน, 83 P/R/D สร้างโดย `DataBase/tools/build_garmin_pack.py`)
-  - ประเทศถัดไป (`VN`, `MM`, `LA`, `KH`): เพิ่มเข้า `EXTERNAL_PACKS` ใน `tools/garmin_airports.py` เมื่อ pack ใน `DataBase` พร้อม
+  - มาเลเซีย+สิงคโปร์ (`MS`): `https://spidersqdn.github.io/AirNavFlow/data/garmin/MS.json`
+  - ประเทศเพื่อนบ้าน (`KH`, `VN`, `MM` review): ซิงก์ผ่าน `SYNC DATA 1` และ `SYNC DATA 2`
 
 ## 2. ประวัติการอัปเดต (Changelog)
 | วันที่ | PR | สรุป |
@@ -21,6 +21,7 @@
 | 2026-12-19 | `#281` | เปลี่ยนไอคอนแอปนาฬิกา `garmin/resources/drawables/launcher_icon.png` และไอคอน PWA เป็นโลโก้ใหม่ |
 | 2026-12-19 | `#283` | แก้หน้า MAP หลักไม่ขึ้นหมุด, เปลี่ยนหมุดสนามบินเป็นรูปเครื่องบินม่วง `ap_sym.png`, เอาแถบ `TH·50 AP` ออกจากแผนที่, เพิ่ม Hold UP > `BRIGHTNESS`, ทำจุด Airspace `7×7` ขอบเข้ม, แก้ PAN/ZOOM ค้างโดยสลับ `MAP_MODE_BROWSE` บนหน้าเดิม + เพิ่ม `EXIT PAN` |
 | 2026-12-19 | `#284` | แก้แอปหน่วงบน GARMIN MAP (หยุด redraw 1 Hz ใน `onTick`/`setPos`, เลื่อนกรอบเมื่อขยับ >0.15 NM), ซูมทันทีไม่ลบ/สร้างหมุดซ้ำ, ย้าย UP/DOWN ไป `onPreviousPage`/`onNextPage` แก้ Hold UP ชนซูม, ย้ายชื่อ Airspace (`VTP/VTD/VTR`) ไปจุดกึ่งกลางพื้นที่ (`anfAirspaceCenter`) |
+| 2026-12-25 | Current | ปรับ `garmin-iq/monkey.jungle` และ CI `garmin-iq.yml` ให้ใช้ `source-basemap` + `source-cover` / `resources-basemap` + `resources-cover` (และ `source-lite` สำหรับ fēnix 5+/6 Pro) ชุดเดียวกับ `.prg` ทำให้หน้าตาและเมนูของ `.iq` เหมือน `.prg` 100% |
 
 ## 3. ข้อจำกัดของ Garmin Connect IQ SDK และบทเรียนที่เจอจริง
 - **North Up / Track Up บน GARMIN MAP:** `WatchUi.MapTrackView` ไม่มี API ให้แอปเปลี่ยนทิศแผนที่เอง ต้องตั้งที่ตัวนาฬิกา **Settings → Map → Orientation** (มีผลกับ AirNavFlow อัตโนมัติ)
