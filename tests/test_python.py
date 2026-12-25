@@ -135,6 +135,14 @@ class TestPythonScripts(unittest.TestCase):
                 except OSError:
                     pass
 
+    def test_singapore_charts_manifest_no_enroute(self):
+        py_compile.compile(os.path.join(ROOT, "tools", "singapore_charts.py"), doraise=True)
+        with open(os.path.join(ROOT, "tools", "singapore_charts.json"), encoding="utf-8") as fh:
+            manifest = json.load(fh)
+        groups = {it["group"] for it in manifest["charts"]}
+        self.assertEqual(groups, {"WSSS", "WSSL"})
+        self.assertFalse(any("ENR" in it["f"].upper() for it in manifest["charts"]))
+
 
 if __name__ == "__main__":
     unittest.main()
