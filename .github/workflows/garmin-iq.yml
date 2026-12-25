@@ -6,14 +6,18 @@ on:
       - '.github/workflows/garmin-iq.yml'
       - 'garmin-iq/**'
       - 'garmin/source/**'
-      - 'garmin/source-iq/**'
+      - 'garmin/source-basemap/**'
+      - 'garmin/source-cover/**'
+      - 'garmin/source-lite/**'
       - 'garmin/resources/**'
+      - 'garmin/resources-basemap/**'
+      - 'garmin/resources-cover/**'
 permissions:
   contents: read
 jobs:
   export:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -21,8 +25,12 @@ jobs:
           sparse-checkout: |
             garmin-iq
             garmin/source
-            garmin/source-iq
+            garmin/source-basemap
+            garmin/source-cover
+            garmin/source-lite
             garmin/resources
+            garmin/resources-basemap
+            garmin/resources-cover
       - name: Export the complete Store manifest with a disposable test key
         run: |
           set -eo pipefail
@@ -46,7 +54,11 @@ jobs:
           path: |
             garmin-iq/
             garmin/source/
-            garmin/source-iq/
+            garmin/source-basemap/
+            garmin/source-cover/
+            garmin/source-lite/
             garmin/resources/
+            garmin/resources-basemap/
+            garmin/resources-cover/
           if-no-files-found: error
           retention-days: 14

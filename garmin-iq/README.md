@@ -1,22 +1,22 @@
 # AirNavFlow – Connect IQ Store (Beta) version
 
-เวอร์ชัน Store ใช้ App ID แยกจาก USB เปิดหน้า MAP ด้วย Garmin MapView ใน AirNavFlow โดยไม่รวมแผนที่ภูมิประเทศไทย
+เวอร์ชัน Store ใช้ App ID แยกจาก USB แต่ชี้ใช้โค้ดและไฟล์แผนที่ชุดเดียวกับ `../garmin` (รุ่น `.prg`) 100% หน้าตา เมนู และวิธีควบคุมเหมือนกันทุกหน้า (แก้โค้ดที่ `garmin/` ที่เดียว)
 
 | | `garmin/` | `garmin-iq/` |
 |---|---|---|
 | ติดตั้ง | copy `.prg` ทาง USB | Connect IQ Store (Beta / สาธารณะ) |
-| แผนที่หน้า MAP | TOPO MAP + หน้าย่อย GARMIN MAP เปล่า | แผนที่ Garmin พร้อม WPT และสนามบิน |
-| North / Track Up | Hold UP > ORIENTATION | MAP ใช้ North Up |
+| รุ่นที่รองรับ | 28 รุ่น fēnix 5+/6 Pro/7/8/E/9 | 42 รุ่นที่มีแผนที่ (รวม epix 2, enduro 3, D2 Mach 1/2, MARQ 2/3, FR955/965/970) |
+| หน้าตาแอป / แผนที่หน้า MAP | TOPO MAP + หน้าย่อย GARMIN MAP | เหมือน `.prg` 100% (TOPO MAP + หน้าย่อย GARMIN MAP; รุ่น 5+/6 Pro ใช้ชุด lite) |
+| North / Track Up | Hold UP > ORIENTATION | Hold UP > ORIENTATION |
 | Country Pack | SYNC DATA 1 และ 2 | SYNC DATA 1 และ 2 |
 | ตั้ง ROUTE | IMPORT ROUTE (รหัส) หรือ `GARMIN.SET` ทาง USB | IMPORT ROUTE (รหัส) หรือ Connect IQ app > Settings > ROUTE |
 | app ID | เดิม | ใหม่ (ติดตั้งคู่กันได้) |
 
 ## การควบคุมหน้า MAP
 
-- หน้า MAP แสดงหมุดในบริเวณที่ดูได้สูงสุด 40 จุด ให้สิทธิ์จุดตามเส้นทางและนอกเส้นทางรวมกันสูงสุด 30 จุด ส่วนที่เหลือเป็นสนามบิน กด UP/DOWN เพื่อซูม
-- กด UP ค้าง เลือก SYNC DATA 1 หรือ 2 แล้วเลือกประเทศและ CONFIRM ข้อมูลเดิมที่อ่านได้จะอยู่ช่องแรก
-- กด START เพื่อเปลี่ยนหน้า หรือปัดตามแนวแกนแล้วปล่อยนิ้ว บนรุ่นที่ส่งเหตุการณ์ลาก แอปจะตรวจระยะอย่างน้อยหนึ่งในสามของความกว้างจอ
-- กด UP ค้างหรือแตะจอค้าง เลือก PAN / ZOOM เพื่อเลื่อนแผนที่ กด BACK เพื่อกลับไปโหมดติดตามตำแหน่ง
+- เปิดหน้า MAP ด้วย **TOPO MAP** ของ AirNavFlow เหมือน `.prg` ทุกประการ (พื้นครีมกลางวัน / โหมดกลางคืนโทนแดง, Airspace สีพาสเทลพร้อมขอบและชื่อ, เส้น ROUTE สีม่วงพร้อมชื่อ Wpt, ลูกศรทิศเหนือแดง, แตะสนามบินหรือ Wpt เปิดกล่องข้อมูลด้านล่าง) กด UP/DOWN เพื่อซูม 5–80 NM
+- กด UP ค้าง (หรือแตะหน้าจอค้าง) เพื่อเปิดเมนู `NIGHT MODE`, `BRIGHTNESS`, `GARMIN MAP` (หน้าย่อย Pan/Zoom แผนที่ในเครื่อง), `PAN MAP`, `ORIENTATION` (North Up / Track Up), `FOREST / WATER`, `FLOWN TRACK`, `AIRPORT DATA`, `IMPORT ROUTE`, `SYNC DATA 1` และ `SYNC DATA 2`
+- กด START หรือปัดซ้าย/ขวาเพื่อวนหน้า **MAP → TRACK → HSI → MAP**
 - ที่ HSI หรือ TRACK กด UP ค้าง เลือก BACK TRACK เพื่อกลับลำดับจุดในแผนการบิน กดซ้ำเพื่อคืนลำดับเดิม
 - ปุ่ม BACK บนหน้าหลักย้อนตามลำดับ HSI → TRACK → MAP → `EXIT APP?` เลือก YES เพื่อออก
 
