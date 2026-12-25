@@ -10162,15 +10162,18 @@ document.getElementById('umapHide').onchange=function(){if(this.checked)map.remo
 umapHideSync();
 var umapPane=map.createPane('userMaps');umapPane.style.zIndex=250; /* above base map, below airspace/route */
 function umapKey(id){return 'user-maps/'+id+'.pmtiles';}
-/* maps built into the app: served from the DataBase site (spidersqdn.github.io/DataBase/AirNavFlow/).
-   ENROUTE (AIP): the AIP Thailand enroute chart, georeferenced + transparent, as WEBP tiles (built by DataBase's workflow) */
-var UMAP_BUILTIN=[packCode,...packCodes.filter(c=>c!==packCode)].map(function(code){
-  return {id:'aip-enroute'+packCacheSuffix(code),code:code,name:'ENROUTE ('+code+')',file:'enroute.pmtiles',type:4,minZ:5,maxZ:10,opacity:0.85};
-});
+/* maps built into the app: served from AirNavFlow/map/ or DataBase/AirNavFlow/.
+   ENROUTE (AIP): the AIP enroute chart; WAC 1:1M (TH): stitched 5-sheet World Aeronautical Chart 1:1,000,000 */
+function builtinMapsForPack(code){
+  var list=[{id:'aip-enroute'+packCacheSuffix(code),code:code,name:'ENROUTE ('+code+')',file:'enroute.pmtiles',type:4,minZ:5,maxZ:10,opacity:0.85}];
+  if(code==='TH')list.push({id:'aip-wac',code:'TH',name:'WAC 1:1M (TH)',file:'wac.pmtiles',site:DB_SITE,type:4,minZ:5,maxZ:10,opacity:1,bgClear:false,optional:true});
+  return list;
+}
+var UMAP_BUILTIN=[packCode,...packCodes.filter(c=>c!==packCode)].flatMap(builtinMapsForPack);
 function umapBuiltinInit(){
   var st;try{st=JSON.parse(localStorage.getItem('fp-user-maps-bi'+packSuffix)||'{}')||{};}catch(e){st={};}
   UMAP_BUILTIN.slice().reverse().forEach(function(d){
-    var s=st[d.id]||{},m={id:d.id,code:d.code,name:d.name,file:d.file,type:d.type,minZ:d.minZ,maxZ:d.maxZ,opacity:s.opacity||d.opacity,bgClear:s.bgClear,on:false,builtin:true,stored:!!s.stored,bounds:null,layer:null};
+    var s=st[d.id]||{},m={id:d.id,code:d.code,name:d.name,file:d.file,site:d.site,optional:!!d.optional,type:d.type,minZ:d.minZ,maxZ:d.maxZ,opacity:s.opacity!=null?s.opacity:d.opacity,bgClear:s.bgClear!==undefined?s.bgClear:d.bgClear,on:false,builtin:true,stored:!!s.stored,bounds:null,layer:null};
     userMaps.unshift(m);
     if(s.on&&visiblePackCodes.includes(d.code))umapBuiltinOpen(m).then(function(){umapShow(m,true);}).catch(function(){}); /* selected, not shown: SHOW MAP off when the app opens */
   });
@@ -10178,7 +10181,7 @@ function umapBuiltinInit(){
 function umapBuiltinOpen(m){
   if(m.layer)return Promise.resolve(m);
   if(typeof pmtiles==='undefined')return Promise.reject(new Error('lib'));
-  var site=packEnrouteSite(m.code||packCode), isLocal=!site, url=site+m.file;
+  var site=m.site||packEnrouteSite(m.code||packCode), isLocal=!site, url=site+m.file;
   var cp=('caches' in window)?caches.open(UMAP_CACHE).then(function(c){return c.match(umapKey(m.id));}).then(function(r){return r?r.blob():null;}).catch(function(){return null;}):Promise.resolve(null);
   return cp.then(function(blob){
     if(!blob&&(isLocal||!navigator.onLine))throw new Error('ยังไม่มีไฟล์ในเครื่อง: เปิด '+m.name+' ตอนออนไลน์ 1 ครั้ง หรือกด Download Map');
@@ -10199,7 +10202,7 @@ function umapBuiltinOpen(m){
 }
 /* copy the built-in map into the app (offline): whole file into Cache Storage */
 function umapBuiltinCopy(m,force,quiet=false){
-  var site=packEnrouteSite(m.code||packCode);
+  var site=m.site||packEnrouteSite(m.code||packCode);
   if(!site)return Promise.resolve();
   if((m.stored&&!force)||m._copying||!('caches' in window)||!navigator.onLine)return Promise.resolve();
   m._copying=true;umapRender('กำลังก็อป '+m.name+' ลงเครื่อง…');
@@ -10210,7 +10213,7 @@ function umapBuiltinCopy(m,force,quiet=false){
 }
 /* offline copy already in the app: if the site has a different file (new AIRAC), copy it again (used from next open) */
 function umapBuiltinCheck(m,size){
-  var site=packEnrouteSite(m.code||packCode);
+  var site=m.site||packEnrouteSite(m.code||packCode);
   if(!site||!navigator.onLine)return;
   fetch(site+m.file,{method:'HEAD',cache:'no-store'}).then(function(r){
     var n=Number(r.headers.get('content-length'))||0;
@@ -10557,7 +10560,7 @@ function umapRender(status){
   if(cur)document.getElementById('umapOp').value=cur.opacity;
   if(typeof cbMapRender==='function')cbMapRender();
   document.getElementById('umapKeep').checked=umapKeepOn();
-  var bis=userMaps.filter(function(m){return m.builtin&&(m.code||packCode)===packCode;}),bok=bis.length&&bis.every(function(m){return m.stored;}),bcp=bis.some(function(m){return m._copying;});
+  var bis=userMaps.filter(function(m){return m.builtin&&(m.code||packCode)===packCode;}),reqBis=bis.filter(function(m){return !m.optional;}),bok=reqBis.length&&reqBis.every(function(m){return m.stored;}),bcp=bis.some(function(m){return m._copying;});
   var eb=document.getElementById('umapEnrBtn');eb.disabled=!bis.length||bcp||!('caches' in window)||!navigator.onLine;
   eb.textContent=bok?'Update':'Download';
   document.getElementById('umapEnrDel').disabled=bcp||!bis.some(function(m){return m.stored;});
@@ -10631,8 +10634,9 @@ async function downloadPackEnroute(quiet=false){
     return false;
   }
   const maps=userMaps.filter(m=>m.builtin&&(m.code||packCode)===packCode);
-  const results=await Promise.all(maps.map(m=>umapBuiltinCopy(m,true,quiet)));
-  const ok=results.length>0&&results.every(Boolean);
+  const results=await Promise.all(maps.map(m=>umapBuiltinCopy(m,true,quiet).then(r=>m.optional?true:r)));
+  const reqCount=maps.filter(m=>!m.optional).length;
+  const ok=reqCount>0&&results.every(Boolean);
   umapSave();umapRender(ok?'✓ โหลด Enroute แล้ว ใช้ออฟไลน์ได้':undefined);
   return ok;
 }
@@ -12821,7 +12825,7 @@ function setupLocalFiles(kinds=['MAP','TERRAIN','ENROUTE','CHART']){
             await useStoredElev();
             renderElevInfo();
           }else{
-            const entry=userMaps.find(m=>m.builtin&&(m.code||packCode)===packCode);
+            const entry=userMaps.find(m=>m.id==='aip-enroute'+packSuffix);
             if(entry){
               if(entry.layer)umapGroup.removeLayer(entry.layer);
               entry.layer=null;
@@ -13133,24 +13137,19 @@ function switchPack(code,{moveMap=true}={}){
   elevState={stored:false,bytes:0,savedAt:0,onServer:null,busy:false};
   refreshElevationSources();
   initElev();
-  const enrId='aip-enroute'+packCacheSuffix(code);
-  let enr=userMaps.find(m=>m.builtin&&(m.code||packCode)===code);
-  if(!enr){
-    enr={id:enrId,code,name:'ENROUTE ('+code+')',file:'enroute.pmtiles',type:4,minZ:5,maxZ:10,opacity:0.85,on:false,builtin:true,stored:false,bounds:null,layer:null};
-    userMaps.unshift(enr);
-  }
+  builtinMapsForPack(code).slice().reverse().forEach(d=>{
+    if(!userMaps.some(m=>m.id===d.id)){
+      userMaps.unshift({id:d.id,code:d.code,name:d.name,file:d.file,site:d.site,optional:!!d.optional,type:d.type,minZ:d.minZ,maxZ:d.maxZ,opacity:d.opacity,bgClear:d.bgClear,on:false,builtin:true,stored:false,bounds:null,layer:null});
+    }
+  });
   umapRender();
   if('caches' in window){
-    caches.open(UMAP_CACHE).then(c=>c.match(umapKey(enr.id))).then(r=>{
+    const packBis=userMaps.filter(m=>m.builtin&&(m.code||packCode)===code);
+    caches.open(UMAP_CACHE).then(c=>Promise.all(packBis.map(bm=>c.match(umapKey(bm.id)).then(r=>{
       if(packCode!==code)return;
-      if(r){
-        return r.blob().then(b=>{
-          if(packCode!==code)return;
-          enr.stored=true;enr.bytes=b.size;umapRender();
-        });
-      }
-      enr.stored=false;enr.bytes=0;umapRender();
-    }).catch(()=>{});
+      if(r)return r.blob().then(b=>{if(packCode!==code)return;bm.stored=true;bm.bytes=b.size;});
+      bm.stored=false;bm.bytes=0;
+    })))).then(()=>{if(packCode===code)umapRender();}).catch(()=>{});
   }
   const confCharts=chartDbIdx&&Array.isArray(chartDbIdx.charts)?chartDbIdx.charts.filter(e=>e&&e.u):[];
   const enc=chartDbIdx&&chartDbIdx.enc||undefined;

@@ -1389,7 +1389,23 @@ test('fetchPackChartIndex excludes ENR / enroute / WAC charts from pack catalogu
   assert.deepEqual(res.map(e => e.f), ['WSSL.pdf', 'WSSS.pdf']);
 });
 
-
-
-
-
+test('builtinMapsForPack includes stitched WAC 1:1M (TH) alongside ENROUTE for Thailand', () => {
+  const ctx = { DB_SITE: 'https://spidersqdn.github.io/DataBase/AirNavFlow/' };
+  vm.runInNewContext(
+    extractFunction(APP_JS, 'packCacheSuffix') + '\n' + extractFunction(APP_JS, 'builtinMapsForPack'),
+    ctx
+  );
+  const th = Array.from(ctx.builtinMapsForPack('TH'), m => ({ ...m }));
+  assert.equal(th.length, 2);
+  assert.equal(th[0].id, 'aip-enroute');
+  assert.equal(th[0].name, 'ENROUTE (TH)');
+  assert.equal(th[1].id, 'aip-wac');
+  assert.equal(th[1].name, 'WAC 1:1M (TH)');
+  assert.equal(th[1].file, 'wac.pmtiles');
+  assert.equal(th[1].site, 'https://spidersqdn.github.io/DataBase/AirNavFlow/');
+  assert.equal(th[1].bgClear, false);
+  assert.equal(th[1].optional, true);
+  const ms = Array.from(ctx.builtinMapsForPack('MS'), m => ({ ...m }));
+  assert.equal(ms.length, 1);
+  assert.equal(ms[0].id, 'aip-enroute-MS');
+});
