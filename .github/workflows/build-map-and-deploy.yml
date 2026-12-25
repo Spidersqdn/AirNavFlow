@@ -96,7 +96,7 @@ jobs:
             rm -f "$RUNNER_TEMP/existing-sg.tar"
           fi
           pip install --quiet pymupdf
-          python3 -I tools/singapore_charts.py "$RUNNER_TEMP/sg-charts"
+          python3 tools/singapore_charts.py "$RUNNER_TEMP/sg-charts"
           tar -cf "$RUNNER_TEMP/singapore-charts.tar" -C "$RUNNER_TEMP/sg-charts" .
           if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target main --latest=false --title "Singapore AIP charts 10 DEC 2026" --notes "CAAS AIM-SG, owner-authorized. Planning/reference only: verify current AIP and NOTAM."
