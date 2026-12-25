@@ -1359,6 +1359,37 @@ test('parseGarminRouteText parses main route and off-route points from GAS route
   assert.match(extractFunction(APP_JS, 'importGarminCode'), /WX_NOAA_PROXY\+'\?route='\+encodeURIComponent\(code\)/);
 });
 
+test('fetchPackChartIndex excludes ENR / enroute / WAC charts from pack catalogues', async () => {
+  const storage = {};
+  const ctx = {
+    packChartsSite: code => (code === 'SG' ? 'https://example.test/SG/charts/' : ''),
+    packCacheSuffix: code => (code === 'TH' ? '' : '-' + code),
+    CHART_CONF_URL: 'https://example.test/conf/',
+    packChartIndexCache: {},
+    localStorage: {
+      getItem: k => (k in storage ? storage[k] : null),
+      setItem: (k, v) => { storage[k] = String(v); },
+    },
+    fetch: async () => ({
+      ok: true,
+      json: async () => ({
+        charts: [
+          { f: 'WSSL.pdf', title: 'WSSL' },
+          { f: 'WSSS.pdf', title: 'WSSS' },
+          { f: 'ENR-6-ENROUTE-CHART-ICAO.pdf', title: 'ENR-6-ENROUTE-CHART-ICAO' },
+          { f: 'ENR-6-WORLD-AERONAUTICAL-CHART-ICAO.pdf', title: 'ENR-6-WORLD-AERONAUTICAL-CHART-ICAO' },
+        ],
+      }),
+    }),
+    Array, Promise, JSON, String,
+  };
+  const fnSrc = APP_JS.slice(APP_JS.indexOf('async function fetchPackChartIndex('), APP_JS.indexOf('function chartDbLoadIndex('));
+  vm.runInNewContext(fnSrc, ctx);
+  const res = await ctx.fetchPackChartIndex('SG');
+  assert.deepEqual(res.map(e => e.f), ['WSSL.pdf', 'WSSS.pdf']);
+});
+
+
 
 
 

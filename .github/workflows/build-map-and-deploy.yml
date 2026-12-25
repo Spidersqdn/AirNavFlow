@@ -80,22 +80,28 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: singapore-charts-2026-12-10
+      TAG: singapore-charts-2026-12-10-merged
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Stage Singapore charts from CAAS
         run: |
           set -euo pipefail
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx 'singapore-charts.tar'; then
-            echo "Using existing Singapore chart archive"
-            exit 0
+            gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p singapore-charts.tar -O "$RUNNER_TEMP/existing-sg.tar" --clobber
+            if tar -tf "$RUNNER_TEMP/existing-sg.tar" | grep -qxE '(\./)?WSSS\.pdf'; then
+              echo "Using existing merged Singapore chart archive"
+              rm -f "$RUNNER_TEMP/existing-sg.tar"
+              exit 0
+            fi
+            rm -f "$RUNNER_TEMP/existing-sg.tar"
           fi
+          pip install --quiet pymupdf
           python3 -I tools/singapore_charts.py "$RUNNER_TEMP/sg-charts"
           tar -cf "$RUNNER_TEMP/singapore-charts.tar" -C "$RUNNER_TEMP/sg-charts" .
           if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target main --latest=false --title "Singapore AIP charts 10 DEC 2026" --notes "CAAS AIM-SG, owner-authorized. Planning/reference only: verify current AIP and NOTAM."
           fi
-          gh release upload "$TAG" "$RUNNER_TEMP/singapore-charts.tar" -R "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" "$RUNNER_TEMP/singapore-charts.tar" -R "$GITHUB_REPOSITORY" --clobber
 
   build:
     needs: [stage-release, stage-sg]
@@ -160,20 +166,22 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p data/packs/SG/charts
-          gh release download singapore-charts-2026-12-10 -R "$GITHUB_REPOSITORY" -p singapore-charts.tar -O "$RUNNER_TEMP/singapore-charts.tar" --clobber
+          gh release download singapore-charts-2026-12-10-merged -R "$GITHUB_REPOSITORY" -p singapore-charts.tar -O "$RUNNER_TEMP/singapore-charts.tar" --clobber
           tar -xf "$RUNNER_TEMP/singapore-charts.tar" -C data/packs/SG/charts
           python3 - <<'PY'
           import hashlib, json
           from pathlib import Path
           folder = Path("data/packs/SG/charts")
           charts = json.loads((folder / "index.json").read_text())["charts"]
-          assert len(charts) == 123
+          assert [c["f"] for c in charts] == ["WSSL.pdf", "WSSS.pdf"], [c["f"] for c in charts]
           for c in charts:
               p = folder / c["f"]
               assert p.stat().st_size == c["bytes"]
               assert hashlib.sha256(p.read_bytes()).hexdigest() == c["sha256"]
+              assert any(c.get("geo") or []), f"No georeferenced pages in {c['f']}"
           size = sum(p.stat().st_size for p in Path(".").rglob("*") if p.is_file() and ".git" not in p.parts)
-          print(f"Total Pages size: {size} bytes; Singapore charts: {len(charts)}")
+          geo_total = sum(sum(1 for g in (c.get("geo") or []) if g) for c in charts)
+          print(f"Total Pages size: {size} bytes; Singapore airport PDFs: {len(charts)}, geo pages: {geo_total}")
           assert size < 920_000_000
           PY
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0

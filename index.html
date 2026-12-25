@@ -11388,7 +11388,8 @@ async function fetchPackChartIndex(code){
       if(!r.ok)continue;
       const j=await r.json();
       const raw=Array.isArray(j)?j:(j&&Array.isArray(j.charts)?j.charts:[]);
-      const pub=raw.filter(e=>e&&typeof e.f==='string'&&!e.u).map(e=>({...e,base,pack:code}));
+      const isEnrouteChart=e=>/^(?:[A-Z]{2}\/)?ENR\b|\bENROUTE\b|\bWORLD[- ]AERONAUTICAL\b/i.test(String(e.f||'')+' '+String(e.title||''));
+      const pub=raw.filter(e=>e&&typeof e.f==='string'&&!e.u&&!isEnrouteChart(e)).map(e=>({...e,base,pack:code}));
       if(pub.length){
         packChartIndexCache[code]=pub;
         try{localStorage.setItem(lsKey,JSON.stringify(pub));}catch(e){}
