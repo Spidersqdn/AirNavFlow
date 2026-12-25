@@ -115,7 +115,7 @@ tests/                test_app.mjs (Node) + test_python.py (unittest), run by ci
 - **NOTAM (replaced WINDY, v184):** 16:9 NOTAM slides for main + alternate route; NOTAM_DB active at chosen time (B)..C), default now, v185), area edge or A) aerodrome ≤ buf NM (default 20, v186) of any leg; FIR-wide optional; untick list (fp-notam-slide-v1). Slide 1 route map with all NOTAM areas (v189) + list grouped ต้นทาง / เส้นทาง+สนามบินใกล้เคียง / ปลายทาง (by A) airport), then one slide per NOTAM (own zoomed map + full text) (v187). Titles: OVERVIEW NOTAM / "ICAO name" of the airport / เส้นทางบิน (v188). PDF 960x540 pt (mmPdfBlob pw/ph) / PPT (picture + editable text) / แชร์.
 - **EXPORT/IMPORT:** KMZ / KML / GPX / CSV / GARMIN (code only: posts route text to Apps Script web app = WX_NOAA_PROXY URL, returns 4-digit code kept 7 days; watch Hold UP > IMPORT ROUTE fetches ?route=code via phone) / .SET (USB); export 1 All / 2 within 20 NM / 3 FalCon2CP. IMPORT puts off-route + dep/arr endpoints in Imported ROUTE layer (popup: + เส้นทางหลัก / + เส้นทางสำรอง / Add Wpt / Add All / Delete / Clear All).
 - **MAP box** (yellow): IMPORT MAP (user .pmtiles/PDF/image overlay, opacity inside frame only),
-  built-in "ENROUTE (AIP)", row VIEW | SET MAP | SHOW MAP (replaced HIDE ENROUTE), opacity slider,
+  built-in `ENROUTE (<code>)` + `WAC 1:1M (TH)` (`wac.pmtiles` stitched 5-sheet Thailand WAC from DataBase), row VIEW | SET MAP | SHOW MAP, opacity slider,
   "copy file into app" option removed (read in place).
 - **OFFLINE DATA** box: rows OSM MAP | TERRAIN | ENROUTE | CHART (status, Download/Update, ลบ).
 - **CHART box** (orange): 📄 IMPORT CHART, built-in "ชาร์ตในแอพ" from DataBase, georef 2-3 points,
