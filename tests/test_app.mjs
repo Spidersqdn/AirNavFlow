@@ -982,6 +982,7 @@ test('four countries offer map and terrain only; no Thai database or ENROUTE fal
   assert.equal(ctx.packMapsOnly('VN'),false);
   assert.equal(ctx.packHasOnlineDatabase('VN'),true);
   assert.equal(ctx.packEnrouteSite('VN'),'https://spidersqdn.github.io/DataBase/AirNavFlow/packs/VN/');
+  assert.equal(ctx.packChartsSite('VN'),'https://spidersqdn.github.io/DataBase/AirNavFlow/packs/VN/charts/');
   assert.equal(requested.length,10);
   assert.equal(ctx.packMapsOnly('MS'),false);
   assert.equal(ctx.packHasOnlineDatabase('MS'),true);
