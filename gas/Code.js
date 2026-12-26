@@ -18,45 +18,53 @@ function setup() {
 }
 
 function run() {
-  const props = PropertiesService.getScriptProperties();
-  const token = props.getProperty('GITHUB_TOKEN');
-  if (!token) throw new Error('Add Script property GITHUB_TOKEN first');
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) { console.log('Another run() is already active'); return; }
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const token = props.getProperty('GITHUB_TOKEN');
+    if (!token) throw new Error('Add Script property GITHUB_TOKEN first');
 
-  let newest = null;
-  GmailApp.search(QUERY, 0, 10).forEach(t => t.getMessages().forEach(m => {
-    if (!/rtafbaseopr@gmail\.com/i.test(m.getFrom())) return;
-    if (!pickAttachment(m)) return;
-    if (!newest || m.getDate() > newest.getDate()) newest = m;
-  }));
-  if (!newest) { console.log('No NOTAM email in the last 4 days'); return; }
+    let newest = null, newestAtt = null;
+    GmailApp.search(QUERY, 0, 10).forEach(t => t.getMessages().forEach(m => {
+      if (!/rtafbaseopr@gmail\.com/i.test(m.getFrom())) return;
+      const att = pickAttachment(m);
+      if (!att) return;
+      if (!newest || m.getDate() > newest.getDate()) { newest = m; newestAtt = att; }
+    }));
+    if (!newest || !newestAtt) { console.log('No NOTAM email in the last 4 days'); return; }
 
-  const id = newest.getId();
-  if (props.getProperty('LAST_MSG_ID') === id) { console.log('Already sent: ' + newest.getSubject()); return; }
+    const id = newest.getId();
+    if (props.getProperty('LAST_MSG_ID') === id) { console.log('Already sent: ' + newest.getSubject()); return; }
 
-  const att = pickAttachment(newest);
-  const data = {
-    subject: newest.getSubject(),
-    filename: att.getName(),
-    mime: att.getContentType(),
-    date: newest.getDate().toISOString(),
-    data: Utilities.base64Encode(att.getBytes())
-  };
-  const res = UrlFetchApp.fetch('https://api.github.com/repos/' + REPO + '/contents/notam/inbox/' + id + '.json', {
-    method: 'put',
-    contentType: 'application/json',
-    muteHttpExceptions: true,
-    headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' },
-    payload: JSON.stringify({
-      message: 'NOTAM inbox: ' + data.subject,
-      branch: 'main',
-      content: Utilities.base64Encode(JSON.stringify(data), Utilities.Charset.UTF_8)
-    })
-  });
-  const code = res.getResponseCode();
-  // 422 = the same email is already waiting in the inbox folder
-  if (code >= 300 && code !== 422) throw new Error('GitHub ' + code + ': ' + res.getContentText().slice(0, 300));
-  props.setProperty('LAST_MSG_ID', id);
-  console.log('Sent to GitHub: ' + data.subject + ' / ' + data.filename);
+    const data = {
+      subject: newest.getSubject(),
+      filename: newestAtt.getName(),
+      mime: newestAtt.getContentType(),
+      date: newest.getDate().toISOString(),
+      data: Utilities.base64Encode(newestAtt.getBytes())
+    };
+    const res = UrlFetchApp.fetch('https://api.github.com/repos/' + REPO + '/contents/notam/inbox/' + id + '.json', {
+      method: 'put',
+      contentType: 'application/json',
+      muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' },
+      payload: JSON.stringify({
+        message: 'NOTAM inbox: ' + data.subject,
+        branch: 'main',
+        content: Utilities.base64Encode(JSON.stringify(data), Utilities.Charset.UTF_8)
+      })
+    });
+    const code = res.getResponseCode();
+    const txt = res.getContentText();
+    // 422 with "sha" / "already exists" = the same email is already waiting in the inbox folder
+    const alreadyExists = code === 422 && /"sha"|already exists/i.test(txt);
+    if (code >= 300 && !alreadyExists) throw new Error('GitHub ' + code + ': ' + txt.slice(0, 300));
+    props.setProperty('LAST_MSG_ID', id);
+    console.log('Sent to GitHub: ' + data.subject + ' / ' + data.filename);
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function pickAttachment(m) {
@@ -69,28 +77,34 @@ function pickAttachment(m) {
  * Deploy once as Web App (Execute as: Me, Who has access: Anyone) and set WX_NOAA_PROXY in index.html.
  */
 function doGet(e) {
-  if (e && e.parameter && e.parameter.routes != null) return routeList();
-  if (e && e.parameter && e.parameter.route != null) return routeGet(String(e.parameter.route));
-  const icao = String((e && e.parameter && e.parameter.icao) || '').toUpperCase().trim();
-  const jsonOut = obj => ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
-  if (!/^[A-Z0-9]{4}$/.test(icao)) return jsonOut({ error: 'invalid_icao' });
+  try {
+    if (e && e.parameter && e.parameter.routes != null) return routeList();
+    if (e && e.parameter && e.parameter.route != null) return routeGet(String(e.parameter.route));
+    const icao = String((e && e.parameter && e.parameter.icao) || '').toUpperCase().trim();
+    const jsonOut = obj => ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+    if (!/^[A-Z0-9]{4}$/.test(icao)) return jsonOut({ error: 'invalid_icao' });
 
-  const cache = CacheService.getScriptCache();
-  const key = 'wx_' + icao;
-  const hit = cache.get(key);
-  if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
+    const cache = CacheService.getScriptCache();
+    const key = 'wx_' + icao;
+    const hit = cache.get(key);
+    if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
 
-  const data = fetchNoaaWx(icao);
-  const payload = JSON.stringify(data);
-  if (data.metar || data.taf) cache.put(key, payload, 180);
-  return ContentService.createTextOutput(payload).setMimeType(ContentService.MimeType.JSON);
+    const data = fetchNoaaWx(icao);
+    const payload = JSON.stringify(data);
+    cache.put(key, payload, (data.metar || data.taf) ? 180 : 90);
+    return ContentService.createTextOutput(payload).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    console.warn('doGet error:', err);
+    return routeJson({ error: 'internal' });
+  }
 }
 
 function fetchNoaaWx(icao) {
   const opts = { muteHttpExceptions: true, headers: { 'User-Agent': 'AirNavFlow/1.0' } };
+  const enc = encodeURIComponent(icao);
   let metar = '', taf = '';
   try {
-    const res = UrlFetchApp.fetch('https://aviationweather.gov/api/data/metar?ids=' + encodeURIComponent(icao) + '&format=json&taf=true', opts);
+    const res = UrlFetchApp.fetch('https://aviationweather.gov/api/data/metar?ids=' + enc + '&format=json&taf=true', opts);
     if (res.getResponseCode() === 200) {
       const arr = JSON.parse(res.getContentText() || '[]');
       const item = Array.isArray(arr) ? (arr.find(x => x && String(x.icaoId || '').toUpperCase() === icao) || arr[0]) : null;
@@ -99,23 +113,41 @@ function fetchNoaaWx(icao) {
         taf = String(item.rawTaf || item.rawTAF || '').trim();
       }
     }
-  } catch (err) {}
-  if (!taf) {
-    try {
-      const res = UrlFetchApp.fetch('https://aviationweather.gov/api/data/taf?ids=' + encodeURIComponent(icao) + '&format=raw', opts);
-      if (res.getResponseCode() === 200) taf = String(res.getContentText() || '').trim();
-    } catch (err) {}
-  }
-  const tgftp = url => {
-    try {
-      const res = UrlFetchApp.fetch(url, opts);
-      if (res.getResponseCode() !== 200) return '';
-      const lines = String(res.getContentText() || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      return lines.length > 1 ? lines.slice(1).join(' ') : (lines[0] || '');
-    } catch (err) { return ''; }
+  } catch (err) { console.warn('AWC metar err:', err); }
+  const parseTgftp = res => {
+    if (!res || res.getResponseCode() !== 200) return '';
+    const lines = String(res.getContentText() || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    return lines.length > 1 ? lines.slice(1).join(' ') : (lines[0] || '');
   };
-  if (!metar) metar = tgftp('https://tgftp.nws.noaa.gov/data/observations/metar/stations/' + encodeURIComponent(icao) + '.TXT');
-  if (!taf) taf = tgftp('https://tgftp.nws.noaa.gov/data/forecasts/taf/stations/' + encodeURIComponent(icao) + '.TXT');
+  const reqs = [];
+  const tags = [];
+  if (!taf) {
+    reqs.push(Object.assign({ url: 'https://aviationweather.gov/api/data/taf?ids=' + enc + '&format=raw' }, opts));
+    tags.push('awc_taf');
+  }
+  if (!metar) {
+    reqs.push(Object.assign({ url: 'https://tgftp.nws.noaa.gov/data/observations/metar/stations/' + enc + '.TXT' }, opts));
+    tags.push('tg_metar');
+  }
+  if (!taf) {
+    reqs.push(Object.assign({ url: 'https://tgftp.nws.noaa.gov/data/forecasts/taf/stations/' + enc + '.TXT' }, opts));
+    tags.push('tg_taf');
+  }
+  if (reqs.length) {
+    try {
+      const results = UrlFetchApp.fetchAll(reqs);
+      for (let i = 0; i < tags.length; i++) {
+        const res = results[i];
+        if (tags[i] === 'awc_taf' && !taf && res && res.getResponseCode() === 200) {
+          taf = String(res.getContentText() || '').trim();
+        } else if (tags[i] === 'tg_metar' && !metar) {
+          metar = parseTgftp(res);
+        } else if (tags[i] === 'tg_taf' && !taf) {
+          taf = parseTgftp(res);
+        }
+      }
+    } catch (err) { console.warn('WX fallback fetchAll err:', err); }
+  }
   return { icao, metar, taf, src: 'NOAA' };
 }
 
@@ -183,11 +215,12 @@ function doPost(e) {
   try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) {}
   const t = String(body.t || '');
   if (!routeValid(t)) return routeJson({ error: 'invalid_route' });
+  const val = JSON.stringify({ t: t, ts: Date.now() });
+  if (val.length > 8800) return routeJson({ error: 'route_too_large' });
   const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  if (!lock.tryLock(10000)) return routeJson({ error: 'busy' });
   try {
     const props = PropertiesService.getScriptProperties();
-    const val = JSON.stringify({ t: t, ts: Date.now() });
     routeClean(props, val.length + 6);
     let code = '';
     for (let i = 0; i < 50 && !code; i++) {
@@ -197,7 +230,10 @@ function doPost(e) {
     if (!code) return routeJson({ error: 'full' });
     for (let i = 0; ; i++) {          // quota still hit (other properties grew): drop oldest and retry
       try { props.setProperty('r_' + code, val); break; }
-      catch (err) { if (i >= 20 || !routeOldest(props)) throw err; }
+      catch (err) {
+        const quotaErr = /quota|limit|size|space|exceed/i.test(String(err));
+        if (!quotaErr || i >= 10 || !routeOldest(props)) return routeJson({ error: 'storage_error' });
+      }
     }
     return routeJson({ code: code, days: ROUTE_DAYS });
   } finally {

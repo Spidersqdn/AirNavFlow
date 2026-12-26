@@ -68,19 +68,27 @@ def clean(text):
 def import_inbox():
     written = []
     for jf in sorted(glob.glob(os.path.join(NOTAM_DIR, "inbox", "*.json"))):
-        msg = json.load(open(jf, encoding="utf-8"))
+        with open(jf, encoding="utf-8") as fh:
+            msg = json.load(fh)
         name, _ = notam_name(msg.get("subject", ""), msg.get("filename", ""), msg["date"])
         ext = ".pdf" if "pdf" in msg.get("mime", "") else ".docx"
         with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as t:
             t.write(base64.b64decode(msg["data"]))
-        blocks = clean(to_text(t.name, msg.get("mime", ""), msg.get("filename", "")))
-        os.unlink(t.name)
+            tmp_path = t.name
+        try:
+            blocks = clean(to_text(tmp_path, msg.get("mime", ""), msg.get("filename", "")))
+        finally:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
         if not blocks:
             sys.exit("No NOTAM blocks found in %s (%s)" % (jf, msg.get("subject")))
         body = '# %s (source: email "%s" from rtafbaseopr@gmail.com)\n%s\n' % (
             name, msg.get("subject", ""), "\n\n".join(blocks))
         for p in (os.path.join(NOTAM_DIR, name + ".txt"), os.path.join(NOTAM_DIR, "latest.txt")):
-            open(p, "w", encoding="utf-8").write(body)
+            with open(p, "w", encoding="utf-8") as fh:
+                fh.write(body)
         os.remove(jf)
         written.append(name)
     return written

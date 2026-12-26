@@ -8,9 +8,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: apps-script-deploy
+  cancel-in-progress: false
 jobs:
   push:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,7 +34,7 @@ jobs:
       - name: Deploy or update Web App
         working-directory: gas
         run: |
-          LIST="$(clasp deployments || true)"
+          LIST="$(clasp deployments)"
           echo "$LIST"
           DEP_ID="$(printf '%s\n' "$LIST" | awk '/AirNavFlow WX Proxy/ && !/@HEAD/ {for(i=1;i<=NF;i++) if($i ~ /^AKfycb/) {print $i; exit}}')"
           if [ -n "$DEP_ID" ]; then
