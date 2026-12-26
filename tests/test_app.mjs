@@ -1525,3 +1525,100 @@ test('addPt and addPtToRoute return the created waypoint for imported route meta
   assert.equal(pAlt.name, 'ALT1');
   assert.equal(ctx.otherPts[0], pAlt);
 });
+
+test('lruGet/lruPut maintains true LRU order and contourSegs caches chains once per parent tile', async () => {
+  const ctx = {
+    Map, Float32Array, Uint8Array, Promise, Math,
+    FT: 0.3048,
+    CHART_MOBILE: false,
+    contourTiles: new Map(),
+    contourGrid: async () => {
+      // 2x2 grid with peak in center crossing 500 ft (~152.4 m)
+      const g = new Float32Array([0, 0, 0, 0, 300, 0, 0, 0, 0]);
+      return { w: 2, h: 2, g };
+    },
+  };
+  vm.runInNewContext(
+    extractFunction(APP_JS, 'lruGet') + '\n' +
+    extractFunction(APP_JS, 'lruPut') + '\n' +
+    extractFunction(APP_JS, 'contourChains') + '\n' +
+    extractFunction(APP_JS, 'contourSegs'),
+    ctx
+  );
+  const m = new Map();
+  ctx.lruPut(m, 'a', 1, 2);
+  ctx.lruPut(m, 'b', 2, 2);
+  assert.equal(ctx.lruGet(m, 'a'), 1); // 'a' refreshed -> 'b' is oldest
+  ctx.lruPut(m, 'c', 3, 2);
+  assert.equal(m.has('a'), true);
+  assert.equal(m.has('b'), false);
+  assert.equal(m.has('c'), true);
+
+  const res = await ctx.contourSegs(10, 1, 2, 500, 500);
+  assert.ok(res && res.levels.length >= 1);
+  const lv = res.levels.find(x => x.ft === 500);
+  assert.ok(lv && lv.idx && Array.isArray(lv.chains) && lv.chains.length >= 1);
+  // Second call returns the exact cached promise
+  assert.equal(ctx.contourSegs(10, 1, 2, 500, 500), ctx.contourSegs(10, 1, 2, 500, 500));
+});
+
+test('streamToCache streams chunks to Cache Storage without accumulating chunks[] in JS', async () => {
+  const stored = new Map();
+  const ctx = {
+    Number, Date, String, Promise, ReadableStream, Response,
+    caches: {
+      open: async () => ({
+        put: async (url, res) => {
+          const buf = await res.arrayBuffer();
+          stored.set(url, { bytes: buf.byteLength, savedAt: res.headers.get('x-saved-at') });
+        },
+      }),
+    },
+  };
+  vm.runInNewContext(extractFunction(APP_JS, 'streamToCache'), ctx);
+  const chunks = [new Uint8Array([1, 2, 3, 4]), new Uint8Array([5, 6, 7, 8, 9])];
+  let idx = 0;
+  const fakeRes = {
+    headers: new Headers({ 'content-length': '9' }),
+    body: {
+      getReader: () => ({
+        read: async () => (idx < chunks.length ? { done: false, value: chunks[idx++] } : { done: true }),
+        cancel: async () => {},
+      }),
+    },
+  };
+  let lastGot = 0;
+  await ctx.streamToCache(fakeRes, 'fp-offline-map-v1', 'map/thailand.pmtiles', got => { lastGot = got; });
+  assert.equal(lastGot, 9);
+  assert.equal(stored.get('map/thailand.pmtiles').bytes, 9);
+  assert.ok(Number(stored.get('map/thailand.pmtiles').savedAt) > 0);
+});
+
+test('fetchNearestWx stops after the first batch that returns valid WX instead of querying all 6 at once', async () => {
+  const queried = [];
+  const ctx = {
+    Date, Math, Promise, RegExp,
+    navigator: { onLine: true },
+    WX_TTL: 300000,
+    wxNearMem: {},
+    visibleAirports: [
+      ['VTBL', '', '', '', 14.9, 100.6],
+      ['VTBD', '', '', '', 14.95, 100.6],
+      ['VTBS', '', '', '', 15.0, 100.6],
+      ['VTCC', '', '', '', 15.1, 100.6],
+      ['VTBU', '', '', '', 15.2, 100.6],
+    ],
+    fetchAirportWx: async icao => {
+      queried.push(icao);
+      if (icao === 'VTBD') return { metar: 'METAR VTBD 120000Z 18005KT CAVOK', taf: '' };
+      return { metar: '', taf: '' };
+    },
+  };
+  vm.runInNewContext(
+    extractFunction(APP_JS, 'wxNmDist') + '\n' + extractFunction(APP_JS, 'fetchNearestWx'),
+    ctx
+  );
+  const hit = await ctx.fetchNearestWx(['VTBL', '', '', '', 14.9, 100.6]);
+  assert.equal(hit.icao, 'VTBD');
+  assert.deepEqual(queried, ['VTBD', 'VTBS']); // only first batch of 2 queried, VTCC/VTBU skipped
+});

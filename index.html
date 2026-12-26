@@ -17,7 +17,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Sarabun:wght@400;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Sarabun:wght@400;600&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
   --ink:#30343a;--panel:#3a3f46;--panel2:#4a5058;--line:#666d76;
@@ -2963,8 +2964,9 @@ function wxFetchTxt(url,ms){
   var ctrl=(typeof AbortController!=='undefined')?new AbortController():null;
   var tid=ctrl?setTimeout(function(){try{ctrl.abort();}catch(e){}},ms||8000):0;
   return fetch(url,ctrl?{cache:'no-cache',signal:ctrl.signal}:{cache:'no-cache'})
-    .then(function(r){clearTimeout(tid);return r.ok?r.text():'';})
-    .catch(function(){clearTimeout(tid);return '';});
+    .then(function(r){return r.ok?r.text():'';})
+    .catch(function(){return '';})
+    .finally(function(){clearTimeout(tid);});
 }
 var wxInFlight={}, wxListeners={};
 function fetchAirportWx(icao,force,onUpdate){
@@ -3055,10 +3057,19 @@ function fetchNearestWx(a){
     .map(function(b){return {b:b,nm:wxNmDist(a[4],a[5],b[4],b[5])};})
     .filter(function(x){return x.nm<=120;})
     .sort(function(x,y){return x.nm-y.nm;}).slice(0,6);
-  return Promise.all(list.map(function(x){
-    return fetchAirportWx(x.b[0],false).then(function(r){return (r&&(r.metar||r.taf))?{icao:x.b[0],nm:x.nm,rec:r}:null;}).catch(function(){return null;});
-  })).then(function(res){
-    var v=res.filter(Boolean).sort(function(x,y){return x.nm-y.nm;})[0]||null;
+  var idx=0;
+  function nextBatch(){
+    if(idx>=list.length)return Promise.resolve(null);
+    var batch=list.slice(idx,idx+2);
+    idx+=2;
+    return Promise.all(batch.map(function(x){
+      return fetchAirportWx(x.b[0],false).then(function(r){return (r&&(r.metar||r.taf))?{icao:x.b[0],nm:x.nm,rec:r}:null;}).catch(function(){return null;});
+    })).then(function(res){
+      var hit=res.filter(Boolean).sort(function(x,y){return x.nm-y.nm;})[0]||null;
+      return hit||nextBatch();
+    });
+  }
+  return nextBatch().then(function(v){
     wxNearMem[a[0]]={ts:Date.now(),v:v};
     return v;
   });
@@ -4004,23 +4015,30 @@ var ELEV_URL='map/'+countryPack.terrain, ELEV_CACHE='fp-offline-elev-v1'+packSuf
 var elevPM=null, elevMaxZ=10, elevTiles=new Map();
 var elevState={stored:false,bytes:0,savedAt:0,onServer:null,busy:false};
 
-function lruPut(m,k,v,max){m.set(k,v);if(m.size>max)m.delete(m.keys().next().value);return v;}
+function lruGet(m,k){var v=m.get(k);m.delete(k);m.set(k,v);return v;}
+function lruPut(m,k,v,max){if(m.has(k))m.delete(k);m.set(k,v);if(m.size>max)m.delete(m.keys().next().value);return v;}
+var elevScratchCv=null, elevScratchCtx=null;
 
 /* Decode one Terrarium tile -> metres (Float32Array). height = R*256 + G + B/256 - 32768 */
 function elevTile(z,x,y){
   var key=z+'/'+x+'/'+y;
-  if(elevTiles.has(key))return elevTiles.get(key);
+  if(elevTiles.has(key))return lruGet(elevTiles,key);
   if(!elevPM)return Promise.resolve(null);
-  return lruPut(elevTiles,key,elevPM.getZxy(z,x,y).then(function(r){
+  var cap=(typeof CHART_MOBILE!=='undefined'&&CHART_MOBILE)?64:150;
+  var p=elevPM.getZxy(z,x,y).then(function(r){
     if(!r||!r.data)return null;
     return createImageBitmap(new Blob([r.data],{type:'image/png'}),{colorSpaceConversion:'none',premultiplyAlpha:'none'}).then(function(bmp){
-      var c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;
-      var ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(bmp,0,0);
-      var px=ctx.getImageData(0,0,c.width,c.height).data,n=c.width*c.height,h=new Float32Array(n);
-      for(var i=0;i<n;i++)h[i]=px[i*4]*256+px[i*4+1]+px[i*4+2]/256-32768;
-      return {w:c.width,h:c.height,data:h};
+      try{
+        if(!elevScratchCv){elevScratchCv=document.createElement('canvas');elevScratchCtx=elevScratchCv.getContext('2d',{willReadFrequently:true});}
+        if(elevScratchCv.width!==bmp.width||elevScratchCv.height!==bmp.height){elevScratchCv.width=bmp.width;elevScratchCv.height=bmp.height;}
+        elevScratchCtx.drawImage(bmp,0,0);
+        var w=bmp.width,hgt=bmp.height,px=elevScratchCtx.getImageData(0,0,w,hgt).data,n=w*hgt,h=new Float32Array(n);
+        for(var i=0;i<n;i++)h[i]=px[i*4]*256+px[i*4+1]+px[i*4+2]/256-32768;
+        return {w:w,h:hgt,data:h};
+      }finally{if(bmp&&bmp.close)bmp.close();}
     });
-  }).catch(function(){return null;}),300);
+  }).catch(function(){if(elevTiles.get(key)===p)elevTiles.delete(key);return null;});
+  return lruPut(elevTiles,key,p,cap);
 }
 function elevAt(lat,lng){
   var z=elevMaxZ,n=1<<z;
@@ -4079,12 +4097,13 @@ function contourGrid(z,x,y){
     return {w:w,h:h,g:g};
   });
 }
-/* -> {w, levels:[{ft, idx, segs:Float32Array [x1,y1,x2,y2,...] in source-tile pixels}]} */
+/* -> {w, levels:[{ft, idx, segs:Float32Array [x1,y1,x2,y2,...] in source-tile pixels, chains?}]} */
 function contourSegs(z,x,y,step,index){
-  var key=z+'/'+x+'/'+y+'/'+step;
-  if(contourTiles.has(key))return contourTiles.get(key);
-  return lruPut(contourTiles,key,contourGrid(z,x,y).then(function(G){
-    if(!G)return null;
+  var key=z+'/'+x+'/'+y+'/'+step+'/'+index;
+  if(contourTiles.has(key))return lruGet(contourTiles,key);
+  var cap=(typeof CHART_MOBILE!=='undefined'&&CHART_MOBILE)?48:120;
+  var p=contourGrid(z,x,y).then(function(G){
+    if(!G){if(contourTiles.get(key)===p)contourTiles.delete(key);return null;}
     var w=G.w,h=G.h,W=w+1,g=G.g,mx=-1e9;
     for(var i=0;i<g.length;i++)if(g[i]>mx)mx=g[i];
     var levels=[];
@@ -4096,26 +4115,30 @@ function contourSegs(z,x,y,step,index){
         if(k===0||k===15)continue;
         /* edge crossing points (pixel centre = +0.5) */
         var px=ix+0.5,py=iy+0.5;
-        var T=[px+(L-a)/(b-a),py], R=[px+1,py+(L-b)/(c-b)], B=[px+(L-d)/(c-d),py+1], Lf=[px,py+(L-a)/(d-a)];
-        var pr;
         switch(k){
-          case 1:case 14:pr=[Lf,B];break;
-          case 2:case 13:pr=[B,R];break;
-          case 3:case 12:pr=[Lf,R];break;
-          case 4:case 11:pr=[T,R];break;
-          case 6:case 9:pr=[T,B];break;
-          case 7:case 8:pr=[Lf,T];break;
+          case 1:case 14:s.push(px,py+(L-a)/(d-a),px+(L-d)/(c-d),py+1);break;
+          case 2:case 13:s.push(px+(L-d)/(c-d),py+1,px+1,py+(L-b)/(c-b));break;
+          case 3:case 12:s.push(px,py+(L-a)/(d-a),px+1,py+(L-b)/(c-b));break;
+          case 4:case 11:s.push(px+(L-a)/(b-a),py,px+1,py+(L-b)/(c-b));break;
+          case 6:case 9:s.push(px+(L-a)/(b-a),py,px+(L-d)/(c-d),py+1);break;
+          case 7:case 8:s.push(px,py+(L-a)/(d-a),px+(L-a)/(b-a),py);break;
           case 5:case 10:{
             var ctr=(a+b+c+d)/4>=L;
-            pr=(k===5)===ctr?[Lf,T,B,R]:[Lf,B,T,R];break;
+            var lx=px,ly=py+(L-a)/(d-a),tx=px+(L-a)/(b-a),ty=py,bx=px+(L-d)/(c-d),by=py+1,rx=px+1,ry=py+(L-b)/(c-b);
+            if((k===5)===ctr)s.push(lx,ly,tx,ty,bx,by,rx,ry);
+            else s.push(lx,ly,bx,by,tx,ty,rx,ry);
+            break;
           }
         }
-        for(var j=0;j<pr.length;j++)s.push(pr[j][0],pr[j][1]);
       }
-      if(s.length)levels.push({ft:ft,idx:ft%index===0,segs:new Float32Array(s)});
+      if(s.length){
+        var segs=new Float32Array(s),isIdx=ft%index===0;
+        levels.push({ft:ft,idx:isIdx,segs:segs,chains:isIdx?contourChains(segs):null});
+      }
     }
     return {w:w,levels:levels};
-  }),150);
+  }).catch(function(){if(contourTiles.get(key)===p)contourTiles.delete(key);return null;});
+  return lruPut(contourTiles,key,p,cap);
 }
 /* Join segments into polylines (only used to place labels on index lines) */
 function contourChains(segs){
@@ -4155,16 +4178,21 @@ var ContourLayer=L.GridLayer.extend({
     if(!elevPM){setTimeout(function(){done(null,tile);},0);return tile;}
     var z=Math.min(coords.z,elevMaxZ),dz=coords.z-z,sx=coords.x>>dz,sy=coords.y>>dz;
     contourSegs(z,sx,sy,contourStep(coords.z),contourIndex(coords.z)).then(function(r){
-      if(r&&r.levels.length){
-        var f=1<<dz,sc=size.x*dpr*f/r.w,ox=(coords.x-(sx<<dz))*r.w/f,oy=(coords.y-(sy<<dz))*r.w/f;
+      if(r&&r.levels.length&&tile.width>0){
+        var f=1<<dz,span=r.w/f,sc=size.x*dpr*f/r.w,ox=(coords.x-(sx<<dz))*span,oy=(coords.y-(sy<<dz))*span;
+        var pad=4/sc,xMin=ox-pad,xMax=ox+span+pad,yMin=oy-pad,yMax=oy+span+pad;
         var ctx=tile.getContext('2d'),W=tile.width;
         ctx.lineJoin='round';ctx.lineCap='round';
         r.levels.forEach(function(lv){
-          var s=lv.segs;
+          var s=lv.segs,drew=false;
           ctx.beginPath();
           for(var i=0;i<s.length;i+=4){
-            ctx.moveTo((s[i]-ox)*sc,(s[i+1]-oy)*sc);ctx.lineTo((s[i+2]-ox)*sc,(s[i+3]-oy)*sc);
+            var x1=s[i],y1=s[i+1],x2=s[i+2],y2=s[i+3];
+            if((x1<xMin&&x2<xMin)||(x1>xMax&&x2>xMax)||(y1<yMin&&y2<yMin)||(y1>yMax&&y2>yMax))continue;
+            ctx.moveTo((x1-ox)*sc,(y1-oy)*sc);ctx.lineTo((x2-ox)*sc,(y2-oy)*sc);
+            drew=true;
           }
+          if(!drew)return;
           ctx.strokeStyle=lv.idx?'rgba(150,75,20,0.9)':'rgba(170,95,35,0.6)';
           ctx.lineWidth=(lv.idx?1.6:0.8)*dpr;
           ctx.stroke();
@@ -4173,18 +4201,21 @@ var ContourLayer=L.GridLayer.extend({
         ctx.font='600 '+(10*dpr)+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
         var m=14*dpr,taken=[];
         r.levels.forEach(function(lv){
-          if(!lv.idx)return;
-          var txt=lv.ft.toLocaleString('en-US'),tw=ctx.measureText(txt).width;
-          contourChains(lv.segs).forEach(function(line){
-            var P=line.map(function(p){return [(p[0]-ox)*sc,(p[1]-oy)*sc];}),acc=0,need=tw+6*dpr;
-            for(var i=1;i<P.length;i++){
-              var dx=P[i][0]-P[i-1][0],dy=P[i][1]-P[i-1][1],len=Math.sqrt(dx*dx+dy*dy);
+          if(!lv.idx||!lv.chains)return;
+          var txt=lv.ft.toLocaleString('en-US'),tw=ctx.measureText(txt).width,need=tw+6*dpr;
+          lv.chains.forEach(function(line){
+            var acc=0;
+            for(var i=1;i<line.length;i++){
+              var px0=(line[i-1][0]-ox)*sc,py0=(line[i-1][1]-oy)*sc;
+              var cx=(line[i][0]-ox)*sc,cy=(line[i][1]-oy)*sc;
+              if((px0<-32*dpr&&cx<-32*dpr)||(px0>W+32*dpr&&cx>W+32*dpr)||(py0<-32*dpr&&cy<-32*dpr)||(py0>W+32*dpr&&cy>W+32*dpr)){acc=0;continue;}
+              var dx=cx-px0,dy=cy-py0,len=Math.sqrt(dx*dx+dy*dy);
               acc+=len;
               if(acc<need*1.5)continue;
-              var cx=P[i][0],cy=P[i][1];
               if(cx<m||cy<m||cx>W-m||cy>W-m)continue;
               if(taken.some(function(t){return Math.abs(t[0]-cx)<110*dpr&&Math.abs(t[1]-cy)<70*dpr;}))continue;
-              var j=Math.max(0,i-3),k2=Math.min(P.length-1,i+3),ang=Math.atan2(P[k2][1]-P[j][1],P[k2][0]-P[j][0]);
+              var j=Math.max(0,i-3),k2=Math.min(line.length-1,i+3);
+              var ang=Math.atan2((line[k2][1]-line[j][1])*sc,(line[k2][0]-line[j][0])*sc);
               if(ang>Math.PI/2)ang-=Math.PI;else if(ang<-Math.PI/2)ang+=Math.PI;
               ctx.save();ctx.translate(cx,cy);ctx.rotate(ang);
               ctx.lineWidth=3*dpr;ctx.strokeStyle='rgba(255,255,255,0.85)';ctx.strokeText(txt,0,0);
@@ -4196,11 +4227,12 @@ var ContourLayer=L.GridLayer.extend({
         });
       }
       done(null,tile);
-    });
+    }).catch(function(){done(null,tile);});
     return tile;
   }
 });
 var contourLayer=new ContourLayer({pane:'terrainTop',zIndex:1,minZoom:7,attribution:'Terrain: Mapzen / AWS Terrain Tiles'});
+contourLayer.on('tileunload',function(e){if(e&&e.tile){e.tile.width=0;e.tile.height=0;}});
 
 function setElevSource(source){
   if(typeof pmtiles==='undefined')return Promise.reject(new Error('lib'));
@@ -4434,13 +4466,21 @@ function arc(a,b,nOv){
   }
   return out;
 }
+var elevDrawRaf=0;
+function scheduleElevDraw(){
+  if(elevDrawRaf)return;
+  var cb=function(){elevDrawRaf=0;drawLines();};
+  if(typeof requestAnimationFrame==='function')elevDrawRaf=requestAnimationFrame(cb);
+  else elevDrawRaf=setTimeout(cb,16);
+}
 function loadElev(){
   for(var i=1;i<pts.length;i++){
-    var a=pts[i-1],b=pts[i],k=legKey(a,b);
-    if(elevCache[k])continue;
-    elevCache[k]='pending';
+    var a=pts[i-1],b=pts[i],k=legKey(a,b),cur=elevCache[k];
+    if(cur&&(cur==='pending'||cur==='err'||cur._loading||(cur.path&&cur.elevationsFt)))continue;
+    if(!cur)elevCache[k]='pending';
+    else cur._loading=true;
 
-    (function(k,a,b){
+    (function(k,a,b,prev){
       var job=elevPM
         ? elevProfileLocal(a,b).catch(function(){return elevProfileOnline(a,b);})
         : elevProfileOnline(a,b);
@@ -4453,10 +4493,10 @@ function loadElev(){
           path:path,
           elevationsFt:e.map(function(v){return Math.max(0,Math.round(v*3.28084));})
         };
-        drawLines();
+        scheduleElevDraw();
       })
-      .catch(function(){elevCache[k]='err';drawLines();});
-    })(k,a,b);
+      .catch(function(){elevCache[k]=(prev&&prev.ft!==undefined)?prev:'err';scheduleElevDraw();});
+    })(k,a,b,cur&&typeof cur==='object'?cur:null);
   }
 }
 function fmtT(h){
@@ -5603,7 +5643,7 @@ function navPresentPosition(){
 }
 function navTrackReset(){
   if(!confirm('Reset flown track, distance and flight time?'))return;
-  navTrackPts=[];navTrackNm=0;navTrackMs=0;navTrackGs=null;
+  navTrackPts=[];navTrackNm=0;navTrackMs=0;navTrackGs=null;navTrackAlt=null;gpsTrackHeading=NaN;
   if(navTrackSince!==null)navTrackSince=Date.now();
   navTrackLine.setLatLngs([]);
   navTrackRender();
@@ -5655,7 +5695,7 @@ function navTrackDownload(fmt){
     var a=document.createElement('a'),url=URL.createObjectURL(blob);
     a.href=url;a.download=navTrackFileName(fmt);
     document.body.appendChild(a);a.click();document.body.removeChild(a);
-    setTimeout(function(){URL.revokeObjectURL(url);},1500);
+    setTimeout(function(){URL.revokeObjectURL(url);},30000);
   }).catch(function(){alert('Unable to export '+fmt.toUpperCase()+'.');});
 }
 function navTrackExport(){
@@ -6426,7 +6466,7 @@ function writeRouteFile(offSel,fmt){
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    setTimeout(function(){URL.revokeObjectURL(url);},1500);
+    setTimeout(function(){URL.revokeObjectURL(url);},30000);
     if(fmt==='set')setTimeout(function(){alert('บันทึก AirNavFlow.SET แล้ว\nเสียบนาฬิกา (ปิดแอปก่อน) > คัดลอกไปที่ GARMIN\\Apps\\Settings\\\nชื่อหลักต้องตรงกับไฟล์ .prg (AirNavFlow.prg = AirNavFlow.SET)\nเปิดแอป > กดค้าง UP > IMPORT GPX');},400);
   }).catch(function(e){
     alert('Unable to export '+fmt.toUpperCase()+'.'+(e&&e.message?'\n'+e.message:''));
@@ -12211,7 +12251,7 @@ function saveRoute(){
     var elev={};
     for(var i=1;i<pts.length;i++){
       var k=legKey(pts[i-1],pts[i]),ev=elevCache[k];
-      if(ev&&ev.ft!==undefined)elev[k]=ev;
+      if(ev&&ev.ft!==undefined)elev[k]={ft:ev.ft,pt:ev.pt};
     }
     var ser=function(a){return a.map(function(p){return {outputRef:p.outputRef||"",lat:p.lat,lng:p.lng,name:p.name||'',remark:p.remark||'',sym:p.sym||'',to:p.to||'',ld:p.ld||'',place:p.place||'',refIcao:(p.refIcao||'').toUpperCase()};});};
     localStorage.setItem(ROUTE_KEY,JSON.stringify({
@@ -12349,6 +12389,33 @@ function searchPlaces(q){
   }
   return ex.concat(pre,inn).slice(0,PLACES_MAX);
 }
+function streamToCache(res,cacheName,cacheUrl,onProg){
+  var total=Number(res.headers.get('content-length'))||0,got=0,lastUi=0;
+  if(res.body&&typeof ReadableStream==='function'){
+    var reader=res.body.getReader();
+    var stream=new ReadableStream({
+      pull:function(ctrl){
+        return reader.read().then(function(r){
+          if(r.done){if(onProg)onProg(got,total,true);ctrl.close();return;}
+          got+=r.value.length;
+          var now=Date.now();
+          if(onProg&&(now-lastUi>=150||(total&&got>=total))){lastUi=now;onProg(got,total,false);}
+          ctrl.enqueue(r.value);
+        },function(err){ctrl.error(err);});
+      },
+      cancel:function(reason){try{return reader.cancel(reason);}catch(e){}}
+    });
+    return caches.open(cacheName).then(function(c){
+      return c.put(cacheUrl,new Response(stream,{headers:{'content-type':'application/octet-stream','x-saved-at':String(Date.now())}}));
+    });
+  }
+  return res.blob().then(function(blob){
+    if(onProg)onProg(blob.size,total||blob.size,true);
+    return caches.open(cacheName).then(function(c){
+      return c.put(cacheUrl,new Response(blob,{headers:{'content-type':'application/octet-stream','x-saved-at':String(Date.now())}}));
+    });
+  });
+}
 function downloadOfflineMap(quiet=false){
   if(offlineState.busy)return false;
   offlineState.busy=true;
@@ -12357,21 +12424,9 @@ function downloadOfflineMap(quiet=false){
   renderOfflineInfo('กำลังดาวน์โหลด…');
   return mapSrc(countryPack.basemap).then(function(u){return fetch(u,{cache:'no-store'});}).then(function(res){
     if(!res.ok)throw new Error('HTTP '+res.status);
-    var total=Number(res.headers.get('content-length'))||0,got=0,chunks=[];
-    var reader=res.body.getReader();
-    function pump(){
-      return reader.read().then(function(r){
-        if(r.done)return new Blob(chunks,{type:'application/octet-stream'});
-        chunks.push(r.value);got+=r.value.length;
-        if(total)fill.style.width=Math.min(100,got/total*100).toFixed(1)+'%';
-        renderOfflineInfo('กำลังดาวน์โหลด… '+fmtMB(got)+(total?' / '+fmtMB(total):''));
-        return pump();
-      });
-    }
-    return pump();
-  }).then(function(blob){
-    return caches.open(OFFLINE_CACHE).then(function(c){
-      return c.put(OFFLINE_MAP_URL,new Response(blob,{headers:{'content-type':'application/octet-stream','x-saved-at':String(Date.now())}}));
+    return streamToCache(res,OFFLINE_CACHE,OFFLINE_MAP_URL,function(got,total){
+      if(total)fill.style.width=Math.min(100,got/total*100).toFixed(1)+'%';
+      renderOfflineInfo('กำลังดาวน์โหลด… '+fmtMB(got)+(total?' / '+fmtMB(total):''));
     });
   }).then(function(){
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
@@ -12470,20 +12525,9 @@ function downloadElev(quiet=false){
   renderElevInfo('กำลังดาวน์โหลด…');
   return mapSrc(countryPack.terrain).then(function(u){return fetch(u,{cache:'no-store'});}).then(function(res){
     if(!res.ok)throw new Error('HTTP '+res.status);
-    var total=Number(res.headers.get('content-length'))||0,got=0,chunks=[],reader=res.body.getReader();
-    function pump(){
-      return reader.read().then(function(r){
-        if(r.done)return new Blob(chunks,{type:'application/octet-stream'});
-        chunks.push(r.value);got+=r.value.length;
-        if(total)fill.style.width=Math.min(100,got/total*100).toFixed(1)+'%';
-        renderElevInfo('กำลังดาวน์โหลด… '+fmtMB(got)+(total?' / '+fmtMB(total):''));
-        return pump();
-      });
-    }
-    return pump();
-  }).then(function(blob){
-    return caches.open(ELEV_CACHE).then(function(c){
-      return c.put(ELEV_URL,new Response(blob,{headers:{'content-type':'application/octet-stream','x-saved-at':String(Date.now())}}));
+    return streamToCache(res,ELEV_CACHE,ELEV_URL,function(got,total){
+      if(total)fill.style.width=Math.min(100,got/total*100).toFixed(1)+'%';
+      renderElevInfo('กำลังดาวน์โหลด… '+fmtMB(got)+(total?' / '+fmtMB(total):''));
     });
   }).then(function(){
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
@@ -13177,14 +13221,13 @@ async function countryStoredTiles(code,kind){
     (kind==='osm'?'fp-offline-map-v1':'fp-offline-elev-v1')+packCacheSuffix(code);
   const key=kind==='enroute'?umapKey('aip-enroute'+packCacheSuffix(code)):'map/'+filename;
   let source=null;
-  if(navigator.onLine&&packTileSite(filename,code)){
-    source=await mapSrc(filename,code);
-  }
-  if(!source&&'caches' in window){
+  if('caches' in window){
     const cached=await (await caches.open(cacheName)).match(key);
     if(cached)source=new pmtiles.FileSource(new File([await cached.blob()],filename));
   }
-  if(!source&&packTileSite(filename,code))source=await mapSrc(filename,code);
+  if(!source&&navigator.onLine&&packTileSite(filename,code)){
+    source=await mapSrc(filename,code);
+  }
   if(!source)return null;
   const pm=new pmtiles.PMTiles(source);
   return {pm,header:await pm.getHeader()};
