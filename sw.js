@@ -4,7 +4,7 @@
    - Province borders / fonts: stale-while-revalidate
    - lib/ (vendor CSS/JS + pdf.js): fetched once into its own cache, kept across app versions
    - map/*.pmtiles is NOT handled here: the app stores it in its own cache ('fp-offline-map-v1') */
-var APP_CACHE='fp-app-v272';
+var APP_CACHE='fp-app-v273';
 var RUNTIME_CACHE='fp-runtime-v1';
 var LIB_CACHE='fp-lib-v1';   /* rename when an existing file in lib/ is replaced */
 var CORE_LIB=['lib/leaflet.css','lib/leaflet.min.js','lib/jszip.min.js','lib/pmtiles.js','lib/protomaps-leaflet.min.js'];
@@ -49,6 +49,7 @@ self.addEventListener('activate',function(e){
 self.addEventListener('fetch',function(e){
   var req=e.request;
   if(req.method!=='GET')return;
+  if(req.headers&&req.headers.has('range'))return;
   var url=new URL(req.url);
 
   if(url.origin===self.location.origin){
@@ -56,26 +57,46 @@ self.addEventListener('fetch',function(e){
     if(/\/notam\//.test(url.pathname))return;   // daily NOTAM file: always from network (app keeps its own offline copy)
     if(/\/data\//.test(url.pathname)&&!url.pathname.endsWith('/'+DISTRICTS)&&!url.pathname.endsWith('/'+CIVIL_AIRPORTS))return;    // data/*.txt backup: same, app keeps its own offline copy
     if(/\/DataBase\/CoWork\//.test(url.pathname))return;   // shared AD/RWY/สนามบิน ทบ. + places.json (DataBase repo): app keeps its own offline copy
-    if(/\/DataBase\/AirNavFlow\/charts\//.test(url.pathname))return;   // built-in charts: app checks size vs index.json, keeps its own offline copy (fp-charts-db-v1)
+    if(/\/(?:DataBase\/)?AirNavFlow\/charts\//.test(url.pathname))return;   // built-in charts: app checks size vs index.json, keeps its own offline copy (fp-charts-db-v1)
+    if(/\/DataBase\/AirNavFlow\/packs\//.test(url.pathname))return;        // regional country packs (charts/maps): app manages its own offline caches
     if(/\/DataBase\/AirNavFlow\/poc\//.test(url.pathname))return;      // encrypted POC contacts: app keeps its own encrypted offline copy (fp-poc-enc-v1)
     if(req.mode==='navigate'){
       e.respondWith(fetch(req).then(function(res){
         if(res.ok&&/(\/|index\.html)$/.test(url.pathname)){   /* never store an error page (404 / 5xx) as the offline app shell */
           var copy=res.clone();
-          caches.open(APP_CACHE).then(function(c){c.put('./',copy);if(/index\.html$/.test(url.pathname))c.put(req,res.clone());});
+          var copyIdx=/index\.html$/.test(url.pathname)?res.clone():null;
+          e.waitUntil(caches.open(APP_CACHE).then(function(c){
+            var ops=[c.put('./',copy)];
+            if(copyIdx)ops.push(c.put(req,copyIdx));
+            return Promise.all(ops);
+          }).catch(function(){}));
         }
         return res;
-      }).catch(function(){return caches.match('./').then(function(hit){return hit||caches.match(req,{ignoreSearch:true});});}));
+      }).catch(function(){
+        return caches.open(APP_CACHE).then(function(c){
+          return c.match('./').then(function(hit){return hit||c.match(req,{ignoreSearch:true});});
+        });
+      }));
       return;
     }
-    e.respondWith(caches.match(req,{ignoreSearch:true}).then(function(hit){return hit||fetch(req);}));
+    e.respondWith(
+      caches.open(APP_CACHE).then(function(c){return c.match(req,{ignoreSearch:true});})
+        .then(function(hit){return hit||caches.open(LIB_CACHE).then(function(c){return c.match(req,{ignoreSearch:true});});})
+        .then(function(hit){return hit||fetch(req);})
+    );
     return;
   }
 
   if(RUNTIME_HOSTS.indexOf(url.hostname)!==-1){
     e.respondWith(caches.open(RUNTIME_CACHE).then(function(c){
       return c.match(req).then(function(hit){
-        var net=fetch(req).then(function(res){if(res&&(res.ok||res.type==='opaque'))c.put(req,res.clone());return res;});
+        var net=fetch(req).then(function(res){
+          if(res&&(res.ok||res.type==='opaque')){
+            var copy=res.clone();
+            e.waitUntil(c.put(req,copy).catch(function(){}));
+          }
+          return res;
+        });
         if(hit){e.waitUntil(net.catch(function(){}));return hit;}   /* refresh in the background; offline is not an error */
         return net;
       });

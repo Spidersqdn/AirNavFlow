@@ -1410,3 +1410,118 @@ test('builtinMapsForPack includes stitched WAC 1:1M (TH) alongside ENROUTE for T
   assert.equal(ms.length, 1);
   assert.equal(ms[0].id, 'aip-enroute-MS');
 });
+
+test('sw.js clones index.html before returning, skips Range/chart packs, and scopes cache lookup', async () => {
+  const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const listeners = {};
+  const stores = {
+    'fp-charts-db-v1': new Map([['https://spidersqdn.github.io/AirNavFlow/charts/VTBD.pdf', { ok: true, body: 'old-chart' }]]),
+  };
+  const openStore = name => {
+    if (!stores[name]) stores[name] = new Map();
+    const m = stores[name];
+    return {
+      match: async req => m.get(typeof req === 'string' ? req : req.url) || undefined,
+      put: async (req, res) => { m.set(typeof req === 'string' ? req : req.url, res); },
+    };
+  };
+  let netCalls = 0;
+  const ctx = {
+    URL, Promise,
+    self: {
+      location: { origin: 'https://spidersqdn.github.io' },
+      addEventListener: (ev, fn) => { listeners[ev] = fn; },
+    },
+    caches: {
+      open: async name => openStore(name),
+      match: async () => { throw new Error('global caches.match should not be used'); },
+    },
+    fetch: async req => {
+      netCalls++;
+      let bodyUsed = false;
+      const mkRes = () => ({
+        ok: true,
+        url: req.url,
+        clone() {
+          if (bodyUsed) throw new TypeError('Response body is already used');
+          return mkRes();
+        },
+        consume() { bodyUsed = true; },
+      });
+      return mkRes();
+    },
+  };
+  vm.runInNewContext(swSrc, ctx);
+  assert.equal(typeof listeners.fetch, 'function');
+
+  // 1) Navigate to index.html: must clone synchronously before caller consumes body
+  let navRespP, navWait = [];
+  listeners.fetch({
+    request: { method: 'GET', mode: 'navigate', url: 'https://spidersqdn.github.io/AirNavFlow/index.html', headers: new Headers() },
+    respondWith: p => { navRespP = p; },
+    waitUntil: p => { navWait.push(p); },
+  });
+  const navRes = await navRespP;
+  navRes.consume();
+  await Promise.all(navWait);
+  assert.ok(stores[ctx.APP_CACHE].has('./'));
+  assert.ok(stores[ctx.APP_CACHE].has('https://spidersqdn.github.io/AirNavFlow/index.html'));
+
+  // 2) Range requests must bypass SW completely
+  let rangeIntercepted = false;
+  listeners.fetch({
+    request: { method: 'GET', mode: 'cors', url: 'https://spidersqdn.github.io/AirNavFlow/charts/VTBD.pdf', headers: new Headers({ range: 'bytes=0-1023' }) },
+    respondWith: () => { rangeIntercepted = true; },
+    waitUntil: () => {},
+  });
+  assert.equal(rangeIntercepted, false);
+
+  // 3) TH and regional pack chart URLs must bypass SW (never hijacked by fp-charts-db-v1)
+  for (const u of [
+    'https://spidersqdn.github.io/AirNavFlow/charts/VTBD.pdf',
+    'https://spidersqdn.github.io/DataBase/AirNavFlow/packs/VN/charts/VVNB.pdf',
+  ]) {
+    let intercepted = false;
+    listeners.fetch({
+      request: { method: 'GET', mode: 'cors', url: u, headers: new Headers() },
+      respondWith: () => { intercepted = true; },
+      waitUntil: () => {},
+    });
+    assert.equal(intercepted, false, `expected SW bypass for ${u}`);
+  }
+
+  // 4) Other same-origin fetches only consult APP_CACHE/LIB_CACHE, not fp-charts-db-v1
+  let otherRespP;
+  const beforeNet = netCalls;
+  listeners.fetch({
+    request: { method: 'GET', mode: 'cors', url: 'https://spidersqdn.github.io/AirNavFlow/other.json', headers: new Headers() },
+    respondWith: p => { otherRespP = p; },
+    waitUntil: () => {},
+  });
+  await otherRespP;
+  assert.equal(netCalls, beforeNet + 1);
+});
+
+test('addPt and addPtToRoute return the created waypoint for imported route metadata', () => {
+  const ctx = {
+    routeActive: 'main',
+    pts: [],
+    otherPts: [],
+    pendingInsertIndex: null,
+    Math,
+    refresh: () => {},
+    geocode: () => {},
+    updateInsertModeBanner: () => {},
+  };
+  vm.runInNewContext(
+    extractFunction(APP_JS, 'addPtToRoute') + '\n' + extractFunction(APP_JS, 'addPt'),
+    ctx
+  );
+  const pMain = ctx.addPtToRoute('main', 13.9, 100.6, 'VTBD', 'vtbd', 'base');
+  const pAlt = ctx.addPtToRoute('alt', 14.1, 100.7, 'ALT1', '', '');
+  assert.equal(pMain.name, 'VTBD');
+  assert.equal(pMain.refIcao, 'VTBD');
+  assert.equal(ctx.pts[0], pMain);
+  assert.equal(pAlt.name, 'ALT1');
+  assert.equal(ctx.otherPts[0], pAlt);
+});
