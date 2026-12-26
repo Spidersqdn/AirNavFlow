@@ -41,9 +41,14 @@ class AnfBase {
         }
         if (mLoads >= MAX_LOADS) { return false; }
         mLoads += 1;
-        c = WatchUi.loadResource(id);
-        mLCells.put(key, c);
-        return c;
+        try {
+            c = WatchUi.loadResource(id);
+            mLCells.put(key, c);
+            return c;
+        } catch (ex) {
+            mLCells = {};
+            return false;
+        }
     }
 
     // Forest (green) + inland water (blue) fills from ESA WorldCover (tools/garmin_landcover.py).
@@ -55,6 +60,11 @@ class AnfBase {
             mLCells = {};
             mLLevel = -1;
             return;
+        }
+        var lv = rng <= 5 ? 0 : (rng <= 20 ? 1 : 2);   // 30" at 5 NM, 1' at 10-20 NM, 3' at 40 NM
+        if (lv != mLLevel) {
+            mLCells = {};
+            mLLevel = lv;
         }
         var fr = (lat - BM_LAT0) / LC_CELL;
         var fc = (lon - BM_LON0) / LC_CELL;
@@ -87,11 +97,6 @@ class AnfBase {
         var ox = (cx - lon1000 * ax - lat1000 * bx).toFloat();
         var oy = (cy - lon1000 * ay - lat1000 * by).toFloat();
 
-        var lv = rng <= 5 ? 0 : (rng <= 20 ? 1 : 2);   // 30" at 5 NM, 1' at 10-20 NM, 3' at 40 NM
-        if (lv != mLLevel) {
-            mLCells = {};
-            mLLevel = lv;
-        }
         var n = lv == 0 ? LC_N : (lv == 1 ? LC_N / LC_M : LC_N / LC_C);
         var step = 1000.0 * LC_CELL / n;
         var paperDay = gPaper && !gNight;
@@ -150,9 +155,14 @@ class AnfBase {
         }
         if (mLoads >= MAX_LOADS) { return false; }
         mLoads += 1;
-        c = WatchUi.loadResource(id);
-        mECells.put(key, c);
-        return c;
+        try {
+            c = WatchUi.loadResource(id);
+            mECells.put(key, c);
+            return c;
+        } catch (ex) {
+            mECells = {};
+            return false;
+        }
     }
 
     private function cell(key as Number) {
@@ -165,9 +175,15 @@ class AnfBase {
         }
         if (mLoads >= MAX_LOADS) { return false; }
         mLoads += 1;
-        c = WatchUi.loadResource(id);
-        mCells.put(key, c);
-        return c;
+        try {
+            c = WatchUi.loadResource(id);
+            mCells.put(key, c);
+            return c;
+        } catch (ex) {
+            mLCells = {};
+            mECells = {};
+            return false;
+        }
     }
 
     private function keepOnly(cache as Dictionary, keys as Array) as Void {
