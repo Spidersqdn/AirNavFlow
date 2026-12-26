@@ -3968,11 +3968,12 @@ function addBackTrack(){
 }
 /* add to the main or alternate route, whichever is being edited (the other one is kept in otherPts) */
 function addPtToRoute(which,lat,lng,name,refIcao,remark){
-  if(which===routeActive){addPt(lat,lng,name,refIcao,remark);return;}
+  if(which===routeActive)return addPt(lat,lng,name,refIcao,remark);
   var p={lat:lat,lng:lng,name:name||'',remark:remark||'',place:'',refIcao:(refIcao||'').toUpperCase()};
   otherPts.push(p);
   refresh();
   geocode(p);
+  return p;
 }
 function addPt(lat,lng,name,refIcao,remark){
   var p={
@@ -3995,6 +3996,7 @@ function addPt(lat,lng,name,refIcao,remark){
 
   refresh();
   geocode(p);
+  return p;
 }
 
 /* ---- Offline elevation: Terrarium PNG tiles in one PMTiles file (map/elevation.pmtiles) ---- */
@@ -5857,6 +5859,7 @@ function clearMeasurement(){
     cancelAnimationFrame(measureRAF);
     measureRAF=0;
   }
+  if(map&&map.dragging)map.dragging.enable();
   measureLayer.clearLayers();
   measurePts=[];
   measureMarkers=[null,null];
@@ -5907,7 +5910,7 @@ function makeMeasureMarker(index,label){
     var ll=e.target.getLatLng().wrap();
     measurePts[index].lat=ll.lat;
     measurePts[index].lng=ll.lng;
-    if(measureActive)map.dragging.enable();
+    if(map&&map.dragging)map.dragging.enable();
     updateMeasurementGraphics();
   });
 
@@ -9533,7 +9536,7 @@ function openNotamSlide(){
     if(!all.length){box.innerHTML='<span class="mm-note" style="padding:0">'+(NOTAM_DB.length?'ไม่พบ NOTAM ตามเส้นทาง':'ยังไม่มี NOTAM ในแอพ (Imported NOTAM)')+'</span>';return;}
     box.innerHTML=all.map(function(x,i){return '<label style="flex-direction:row;align-items:center;gap:6px;grid-column:1/-1"><input type="checkbox" data-ni="'+i+'" style="width:auto"'+(f.off.indexOf(x.n.id)<0?' checked':'')+'> <b>'+esc(x.n.id)+'</b> '+esc(nsDistTxt(x))+' · '+esc(x.n.title||'')+'</label>';}).join('');
     box.querySelectorAll('input[data-ni]').forEach(function(cb){cb.onchange=function(){
-      var id=all[+cb.getAttribute('data-ni')].n.id;f.off=f.off.filter(function(k){return k!==id;});if(!cb.checked)f.off.push(id);nsSave(f);make();
+      var id=all[+cb.getAttribute('data-ni')].n.id;f.off=f.off.filter(function(k){return k!==id;});if(!cb.checked)f.off.push(id);ready=make();
     };});
   }
   function make(){
@@ -11564,7 +11567,7 @@ function chartDbOffline(list=selectedOfflineCharts(chartDbEntries()),quiet=false
       if(!response.ok)throw new Error(entry.f+' '+response.status);
       await cache.put(url,response);
     }
-    const current=new Set(chartDbIdx.charts.map(e=>chartDbUrl(e.u||e.f,e.u?CHART_CONF_URL:e.base)));
+    const current=new Set(((chartDbIdx&&chartDbIdx.charts)||[]).map(e=>chartDbUrl(e.u||e.f,e.u?CHART_CONF_URL:e.base)));
     const cached=await cache.keys();
     const localPrefixes=localPackChartBases().map(base=>chartDbUrl('local/'+packCode+'/',base));
     const localIndex=new URL(packChartIndexUrl(packCode),location.href).href;
@@ -12622,6 +12625,7 @@ function loadRtafPoc(){
       b.csar[u].push({no:f[2]||'',name:f[3]||'',nick:f[4]||'',pos:f[5]||'',tel:f[6]||''});});
     rtafLayer.clearLayers();
     if(order.length){
+      layerCtl.removeLayer(rtafLayer);
       layerCtl.addOverlay(rtafLayer,'RTAF POC');
       rtafLayer.addTo(map);
     }
