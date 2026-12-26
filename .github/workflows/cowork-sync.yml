@@ -20,6 +20,7 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -27,7 +28,7 @@ jobs:
         run: |
           for f in "AD.txt" "RWY.txt"; do
             enc=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$f")
-            if curl -sfL "https://raw.githubusercontent.com/Spidersqdn/DataBase/main/CoWork/$enc" -o /tmp/cw.txt && [ -s /tmp/cw.txt ]; then
+            if curl -sfL --retry 3 --retry-all-errors --max-time 30 "https://raw.githubusercontent.com/Spidersqdn/DataBase/main/CoWork/$enc" -o /tmp/cw.txt && [ -s /tmp/cw.txt ]; then
               cp /tmp/cw.txt "data/$f"
             else
               echo "skip $f (not found in DataBase)"
@@ -43,6 +44,7 @@ jobs:
           git add data
           if git diff --cached --quiet; then echo "data/ already matches CoWork"; exit 0; fi
           git commit -m "data: sync from DataBase/CoWork"
-          git push
+          git pull --rebase -q origin main
+          git push origin HEAD:main
           # a push made with GITHUB_TOKEN does not start other workflows
           gh workflow run build-map-and-deploy.yml --ref main

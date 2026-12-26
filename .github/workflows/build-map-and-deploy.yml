@@ -107,6 +107,7 @@ jobs:
     needs: [stage-release, stage-sg]
     if: always() && (needs.stage-release.result == 'success' || needs.stage-release.result == 'skipped') && (needs.stage-sg.result == 'success' || needs.stage-sg.result == 'skipped')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Civil airport reference (MM/LA)
@@ -116,8 +117,8 @@ jobs:
       - name: Build combined Malaysia Singapore planning database and Garmin pack
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 --max-time 90 https://spidersqdn.github.io/DataBase/AirNavFlow/packs/MY/database.review.json -o "$RUNNER_TEMP/my-db.json"
-          curl --fail --location --retry 3 --max-time 90 https://spidersqdn.github.io/DataBase/AirNavFlow/packs/MY/garmin.json -o "$RUNNER_TEMP/my-watch.json"
+          curl --fail --location --retry 3 --retry-all-errors --max-time 90 https://spidersqdn.github.io/DataBase/AirNavFlow/packs/MY/database.review.json -o "$RUNNER_TEMP/my-db.json"
+          curl --fail --location --retry 3 --retry-all-errors --max-time 90 https://spidersqdn.github.io/DataBase/AirNavFlow/packs/MY/garmin.json -o "$RUNNER_TEMP/my-watch.json"
           python3 -I tools/merge_my_sg.py "$RUNNER_TEMP/my-db.json" "$RUNNER_TEMP/my-watch.json"
       - name: Stage Thailand PMTiles from AirNavFlow release into map/
         env:
@@ -133,7 +134,8 @@ jobs:
           for name, types in expected.items():
               p = Path('map') / name
               assert p.is_file() and p.stat().st_size > 1_000_000, f'Missing or tiny {name}'
-              h = p.read_bytes()[:127]
+              with p.open('rb') as fh:
+                  h = fh.read(127)
               assert len(h) == 127 and h[:7] == b'PMTiles' and h[7] == 3 and h[99] in types, f'Invalid PMTiles header: {name}'
           size = sum(p.stat().st_size for p in Path('.').rglob('*') if p.is_file() and '.git' not in p.parts)
           print(f'Published AirNavFlow site bytes: {size} ({size / 1048576:.1f} MB)')
