@@ -4,6 +4,7 @@
 import Toybox.Application;
 import Toybox.Communications;
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.WatchUi;
 
 function anfInitPacks(v) as Void {
@@ -15,6 +16,7 @@ class AnfUsbSync {
     private var mV;
     private var mSlot = "";
     private var mBusy = false;
+    private var mBusyAt = null;
     private var mIndex = 0;
     private var mSlots = [null, null];
     private var mRows = [null, null];
@@ -135,13 +137,16 @@ class AnfUsbSync {
     }
 
     function start(index, selection) as Void {
-        if (mBusy) { notifyUser("SYNC IN PROGRESS"); return; }
+        var now = System.getTimer();
+        if (mBusy && anfRecentMs(now, mBusyAt, 90000)) { notifyUser("SYNC IN PROGRESS"); return; }
         if (selection.equals(code(1 - index))) { notifyUser("ALREADY LOADED"); return; }
         if (selection.equals("MY") || selection.equals("SG")) { selection = "MS"; }
         if (selection.equals(code(1 - index))) { notifyUser("ALREADY LOADED"); return; }
         mBusy = true;
+        mBusyAt = now;
         mIndex = index;
         mCountry = selection;
+        mV.releaseBase();
         for (var i = 1; i <= 3; i++) {
             var candidate = "u" + i;
             if ((mSlots[0] == null || !candidate.equals(mSlots[0][0])) &&
@@ -181,6 +186,7 @@ class AnfUsbSync {
 
     private function failSync(reason) as Void {
         mBusy = false;
+        mBusyAt = null;
         try { clearSlot(mSlot); } catch (ignored) {}
         notifyUser(mCountry + " " + reason);
     }
@@ -236,17 +242,19 @@ class AnfUsbSync {
         var zones = data["as"];
         if (!(aps instanceof Array) || aps.size() == 0 || !(zones instanceof Array) ||
             dateKey(data["v"]) == null) { return false; }
+        for (var i = 0; i < aps.size(); i++) {
+            if (!validAirport(aps[i])) { return false; }
+        }
+        for (var j = 0; j < zones.size(); j++) {
+            if (!validZone(zones[j])) { return false; }
+        }
         Application.Storage.setValue(mSlot + "n", aps.size());
         Application.Storage.setValue(mSlot + "ns", zones.size());
         for (var i = 0; i < aps.size(); i++) {
-            var a = aps[i];
-            if (!validAirport(a)) { return false; }
-            Application.Storage.setValue(mSlot + "a" + i, a);
+            Application.Storage.setValue(mSlot + "a" + i, aps[i]);
         }
         for (var j = 0; j < zones.size(); j++) {
-            var z = zones[j];
-            if (!validZone(z)) { return false; }
-            Application.Storage.setValue(mSlot + "s" + j, z);
+            Application.Storage.setValue(mSlot + "s" + j, zones[j]);
         }
         return true;
     }
@@ -360,6 +368,7 @@ class AnfUsbSync {
             return;
         }
         mBusy = false;
+        mBusyAt = null;
         mV.afterPackChange();
     }
 }

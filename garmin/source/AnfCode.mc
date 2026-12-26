@@ -27,15 +27,19 @@ class AnfCodeFetch {
     function onRoute(code as Number, data as Dictionary or String or Null) as Void {
         var msg;
         if (code == 200 && data instanceof Dictionary && data["route"] instanceof String) {
-            var old = Application.Properties.getValue("route");
-            Application.Properties.setValue("route", data["route"]);
-            if (mV.mTrk.loadRoute()) {
-                mV.refreshMapOverlays();
-                msg = mV.mTrk.mWpts.size() + " ROUTE / " + mV.mTrk.mOff.size() + " OFF";
-            } else {
-                Application.Properties.setValue("route", old == null ? "" : old);
-                mV.mTrk.loadRoute();
-                msg = "BAD ROUTE DATA";
+            try {
+                var old = Application.Properties.getValue("route");
+                Application.Properties.setValue("route", data["route"]);
+                if (mV.mTrk.loadRoute()) {
+                    mV.refreshMapOverlays();
+                    msg = mV.mTrk.mWpts.size() + " ROUTE / " + mV.mTrk.mOff.size() + " OFF";
+                } else {
+                    Application.Properties.setValue("route", old == null ? "" : old);
+                    mV.mTrk.loadRoute();
+                    msg = "BAD ROUTE DATA";
+                }
+            } catch (ex) {
+                msg = "ROUTE SAVE ERR";
             }
         } else if (code == 200) {
             msg = "CODE NOT FOUND";

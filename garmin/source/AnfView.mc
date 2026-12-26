@@ -82,9 +82,9 @@ class AnfView extends WatchUi.View {
     var mTopoDragging = false; // true while finger is dragging: skip heavy basemap until lift
     var mFixMs = null;         // System.getTimer() of the last usable GPS fix
     var mResumeAsked = false;
-    var mBattShowUntil = 0;    // show top battery banner for 5 s on start + every 10% drop
+    var mBattShowAt = null;    // show top battery banner for 5 s on start + every 10% drop
     var mBattStep = null;      // battery / 10
-    var mGpsOkUntil = 0;       // show green GPS banner for 3 s when GPS locks
+    var mGpsOkAt = null;       // show green GPS banner for 3 s when GPS locks
     var mHadGps = false;
     private var mBase = null;  // AnfBase vector base map
 
@@ -94,7 +94,7 @@ class AnfView extends WatchUi.View {
         mTrk = new AnfTrack();
         loadPackState();
         anfInitPacks(self);
-        mBattShowUntil = System.getTimer() + 5000;
+        mBattShowAt = System.getTimer();
         var b = System.getSystemStats().battery;
         if (b != null) { mBattStep = b.toNumber() / 10; }
         if (!BM_ON) {
@@ -112,7 +112,7 @@ class AnfView extends WatchUi.View {
         mTrk.tick();
         if (mUsbQueued) {
             // Menu2 may still own the screen on the first tick after pop.
-            if (mMode != 0 || System.getTimer() - mUsbQueuedAt >= 3000) {
+            if (mMode != 0 || !anfRecentMs(System.getTimer(), mUsbQueuedAt, 3000)) {
                 mUsbQueued = false;
                 if (mMode == 0 && (WatchUi has :showToast)) { WatchUi.showToast("MAP OPEN TIMEOUT", {}); }
             } else if (!(WatchUi has :getCurrentView) || WatchUi.getCurrentView()[0] == self) {
@@ -141,12 +141,13 @@ class AnfView extends WatchUi.View {
         if (b != null) {
             var step = b.toNumber() / 10;
             if (mBattStep != null && step < mBattStep) {
-                mBattShowUntil = now + 5000;
+                mBattShowAt = now;
             }
             mBattStep = step;
         }
-        // Update GPS/battery transitions even if position callbacks stop.
-        if (mMode == 3 || mMode == 4 || mMode == 0) {
+        // Update GPS/battery transitions even if position callbacks stop, but skip if another view is on top.
+        if ((mMode == 3 || mMode == 4 || mMode == 0) &&
+            (!(WatchUi has :getCurrentView) || WatchUi.getCurrentView()[0] == self)) {
             WatchUi.requestUpdate();
         }
     }
@@ -161,7 +162,7 @@ class AnfView extends WatchUi.View {
 
     // no position or none for > 10 s
     function gpsLost() {
-        return mFixMs == null || System.getTimer() - mFixMs > 10000;
+        return !anfRecentMs(System.getTimer(), mFixMs, 10001);
     }
 
     // days since the synced data date "YYYY-MM-DD" (null if unknown)
@@ -184,9 +185,9 @@ class AnfView extends WatchUi.View {
     // top curved dome: green GPS ready (3 s) -> battery (5 s on start + every 10% drop) -> red NO GPS
     function drawAlerts(dc) {
         var now = System.getTimer();
-        if (now < mGpsOkUntil) {
+        if (anfRecentMs(now, mGpsOkAt, 3000)) {
             drawTopGps(dc);
-        } else if (now < mBattShowUntil) {
+        } else if (anfRecentMs(now, mBattShowAt, 5000)) {
             drawTopBatt(dc);
         } else if (gpsLost()) {
             drawNoGps(dc);
@@ -559,22 +560,29 @@ class AnfView extends WatchUi.View {
 
     // ---------- position ----------
     function setPos(info as Position.Info) as Void {
+        var goodFix = false;
         if (info.position != null && info.accuracy != null && info.accuracy >= Position.QUALITY_POOR) {
-            var now = System.getTimer();
-            var wasLost = !mHadGps || (mFixMs != null && now - mFixMs > 10000);
-            mFixMs = now;
-            mHadGps = true;
-            if (wasLost) { mGpsOkUntil = now + 3000; }
-        }
-        if (info.position != null) {
             var d = info.position.toDegrees();
-            mLat = d[0];
-            mLon = d[1];
+            var lat = d[0];
+            var lon = d[1];
+            if (lat >= -90.0 && lat <= 90.0 && lon >= -180.0 && lon <= 180.0 &&
+                !(lat == 180.0 && lon == 180.0)) {
+                goodFix = true;
+                var now = System.getTimer();
+                var wasLost = !mHadGps || !anfRecentMs(now, mFixMs, 10001);
+                mFixMs = now;
+                mHadGps = true;
+                if (wasLost) { mGpsOkAt = now; }
+                mLat = lat;
+                mLon = lon;
+            }
         }
-        if (info.speed != null) {
+        if (goodFix && info.speed != null) {
             mGsKt = info.speed * 1.943844;
+        } else {
+            mGsKt = 0.0;
         }
-        if (info.heading != null && mGsKt > 5) {
+        if (goodFix && info.heading != null && mGsKt > 5) {
             mHdg = Math.toDegrees(info.heading);
             if (mHdg < 0) { mHdg += 360; }
         } else {
@@ -582,14 +590,16 @@ class AnfView extends WatchUi.View {
         }
         // Allow slow movement on TOPO without changing the HSI heading threshold.
         mTopoTrack = null;
-        if (info.position != null && info.accuracy != null && info.accuracy >= Position.QUALITY_POOR &&
-            info.speed != null && info.heading != null && mGsKt >= 2.0) {
+        if (goodFix && info.speed != null && info.heading != null && mGsKt >= 2.0) {
             mTopoTrack = Math.toDegrees(info.heading);
             if (mTopoTrack < 0) { mTopoTrack += 360; }
             mLastTrack = mTopoTrack;
         }
         mTrk.onPos(info, mLat, mLon, mGsKt);
-        WatchUi.requestUpdate();
+        // MAP/TRACK/HSI already refresh on the 1 Hz onTick timer; avoid doubling redraws to 2 Hz.
+        if (mMode != 0 && mMode != 3 && mMode != 4) {
+            WatchUi.requestUpdate();
+        }
     }
 
     // [nm, bearing deg true] from (lat1, lon1) to (lat2, lon2)
@@ -744,6 +754,10 @@ class AnfView extends WatchUi.View {
         WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
     }
 
+    function releaseBase() as Void {
+        mBase = null;
+    }
+
     private function pushGarminMap() as Void {
         mBase = null;
         if (!(WatchUi has :MapView)) {
@@ -815,6 +829,9 @@ class AnfView extends WatchUi.View {
         if (kx == 0 || ky == 0) { return; }
         mPanLon += (-dx * gMapCos + dy * gMapSin) / kx;
         mPanLat += (dx * gMapSin + dy * gMapCos) / ky;
+        var vLat = mLat + mPanLat;
+        if (vLat > 85.0) { mPanLat = 85.0 - mLat; }
+        else if (vLat < -85.0) { mPanLat = -85.0 - mLat; }
         WatchUi.requestUpdate();
     }
 
@@ -1082,6 +1099,7 @@ class AnfView extends WatchUi.View {
         var viewLat = mLat + mPanLat;
         var viewLon = mLon + mPanLon;
         var cosLat = Math.cos(Math.toRadians(viewLat));
+        if (cosLat < 0.1) { cosLat = 0.1; }
         var kx = cosLat * 60.0 * s;
         var ky = 60.0 * s;
         mProj = [cx, cy, kx, ky];

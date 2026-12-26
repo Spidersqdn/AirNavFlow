@@ -251,14 +251,24 @@ class AnfTrack {
             if (mSession != null && mSession.isRecording()) { mSession.stop(); }
             mMsg = "PAUSED";
         } else {
-            mOn = true;
-            mT0 = System.getTimer();
-            mPrev = null;
-            if (mSession == null) {
-                mSession = ActivityRecording.createSession({ :name => "AirNavFlow", :sport => Activity.SPORT_GENERIC });
+            try {
+                if (mSession == null) {
+                    var sport = (Activity has :SPORT_GENERIC) ? Activity.SPORT_GENERIC : ActivityRecording.SPORT_GENERIC;
+                    mSession = ActivityRecording.createSession({ :name => "AirNavFlow", :sport => sport });
+                }
+                if (mSession != null && mSession.start()) {
+                    mOn = true;
+                    mT0 = System.getTimer();
+                    mPrev = null;
+                    mMsg = "REC";
+                } else {
+                    mMsg = "REC ERR";
+                }
+            } catch (ex) {
+                mSession = null;
+                mOn = false;
+                mMsg = "REC ERR";
             }
-            mSession.start();
-            mMsg = "REC";
         }
     }
 
@@ -395,6 +405,8 @@ class AnfTrack {
     // flown track on MAP (same flat projection as airspace)
     function drawPath(dc, cx, cy, kx, ky, lat0, lon0) {
         if (!mRoute || mPath.size() < 2) { return; }
+        var sw = dc.getWidth();
+        var sh = dc.getHeight();
         dc.setColor(nc(Graphics.COLOR_GREEN), Graphics.COLOR_TRANSPARENT);   // flown path (SPD 14 DEC: green)
         dc.setPenWidth(5);
         var p = mPath[0];
@@ -408,7 +420,10 @@ class AnfTrack {
             var nextNorth = (p[0] - lat0) * ky;
             var qx = cx + mapRight(nextEast, nextNorth);
             var qy = cy - mapUp(nextEast, nextNorth);
-            dc.drawLine(px, py, qx, qy);
+            if (!((px < -10 && qx < -10) || (px > sw + 10 && qx > sw + 10) ||
+                  (py < -10 && qy < -10) || (py > sh + 10 && qy > sh + 10))) {
+                dc.drawLine(px, py, qx, qy);
+            }
             px = qx;
             py = qy;
         }

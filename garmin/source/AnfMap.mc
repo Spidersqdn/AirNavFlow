@@ -200,10 +200,11 @@ class AnfGarminMapDelegate extends WatchUi.BehaviorDelegate {
 
 // Compute the geographic center [lat, lon] of an airspace zone (Circle, Sector, or Polygon).
 function anfAirspaceCenter(shape as String, d as Array<Numeric>) as Array<Float> {
+    if (d.size() < 2) { return [0.0, 0.0]; }
     if (shape.equals("C")) {
         return [d[0].toFloat(), d[1].toFloat()];
     }
-    if (shape.equals("S")) {
+    if (shape.equals("S") && d.size() >= 5) {
         var b1 = d[3].toFloat();
         var b2 = d[4].toFloat();
         if (b2 <= b1) { b2 += 360.0; }
@@ -214,7 +215,7 @@ function anfAirspaceCenter(shape as String, d as Array<Numeric>) as Array<Float>
         return [(d[0] + halfR * Math.cos(mid)).toFloat(), (d[1] + halfR * Math.sin(mid) / k).toFloat()];
     }
     var n = d.size() / 2;
-    if (n <= 0) { return [d[0].toFloat(), d[1].toFloat()]; }
+    if (n <= 0) { return [0.0, 0.0]; }
     var sumLat = 0.0;
     var sumLon = 0.0;
     for (var i = 0; i + 1 < d.size(); i += 2) {

@@ -321,8 +321,14 @@ class AnfApp extends Application.AppBase {
 }
 
 // A page switch installs a new delegate before the same gesture can finish.
-var anfDragMs = -1000;
-var anfSwipeMs = -1000;
+var anfDragMs = null;
+var anfSwipeMs = null;
+
+function anfRecentMs(now as Number or Null, since as Number or Null, limit as Number) as Boolean {
+    if (now == null || since == null) { return false; }
+    var elapsed = now - since;
+    return elapsed >= 0 && elapsed < limit;
+}
 
 class AnfDelegate extends WatchUi.BehaviorDelegate {
     var mV;
@@ -424,7 +430,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
                 var dy = c[1] - mDragY;
                 mDragX = null;
                 mDragY = null;
-                if (anfDragMs - anfSwipeMs < 550) { return true; }
+                if (anfRecentMs(anfDragMs, anfSwipeMs, 550)) { return true; }
                 var threshold = System.getDeviceSettings().screenWidth / 3;
                 if (dx.abs() >= threshold && dx.abs() * 2 >= dy.abs() * 3) {
                     anfSwipeMs = anfDragMs;
@@ -457,7 +463,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         var now = System.getTimer();
         mBackPressed = false;
         // A short or diagonal drag must not be accepted again as a native swipe.
-        if (now - anfDragMs < 400 || now - anfSwipeMs < 550) { return true; }
+        if (anfRecentMs(now, anfDragMs, 400) || anfRecentMs(now, anfSwipeMs, 550)) { return true; }
         anfSwipeMs = now;
         if (mV.isTopoPanning()) { return true; }
         var dir = evt.getDirection();
@@ -500,22 +506,21 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             return true;
         }
         if (!BM_ON && mV.mIqMap != null) {
-            if (mMapBackMs != null && now - mMapBackMs >= 0 && now - mMapBackMs < 120) { return true; }
+            if (anfRecentMs(now, mMapBackMs, 120)) { return true; }
             if (!mV.mIqMap.endBrowse()) { mV.closeIqMap(false); }
             mBackPressed = false;
             mMapBackMs = now;
             return true;
         }
         if (mV.mNativeBackMs != null) {
-            var elapsed = now - mV.mNativeBackMs;
-            if (!mBackPressed && elapsed >= 0 && elapsed < 200) { return true; }
+            if (!mBackPressed && anfRecentMs(now, mV.mNativeBackMs, 200)) { return true; }
             mV.mNativeBackMs = null;
         }
         // Ignore a second callback from the same press, even after leaving PAN.
-        if (mMapBackMs != null && now - mMapBackMs >= 0 && now - mMapBackMs < 120) { return true; }
+        if (anfRecentMs(now, mMapBackMs, 120)) { return true; }
         var pan = mV.isTopoPanning();
         // Swipes can be followed by a synthetic BACK when returning to MAP.
-        if (!pan && !mBackPressed && (now - anfDragMs < 550 || now - anfSwipeMs < 550)) { return true; }
+        if (!pan && !mBackPressed && (anfRecentMs(now, anfDragMs, 550) || anfRecentMs(now, anfSwipeMs, 550))) { return true; }
         mMapBackMs = now;
         mBackPressed = false;
         if (!pan) { return handleBack(); }
@@ -528,7 +533,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
     function onBack() as Boolean {
         if (takeMapBack()) { return true; }
         var now = System.getTimer();
-        if (!mBackPressed && (now - anfDragMs < 550 || now - anfSwipeMs < 550)) { return true; }
+        if (!mBackPressed && (anfRecentMs(now, anfDragMs, 550) || anfRecentMs(now, anfSwipeMs, 550))) { return true; }
         if (mBackPressed) {
             mBackPressed = false;
             return handleBack();
@@ -594,7 +599,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
             mBackPressed = false;
             var now = System.getTimer();
             // Some devices generate ESC after a touch drag, without a button-down.
-            if (!physical && (now - anfDragMs < 550 || now - anfSwipeMs < 550)) { return true; }
+            if (!physical && (anfRecentMs(now, anfDragMs, 550) || anfRecentMs(now, anfSwipeMs, 550))) { return true; }
             return handleBack();
         }
         return false;
