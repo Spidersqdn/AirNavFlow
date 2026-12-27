@@ -92,7 +92,11 @@ class TestPythonScripts(unittest.TestCase):
                 self.assertIsInstance(elev, int)
                 self.assertIsInstance(info, list)
             for asp in payload["as"]:
+                self.assertIn(asp[0], ("P", "R", "D", "C", "T"))
                 self.assertIn(asp[3], ("C", "S", "P"))
+                if asp[3] == "P":
+                    self.assertLessEqual(len(asp[4]), 128)
+            self.assertGreaterEqual(sum(1 for asp in payload["as"] if asp[0] in ("C", "T")), 70)
             with open(th_dst, encoding="utf-8") as fh:
                 self.assertEqual(json.load(fh), payload)
             with open(idx_dst, encoding="utf-8") as fh:
@@ -106,7 +110,10 @@ class TestPythonScripts(unittest.TestCase):
             with open(sg_dst, encoding="utf-8") as fh:
                 sg = json.load(fh)
             self.assertEqual({a[0] for a in sg["ap"]}, {"WSSS", "WSSL"})
-            self.assertEqual(len(sg["as"]), 20)
+            sg_prd = [z for z in sg["as"] if z[0] in ("P", "R", "D")]
+            sg_ct = [z for z in sg["as"] if z[0] in ("C", "T")]
+            self.assertEqual(len(sg_prd), 20)
+            self.assertEqual(len(sg_ct), 7)
             self.assertTrue(sg['enr51RecordsComplete'])
             self.assertFalse(sg["airspaceComplete"])
             self.assertEqual(sg['omittedAirspace'], [])

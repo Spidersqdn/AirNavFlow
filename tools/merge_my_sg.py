@@ -41,6 +41,8 @@ def combine_zones(my, sg, watch=False):
     for zone in my:
         ident = key(zone)
         other = right.get(ident)
+        if watch and zone[0] in ("C", "T") and other is not None and other[0] in ("C", "T"):
+            continue
         if ident in MIRRORED and other is not None:
             if watch:
                 match = (zone[0] == other[0] and zone[3] == other[3] == "P"

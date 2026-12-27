@@ -51,11 +51,19 @@ class TestMergeMySg(unittest.TestCase):
                 ],
             },
         }
-        my_w = {"v": "2026-11-03", "ap": [], "as": []}
-        sg_w = {"v": "2026-12-10", "ap": [], "as": []}
-        db, _, _ = mod.merge(my_db, sg_db, my_w, sg_w)
+        my_w = {"v": "2026-11-03", "ap": [], "as": [
+            ["T", "WMKK-TMA1", "FL145", "P", [1.2, 103.8, 1.3, 103.9, 1.2, 104.0]],
+            ["C", "WSSS-CTR-N", "2000 FT", "P", [1.2, 103.8, 1.3, 103.9, 1.2, 104.0]],
+        ]}
+        sg_w = {"v": "2026-12-10", "ap": [], "as": [
+            ["C", "WSSS-CTR-N", "2500 FT", "P", [1.2, 103.8, 1.3, 103.9, 1.2, 104.0]],
+            ["T", "WIDN-TMA", "FL145", "P", [1.2, 103.8, 1.3, 103.9, 1.2, 104.0]],
+        ]}
+        db, watch, _ = mod.merge(my_db, sg_db, my_w, sg_w)
         ids = [z["id"] for z in db["airspace"]["ctrTma"]]
         self.assertEqual(ids, ["WMKK-TMA1", "WSSS-CTR-N", "WIDN-TMA"])
         changi = next(z for z in db["airspace"]["ctrTma"] if z["id"] == "WSSS-CTR-N")
         self.assertEqual(changi["name"], "CHANGI CTR (NORTH)")
+        self.assertEqual([z[1] for z in watch["as"]], ["WMKK-TMA1", "WSSS-CTR-N", "WIDN-TMA"])
+        self.assertEqual(next(z for z in watch["as"] if z[1] == "WSSS-CTR-N")[2], "2500 FT")
 
