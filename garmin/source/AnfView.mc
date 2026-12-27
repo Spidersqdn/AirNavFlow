@@ -1169,7 +1169,8 @@ class AnfView extends WatchUi.View {
         var kx = cosLat * 60.0 * s;
         var ky = 60.0 * s;
         mProj = [cx, cy, kx, ky];
-        if (BM_ON && mBase == null) { mBase = new AnfBase(); }
+        var skipBase = mTopoDragging || (mUsbSync != null && mUsbSync.isBusy());
+        if (BM_ON && !skipBase && mBase == null) { mBase = new AnfBase(); }
         var screenCy = h / 2;
         var centerLat = viewLat + (cy - screenCy) * gMapCos / ky;
         var centerLon = viewLon + (cy - screenCy) * gMapSin / kx;
@@ -1180,7 +1181,7 @@ class AnfView extends WatchUi.View {
         var shipY = cy - (shipEast * gMapSin + shipNorth * gMapCos);
 
         if (!mTopoDragging) {
-            if (BM_ON) { mBase.drawCover(dc, cx, screenCy, kx, ky, centerLat, centerLon, rng); }
+            if (BM_ON && !skipBase && mBase != null) { mBase.drawCover(dc, cx, screenCy, kx, ky, centerLat, centerLon, rng); }
             if (gPaper) {
                 drawAirspaceFills(dc, cx, cy, s, kx, ky, rng, viewLat, viewLon);
             }
@@ -1191,7 +1192,7 @@ class AnfView extends WatchUi.View {
         dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
         dc.drawText(shipX + rad / 2 + 2, shipY, Graphics.FONT_XTINY, (rng / 2.0).format("%.1f"), Graphics.TEXT_JUSTIFY_LEFT);
 
-        if (BM_ON && !mTopoDragging) {
+        if (BM_ON && !skipBase && mBase != null) {
             mBase.draw(dc, cx, screenCy, kx, ky, centerLat, centerLon, rng);
         }
         drawAirspace(dc, cx, cy, s, kx, ky, rng, viewLat, viewLon);
