@@ -1183,7 +1183,7 @@ class AnfView extends WatchUi.View {
         mProj = [cx, cy, kx, ky];
         var skipBase = mTopoDragging || (mUsbSync != null && mUsbSync.isBusy());
         if (BM_ON && !skipBase && mBase == null) { mBase = new AnfBase(); }
-        if (BM_ON && !skipBase && mBase != null) { mBase.beginFrame(); }
+        if (BM_ON && !skipBase && mBase != null) { mBase.beginFrame(mTopoPanMode ? 220 : 320); }
         var screenCy = h / 2;
         var centerLat = viewLat + (cy - screenCy) * gMapCos / ky;
         var centerLon = viewLon + (cy - screenCy) * gMapSin / kx;
