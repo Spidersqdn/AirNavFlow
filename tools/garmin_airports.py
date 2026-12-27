@@ -110,6 +110,35 @@ def convert_ctr_tma(items, max_pts=24):
     return out
 
 
+GARMIN_MAX_PACK_BYTES = 28000
+
+
+def compact_watch_pack(payload, ct_pts=10, prd_pts=14, dec=3, clear_limits=True):
+    """Shrink watch JSON below Garmin Connect IQ -402 NETWORK_RESPONSE_TOO_LARGE limit."""
+    for ap in payload.get("ap") or []:
+        ap[2] = round(float(ap[2]), 4)
+        ap[3] = round(float(ap[3]), 4)
+    for z in payload.get("as") or []:
+        if clear_limits:
+            z[2] = ""
+        d = z[4]
+        if z[3] == "P":
+            pts = [[float(d[i]), float(d[i + 1])] for i in range(0, len(d), 2)]
+            simp = simplify_ring(pts, max_pts=ct_pts if z[0] in ("C", "T") else prd_pts)
+            z[4] = [round(v, dec) for p in simp for v in p]
+        elif z[3] == "C":
+            z[4] = [round(float(d[0]), dec), round(float(d[1]), dec), round(float(d[2]), 1)]
+        elif z[3] == "S":
+            z[4] = [
+                round(float(d[0]), dec),
+                round(float(d[1]), dec),
+                round(float(d[2]), 1),
+                round(float(d[3]), 1),
+                round(float(d[4]), 1),
+            ]
+    return payload
+
+
 def rows(name):
     out = []
     with open(os.path.join(root, "data", name), encoding="utf-8") as fh:
@@ -158,8 +187,11 @@ for a in aps:
     out.append([icao, a[2], round(float(a[4]), 5), round(float(a[5]), 5), int(a[6] or 0), info.get(icao, [])])
 
 today = datetime.date.today().isoformat()
-th_payload = {"v": today, "ap": out, "as": asp}
+th_payload = compact_watch_pack({"v": today, "ap": out, "as": asp})
 th_json = json.dumps(th_payload, ensure_ascii=False, separators=(",", ":"))
+assert len(th_json.encode("utf-8")) <= GARMIN_MAX_PACK_BYTES, (
+    f"TH.json too large for Garmin sync: {len(th_json.encode('utf-8'))} bytes"
+)
 
 dst = Path(root, "data", "garmin-airports.json")
 dst.write_text(th_json, encoding="utf-8")
@@ -226,7 +258,12 @@ for z in mm["as"]:
 # Existing Garmin builds use v to detect stale data. Use the actual ENR source
 # date, not the future candidate effective date or the review/build date.
 mm["v"] = mm["sourcePageDate"]
-(garmin_dir / "MM.json").write_text(json.dumps(mm, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+compact_watch_pack(mm)
+mm_json = json.dumps(mm, ensure_ascii=False, separators=(",", ":"))
+assert len(mm_json.encode("utf-8")) <= GARMIN_MAX_PACK_BYTES, (
+    f"MM.json too large for Garmin sync: {len(mm_json.encode('utf-8'))} bytes"
+)
+(garmin_dir / "MM.json").write_text(mm_json, encoding="utf-8")
 packs.append({"code": "MM", "name": "Myanmar REVIEW", "url": f"{ANF_BASE}/MM.json",
               "lat": 21.0, "lon": 96.0, "notForNavigation": True,
               "lastReviewedAt": mm["lastReviewedAt"], "sourcePageDate": mm["sourcePageDate"]})

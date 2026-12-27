@@ -32,6 +32,10 @@ class AnfUsbSync {
         return s instanceof String ? s.toUpper() : "";
     }
 
+    function isBusy() as Boolean {
+        return mBusy;
+    }
+
     function code(i) as String {
         return mSlots[i] == null ? "" : mSlots[i][1];
     }

@@ -100,6 +100,74 @@ def merge(my, sg, my_watch, sg_watch):
     return db, watch, removed
 
 
+GARMIN_MAX_PACK_BYTES = 28000
+
+
+def _perp_dist(pt, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    if dx == 0.0 and dy == 0.0:
+        return ((pt[0] - a[0]) ** 2 + (pt[1] - a[1]) ** 2) ** 0.5
+    t = max(0.0, min(1.0, ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dy) / (dx * dx + dy * dy)))
+    return ((pt[0] - (a[0] + t * dx)) ** 2 + (pt[1] - (a[1] + t * dy)) ** 2) ** 0.5
+
+
+def _rdp(pts, eps):
+    if len(pts) <= 2:
+        return pts
+    max_d, idx = -1.0, 0
+    for i in range(1, len(pts) - 1):
+        d = _perp_dist(pts[i], pts[0], pts[-1])
+        if d > max_d:
+            max_d, idx = d, i
+    if max_d > eps:
+        return _rdp(pts[: idx + 1], eps)[:-1] + _rdp(pts[idx:], eps)
+    return [pts[0], pts[-1]]
+
+
+def _simplify_ring(pts, max_pts):
+    ring = list(pts)
+    if len(ring) > 1 and ring[0] == ring[-1]:
+        ring.pop()
+    if len(ring) <= max_pts:
+        return ring
+    eps = 0.002
+    while eps <= 0.25:
+        simp = _rdp(ring + [ring[0]], eps)
+        if len(simp) > 1 and simp[0] == simp[-1]:
+            simp.pop()
+        if 3 <= len(simp) <= max_pts:
+            return simp
+        eps *= 1.5
+    step = len(ring) / float(max_pts)
+    return [ring[int(i * step)] for i in range(max_pts)]
+
+
+def compact_watch_payload(payload, ct_pts=10, prd_pts=14, dec=3):
+    """Shrink watch JSON below Garmin Connect IQ -402 NETWORK_RESPONSE_TOO_LARGE limit."""
+    out = json.loads(json.dumps(payload))
+    for ap in out.get("ap") or []:
+        ap[2] = round(float(ap[2]), 4)
+        ap[3] = round(float(ap[3]), 4)
+    for z in out.get("as") or []:
+        z[2] = ""
+        d = z[4]
+        if z[3] == "P":
+            pts = [[float(d[i]), float(d[i + 1])] for i in range(0, len(d), 2)]
+            simp = _simplify_ring(pts, ct_pts if z[0] in ("C", "T") else prd_pts)
+            z[4] = [round(v, dec) for p in simp for v in p]
+        elif z[3] == "C":
+            z[4] = [round(float(d[0]), dec), round(float(d[1]), dec), round(float(d[2]), 1)]
+        elif z[3] == "S":
+            z[4] = [
+                round(float(d[0]), dec),
+                round(float(d[1]), dec),
+                round(float(d[2]), 1),
+                round(float(d[3]), 1),
+                round(float(d[4]), 1),
+            ]
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("my_db", type=Path)
@@ -108,6 +176,9 @@ def main():
     sg = read(ROOT / "data/packs/SG/database.review.json")
     sg_watch = read(ROOT / "data/garmin/SG.json")
     db, watch, removed = merge(read(args.my_db), sg, read(args.my_watch), sg_watch)
+    watch = compact_watch_payload(watch)
+    ms_size = len(json.dumps(watch, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    assert ms_size <= GARMIN_MAX_PACK_BYTES, f"MS.json too large for Garmin sync: {ms_size} bytes"
     write(ROOT / "data/packs/MS/database.review.json", db)
     write(ROOT / "data/garmin/MS.json", watch)
     index_path = ROOT / "data/garmin/index.json"
@@ -117,7 +188,7 @@ def main():
                            "url": "https://spidersqdn.github.io/AirNavFlow/data/garmin/MS.json",
                            "lat": 3.14, "lon": 101.69})
     write(index_path, index)
-    print(f"MS: {len(watch['ap'])} AP, {len(watch['as'])} AS; removed: {sorted(removed)}")
+    print(f"MS: {len(watch['ap'])} AP, {len(watch['as'])} AS, {ms_size} bytes; removed: {sorted(removed)}")
 
 
 if __name__ == "__main__":

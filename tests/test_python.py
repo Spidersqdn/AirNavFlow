@@ -97,6 +97,9 @@ class TestPythonScripts(unittest.TestCase):
                 if asp[3] == "P":
                     self.assertLessEqual(len(asp[4]), 128)
             self.assertGreaterEqual(sum(1 for asp in payload["as"] if asp[0] in ("C", "T")), 70)
+            self.assertLessEqual(os.path.getsize(th_dst), 28000)
+            mm_dst = os.path.join(gdir, "MM.json")
+            self.assertLessEqual(os.path.getsize(mm_dst), 28000)
             with open(th_dst, encoding="utf-8") as fh:
                 self.assertEqual(json.load(fh), payload)
             with open(idx_dst, encoding="utf-8") as fh:
@@ -133,7 +136,7 @@ class TestPythonScripts(unittest.TestCase):
         finally:
             if not existed and os.path.exists(dst):
                 os.remove(dst)
-            for f in (th_dst, idx_dst, sg_dst):
+            for f in (th_dst, idx_dst, sg_dst, mm_dst):
                 if not gdir_existed and os.path.exists(f):
                     os.remove(f)
             if not gdir_existed and os.path.isdir(gdir):
