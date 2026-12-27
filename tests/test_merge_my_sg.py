@@ -24,3 +24,38 @@ class TestMergeMySg(unittest.TestCase):
         a = ["D", "WSD11", "FL 550 / SEA", "P", [1.1, 103.1, 1.2, 103.2, 1.3, 103.1]]
         b = ["D", "WSD11", "FL550 / WATER", "P", [1.20004, 103.2, 1.3, 103.1, 1.1, 103.1]]
         self.assertEqual(mod.combine_zones([a], [b], True), ([b], {"WSD11"}))
+
+    def test_merge_preserves_and_deduplicates_ctr_tma(self):
+        pts = [[1.2, 103.8], [1.3, 103.9], [1.2, 104.0]]
+        my_db = {
+            "effectiveDate": "2026-11-03",
+            "provinces": {"type": "FeatureCollection", "features": []},
+            "airports": {"airports": [["WMKK", "", "KLIA", "", 2.74, 101.7, 70, ""]]},
+            "airspace": {
+                "airspace": [],
+                "ctrTma": [
+                    {"id": "WMKK-TMA1", "kind": "TMA", "shape": "polygon", "points": pts},
+                    {"id": "WSSS-CTR-N", "kind": "CTR", "shape": "polygon", "points": pts},
+                ],
+            },
+        }
+        sg_db = {
+            "effectiveDate": "2026-12-10",
+            "provinces": {"type": "FeatureCollection", "features": []},
+            "airports": {"airports": [["WSSS", "", "Changi", "", 1.36, 103.99, 22, ""]]},
+            "airspace": {
+                "airspace": [],
+                "ctrTma": [
+                    {"id": "WSSS-CTR-N", "kind": "CTR", "shape": "polygon", "points": pts, "name": "CHANGI CTR (NORTH)"},
+                    {"id": "WIDN-TMA", "kind": "TMA", "shape": "polygon", "points": pts},
+                ],
+            },
+        }
+        my_w = {"v": "2026-11-03", "ap": [], "as": []}
+        sg_w = {"v": "2026-12-10", "ap": [], "as": []}
+        db, _, _ = mod.merge(my_db, sg_db, my_w, sg_w)
+        ids = [z["id"] for z in db["airspace"]["ctrTma"]]
+        self.assertEqual(ids, ["WMKK-TMA1", "WSSS-CTR-N", "WIDN-TMA"])
+        changi = next(z for z in db["airspace"]["ctrTma"] if z["id"] == "WSSS-CTR-N")
+        self.assertEqual(changi["name"], "CHANGI CTR (NORTH)")
+
