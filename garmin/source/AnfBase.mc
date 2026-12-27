@@ -4,6 +4,7 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.System;
 import Toybox.WatchUi;
 
 class AnfBase {
@@ -23,6 +24,10 @@ class AnfBase {
     private const MAX_CE_OPS = 1200;
     private const MAX_BM_OPS = 2200;
     private const MAX_LC_OPS = 1350;   // <= 450 fills per frame (worst case found: 430 at 20 NM)
+    // Minimum free heap required before WatchUi.loadResource (OOM is fatal and cannot be caught).
+    private const MIN_FREE_BM = 55000;
+    private const MIN_FREE_LC = 65000;
+    private const MIN_FREE_CE = 95000;
 
     function initialize() {
         mIds = bmIds();
@@ -32,6 +37,27 @@ class AnfBase {
 
     function beginFrame() as Void {
         mLoads = 0;
+    }
+
+    // Evict cached layers in priority order (landcover -> contours -> basemap) before loadResource().
+    private function ensureFreeMem(need as Number, kind as Number) as Boolean {
+        var free = System.getSystemStats().freeMemory;
+        if (free >= need) { return true; }
+        if (mLCells.size() > 0) {
+            mLCells = {};
+            free = System.getSystemStats().freeMemory;
+            if (free >= need) { return true; }
+        }
+        if (kind != 2 && mECells.size() > 0) {
+            mECells = {};
+            free = System.getSystemStats().freeMemory;
+            if (free >= need) { return true; }
+        }
+        if (kind == 0 && mCells.size() > 0) {
+            mCells = {};
+            free = System.getSystemStats().freeMemory;
+        }
+        return free >= need;
     }
 
     private function lcell(key as Number, lv as Number) {
@@ -44,6 +70,7 @@ class AnfBase {
             return false;
         }
         if (mLoads >= MAX_LOADS) { return false; }
+        if (!ensureFreeMem(MIN_FREE_LC, 2)) { return false; }
         mLoads += 1;
         try {
             c = WatchUi.loadResource(id);
@@ -127,7 +154,11 @@ class AnfBase {
                 var na = a.size();
                 for (var i = 0; i + 2 < na; i += 3) {
                     var r = a[i];
-                    if (r < rLo) { continue; }
+                    if (r < rLo) {
+                        mOps += 1;
+                        if (mOps >= MAX_LC_OPS) { break; }
+                        continue;
+                    }
                     if (r > rHi) { break; }                    // runs are sorted by row
                     var la0 = laCell + r * step;
                     var la1 = la0 + step;
@@ -157,6 +188,7 @@ class AnfBase {
             return false;
         }
         if (mLoads >= MAX_LOADS) { return false; }
+        if (!ensureFreeMem(MIN_FREE_CE, 1)) { return false; }
         mLoads += 1;
         try {
             c = WatchUi.loadResource(id);
@@ -177,6 +209,7 @@ class AnfBase {
             return false;
         }
         if (mLoads >= MAX_LOADS) { return false; }
+        if (!ensureFreeMem(MIN_FREE_BM, 0)) { return false; }
         mLoads += 1;
         try {
             c = WatchUi.loadResource(id);
@@ -247,7 +280,7 @@ class AnfBase {
                 if (mOps >= MAX_CE_OPS) { break; }
                 var ln = lines[i] as Array<Number>;
                 var lvl = ln[0];
-                if (rng > 20 && lvl % 10 != 0) { continue; }
+                if (rng > 20 && lvl % 10 != 0) { mOps += 1; continue; }
                 var nPts = ln.size();
                 if (nPts < 5) { continue; }
                 var colored = false;

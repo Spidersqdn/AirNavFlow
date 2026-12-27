@@ -588,8 +588,8 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
         // Ignore a second callback from the same press, even after leaving PAN.
         if (anfRecentMs(now, mMapBackMs, 120)) { return true; }
         var pan = mV.isTopoPanning();
-        // Swipes can be followed by a synthetic BACK when returning to MAP.
-        if (!pan && !mBackPressed && (anfRecentMs(now, anfDragMs, 550) || anfRecentMs(now, anfSwipeMs, 550))) { return true; }
+        // Swipes/drags (especially left-to-right) can emit a synthetic BACK without a physical key press.
+        if (!mBackPressed && (anfRecentMs(now, anfDragMs, 550) || anfRecentMs(now, anfSwipeMs, 550))) { return true; }
         mMapBackMs = now;
         mBackPressed = false;
         if (!pan) { return handleBack(); }
