@@ -1622,3 +1622,50 @@ test('fetchNearestWx stops after the first batch that returns valid WX instead o
   assert.equal(hit.icao, 'VTBD');
   assert.deepEqual(queried, ['VTBD', 'VTBS']); // only first batch of 2 queried, VTCC/VTBU skipped
 });
+
+test('Thailand CTR•TMA layer data validates and draws blue TMA solid below CTR dashed', () => {
+  const thAirspace = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/packs/TH/airspace.json'), 'utf8'));
+  assert.ok(Array.isArray(thAirspace.ctrTma) && thAirspace.ctrTma.length >= 70);
+  const ctrs = thAirspace.ctrTma.filter(a => a.kind === 'CTR');
+  const tmas = thAirspace.ctrTma.filter(a => a.kind === 'TMA');
+  assert.ok(ctrs.length >= 35 && tmas.length >= 30);
+
+  const drawn = [];
+  const makeStub = (shape, geom, opts) => ({
+    shape, geom, opts, popup: '',
+    bindPopup(html) { this.popup = html; return this; },
+    addTo(target) { drawn.push({ shape, opts, popup: this.popup, target }); return this; },
+  });
+  const ctx = {
+    Array, Number, Math, Object, Error,
+    L: {
+      circle: (c, o) => makeStub('circle', c, o),
+      polygon: (p, o) => makeStub('polygon', p, o),
+    },
+    ctrTmaLayer: { name: 'ctrTmaLayer' },
+    esc: s => String(s ?? ''),
+  };
+  vm.runInNewContext(
+    extractFunction(APP_JS, 'validatePackData') + '\n' + extractFunction(APP_JS, 'drawCtrTma'),
+    ctx
+  );
+
+  // Valid Thailand pack + backward-compatible pack without ctrTma
+  assert.equal(ctx.validatePackData('airspace', thAirspace), thAirspace);
+  assert.ok(ctx.validatePackData('airspace', { airspace: [] }));
+  assert.throws(() => ctx.validatePackData('airspace', {
+    airspace: [],
+    ctrTma: [{ id: 'BAD', kind: 'ATZ', shape: 'circle', lat: 13.9, lng: 100.6, radiusNM: 5 }],
+  }));
+
+  // Draw order: TMAs first (solid blue), then CTRs (dashed blue)
+  ctx.drawCtrTma([ctrs[0], tmas[0]]);
+  assert.equal(drawn.length, 2);
+  assert.equal(drawn[0].opts.color, '#38bdf8');
+  assert.equal(drawn[0].opts.dashArray, null);
+  assert.equal(drawn[1].opts.color, '#38bdf8');
+  assert.equal(drawn[1].opts.dashArray, '7 5');
+  assert.ok(drawn[1].popup.includes(ctrs[0].name));
+  assert.match(APP_JS, /color:#38bdf8;font-weight:600">CTR•TMA<\/span>':ctrTmaLayer/);
+});
+

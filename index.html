@@ -2712,6 +2712,7 @@ var aptLayer=L.layerGroup().addTo(map);
 var prohibLayer=L.layerGroup();
 var restrictLayer=L.layerGroup();
 var dangerLayer=L.layerGroup();
+var ctrTmaLayer=L.layerGroup();
 var notamLayer=L.layerGroup(), notamRouteLayer=L.layerGroup();
 var lightRptLayer=L.layerGroup();
 var heliRptLayer=L.layerGroup();
@@ -3288,6 +3289,35 @@ records.forEach(function(a){
    .bindPopup('<div class="airspace-popup"><h4 style="color:#b388ff"><b>'+esc(a.id)+'</b> '+esc(a.name)+'</h4><div><b>Vertical:</b> '+esc(a.limits)+'<br><b>Activity:</b> '+esc(a.activity)+'</div><pre>'+esc(a.note)+'</pre></div>')
    .addTo(traLayer);
 });
+}
+/* Airport Control Zones (CTR) & Terminal Control Areas (TMA) — ENROUTE / WAC / AIP ENR 2.1 */
+function drawCtrTma(records){
+  var ordered=(records||[]).slice().sort(function(a,b){return (a.kind==='CTR'?1:0)-(b.kind==='CTR'?1:0);});
+  ordered.forEach(function(a){
+    var isCtr=a.kind==='CTR';
+    var opts={
+      color:'#38bdf8',
+      weight:isCtr?2.2:1.8,
+      dashArray:isCtr?'7 5':null,
+      fillColor:'#38bdf8',
+      fillOpacity:isCtr?.14:.07
+    };
+    var layer=null;
+    if(a.shape==='circle') layer=L.circle([a.lat,a.lng],Object.assign({},opts,{radius:a.radiusNM*1852}));
+    else if(a.shape==='polygon') layer=L.polygon(a.points,opts);
+    if(!layer)return;
+    layer.bindPopup(
+      '<div class="airspace-popup">'+
+      '<h4 style="color:#0284c7"><b>'+esc(a.name||a.id)+'</b>'+(a.class?' <span style="font-weight:400;opacity:.85">(Class '+esc(a.class)+')</span>':'')+'</h4>'+
+      '<div><b>Type:</b> '+esc(a.kind||'CTR/TMA')+' · <b>Vertical:</b> '+esc(a.limits||'-')+
+      (a.unit?'<br><b>Unit:</b> '+esc(a.unit):'')+
+      (a.freq?'<br><b>Freq:</b> '+esc(a.freq):'')+
+      (a.hours?'<br><b>Hours:</b> '+esc(a.hours):'')+
+      '</div>'+
+      (a.desc?'<pre>'+esc(a.desc)+'</pre>':'')+
+      '</div>'
+    ).addTo(ctrTmaLayer);
+  });
 }
 
 var NOTAM_DB=[], notamUid=0;
@@ -4382,6 +4412,7 @@ var layerCtl=L.control.layers(
    'สนามบิน':aptLayer,
    'VFR BKK <span style="color:#72e4f5;font-weight:600">A/C</span> &amp; <span style="color:#ffd36a;font-weight:600">Helicopter</span> Wpt':vfrRptGroup,
    '<span style="color:#ff1a1a;font-weight:600">VTP</span> · <span style="color:#ff944d;font-weight:600">VTR</span> · <span style="color:#ffcc00;font-weight:600">VTD</span> · <span style="color:#b388ff;font-weight:600">VTTRA</span>':airspaceGroup,
+   '<span style="color:#38bdf8;font-weight:600">CTR•TMA</span>':ctrTmaLayer,
    '<span style="color:#ff6b6b;font-weight:600">Imported NOTAM</span>':notamLayer
  }
 ).addTo(map);
@@ -12922,7 +12953,9 @@ function validatePackData(kind,data){
     if(!Array.isArray(data?.airspace)||!data.airspace.every(a=>area(a)&&['P','R','D'].includes(a.type)&&
       (a.shape==='polygon'?polygon(a):['circle','sector'].includes(a.shape)&&point(a.lat,a.lng)&&a.radiusNM>0&&Number.isFinite(a.radiusNM)&&
       (a.shape==='circle'||Number.isFinite(a.startBearing)&&Number.isFinite(a.endBearing))))||
-      (data.training!=null&&(!Array.isArray(data.training)||!data.training.every(a=>area(a)&&polygon(a)))))throw Error('ข้อมูล Airspace ไม่ถูกต้อง');
+      (data.training!=null&&(!Array.isArray(data.training)||!data.training.every(a=>area(a)&&polygon(a))))||
+      (data.ctrTma!=null&&(!Array.isArray(data.ctrTma)||!data.ctrTma.every(a=>area(a)&&['CTR','TMA'].includes(a.kind)&&
+      (a.shape==='polygon'?polygon(a):a.shape==='circle'&&point(a.lat,a.lng)&&a.radiusNM>0&&Number.isFinite(a.radiusNM))))))throw Error('ข้อมูล Airspace ไม่ถูกต้อง');
   }
   return data;
 }
@@ -12995,12 +13028,33 @@ async function countryDatabase(code){
   const saved=await storedPackResponse(code,'database').catch(()=>null);
   if(saved){
     const data=await saved.json();
+    if(code==='TH'&&data?.airspace&&!Array.isArray(data.airspace.ctrTma)){
+      try{
+        const fresh=await fetchPackData('airspace','TH');
+        if(Array.isArray(fresh?.ctrTma)){
+          data.airspace=fresh;
+          if('caches' in window){
+            const cache=await caches.open(COUNTRY_DATA_CACHE);
+            await cache.put(packDataUrl('TH','database'),new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}}));
+          }
+        }
+      }catch(e){}
+    }
     return DATABASE_PARTS.map(kind=>({status:'fulfilled',value:data[kind]}));
   }
   // Earlier app versions stored the three resources separately.
   return Promise.allSettled(DATABASE_PARTS.map(async kind=>{
     const cached=await storedPackResponse(code,kind).catch(()=>null);
-    if(cached)return validatePackData(kind,await cached.json());
+    if(cached){
+      const parsed=validatePackData(kind,await cached.json());
+      if(code==='TH'&&kind==='airspace'&&!Array.isArray(parsed.ctrTma)){
+        try{
+          const fresh=await fetchPackData('airspace','TH');
+          if(Array.isArray(fresh?.ctrTma))return fresh;
+        }catch(e){}
+      }
+      return parsed;
+    }
     return packHasOnlineDatabase(code)?fetchPackData(kind,code):kind==='provinces'&&packReferenceUrl(code)?loadPackReference(code):null;
   }));
 }
@@ -13334,7 +13388,7 @@ async function refreshCountryLayers(){
     const version=document.getElementById('activePackVersion');
     if(version)version.textContent='ANF-Singapore • ENR 5.1 '+(sgZones?.length||0)+'/20'+(sgZones?.some(a=>a.id==='WSR6'&&a.geometryApproximate===true)?' • WSR6 APPROX (DASHED)':' • UPDATE DATABASE')+' • ENROUTE PDF ONLY • VERIFY AIP / NOTAM';
   }
-  for(const group of [aptLayer,provLayer,prohibLayer,restrictLayer,dangerLayer,traLayer,lightRptLayer,heliRptLayer])group.clearLayers();
+  for(const group of [aptLayer,provLayer,prohibLayer,restrictLayer,dangerLayer,traLayer,ctrTmaLayer,lightRptLayer,heliRptLayer])group.clearLayers();
   visibleAirports.length=aptMarkers.length=0;
   APX={};AD_INFO={};RWY_INFO={};
   for(const [provinces,airports,zones] of packs){
@@ -13358,6 +13412,7 @@ async function refreshCountryLayers(){
         drawPackAirspace({...area,color:/^#[\da-f]{6}$/i.test(area.color)?area.color:defaults[area.type]});
       }
       drawTrainingAreas(zones.value.training||[]);
+      drawCtrTma(zones.value.ctrTma||[]);
     }
   }
   for(const list of refs)for(const a of list)drawCivilAirportReference(a);
