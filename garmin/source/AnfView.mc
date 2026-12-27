@@ -1183,7 +1183,7 @@ class AnfView extends WatchUi.View {
         mProj = [cx, cy, kx, ky];
         var skipBase = mTopoDragging || (mUsbSync != null && mUsbSync.isBusy());
         if (BM_ON && !skipBase && mBase == null) { mBase = new AnfBase(); }
-        if (BM_ON && !skipBase && mBase != null) { mBase.beginFrame(); }
+        if (BM_ON && !skipBase && mBase != null) { mBase.beginFrame(mTopoPanMode ? 220 : 320); }
         var screenCy = h / 2;
         var centerLat = viewLat + (cy - screenCy) * gMapCos / ky;
         var centerLon = viewLon + (cy - screenCy) * gMapSin / kx;
@@ -1199,11 +1199,13 @@ class AnfView extends WatchUi.View {
                 drawAirspaceFills(dc, cx, cy, s, kx, ky, rng, viewLat, viewLon);
             }
         }
-        dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawCircle(shipX, shipY, rad);
-        dc.drawCircle(shipX, shipY, rad / 2);
-        dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(shipX + rad / 2 + 2, shipY, Graphics.FONT_XTINY, (rng / 2.0).format("%.1f"), Graphics.TEXT_JUSTIFY_LEFT);
+        if (shipX > -rad - 10 && shipX < w + rad + 10 && shipY > -rad - 10 && shipY < h + rad + 10) {
+            dc.setColor(nc(Graphics.COLOR_DK_GRAY), Graphics.COLOR_TRANSPARENT);
+            dc.drawCircle(shipX, shipY, rad);
+            dc.drawCircle(shipX, shipY, rad / 2);
+            dc.setColor(nc(Graphics.COLOR_LT_GRAY), Graphics.COLOR_TRANSPARENT);
+            dc.drawText(shipX + rad / 2 + 2, shipY, Graphics.FONT_XTINY, (rng / 2.0).format("%.1f"), Graphics.TEXT_JUSTIFY_LEFT);
+        }
 
         if (BM_ON && !skipBase && mBase != null) {
             mBase.draw(dc, cx, screenCy, kx, ky, centerLat, centerLon, rng);
@@ -1405,7 +1407,8 @@ class AnfView extends WatchUi.View {
         var d = z[4];
         var shape = z[3];
         if (shape.equals("C")) {
-            dc.fillCircle(x, y, d[2] * s);
+            var rr = d[2] * s;
+            if (rr <= 600) { dc.fillCircle(x, y, rr); }
             return;
         }
         // Do not allocate a fill the renderer will discard. Outlines still draw.
@@ -1415,6 +1418,7 @@ class AnfView extends WatchUi.View {
             var sweep = d[4] - d[3];
             if (sweep <= 0) { sweep += 360; }
             var radius = d[2] * s;
+            if (radius > 600) { return; }
             points.add([x, y]);
             for (var i = 0; i <= 18; i++) {
                 var b = Math.toRadians(d[3] - mMapAngle + sweep * i / 18.0);
@@ -1448,15 +1452,18 @@ class AnfView extends WatchUi.View {
                 dc.setColor(nc(asColor(z[0])), Graphics.COLOR_TRANSPARENT);
                 dc.setPenWidth(z[0].equals("T") ? 1 : 2);
                 if (z[3].equals("C")) {
-                    dc.drawCircle(lx, ly, d[2] * s);
+                    var cr = d[2] * s;
+                    if (cr <= 600) { dc.drawCircle(lx, ly, cr); }
                 } else if (z[3].equals("S")) {
                     var rr = d[2] * s;
-                    // drawArc: degrees, 0 = east, counter-clockwise; bearings run clockwise from north
-                    dc.drawArc(lx, ly, rr, Graphics.ARC_CLOCKWISE, 90 - d[3] + mMapAngle, 90 - d[4] + mMapAngle);
-                    var b1 = Math.toRadians(d[3] - mMapAngle);
-                    var b2 = Math.toRadians(d[4] - mMapAngle);
-                    dc.drawLine(lx, ly, lx + rr * Math.sin(b1), ly - rr * Math.cos(b1));
-                    dc.drawLine(lx, ly, lx + rr * Math.sin(b2), ly - rr * Math.cos(b2));
+                    if (rr <= 600) {
+                        // drawArc: degrees, 0 = east, counter-clockwise; bearings run clockwise from north
+                        dc.drawArc(lx, ly, rr, Graphics.ARC_CLOCKWISE, 90 - d[3] + mMapAngle, 90 - d[4] + mMapAngle);
+                        var b1 = Math.toRadians(d[3] - mMapAngle);
+                        var b2 = Math.toRadians(d[4] - mMapAngle);
+                        dc.drawLine(lx, ly, lx + rr * Math.sin(b1), ly - rr * Math.cos(b1));
+                        dc.drawLine(lx, ly, lx + rr * Math.sin(b2), ly - rr * Math.cos(b2));
+                    }
                 } else {
                     var n = d.size() / 2;
                     var px = lx;

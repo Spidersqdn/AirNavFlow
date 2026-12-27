@@ -4,6 +4,7 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.System;
 import Toybox.WatchUi;
 
 class AnfBase {
@@ -18,11 +19,16 @@ class AnfBase {
     private var mQ as Array<Graphics.Point2D> = [[0.0, 0.0], [0.0, 0.0], [0.0, 0.0], [0.0, 0.0]] as Array<Graphics.Point2D>;
     private var mLoads = 0;     // cap new WatchUi.loadResource calls per frame
     private var mOps = 0;       // instruction-budget guard against VM watchdog
+    private var mDeadline = 0;  // wall-clock ms deadline per frame against VM watchdog
 
     private const MAX_LOADS = 1;
-    private const MAX_CE_OPS = 1200;
-    private const MAX_BM_OPS = 2200;
-    private const MAX_LC_OPS = 1350;   // <= 450 fills per frame (worst case found: 430 at 20 NM)
+    private const MAX_CE_OPS = 800;
+    private const MAX_BM_OPS = 1500;
+    private const MAX_LC_OPS = 900;    // <= 300 fills per frame
+    // Minimum free heap required before WatchUi.loadResource (OOM is fatal and cannot be caught).
+    private const MIN_FREE_BM = 55000;
+    private const MIN_FREE_LC = 65000;
+    private const MIN_FREE_CE = 95000;
 
     function initialize() {
         mIds = bmIds();
@@ -30,8 +36,34 @@ class AnfBase {
         mLIds = lcIds();
     }
 
-    function beginFrame() as Void {
+    function beginFrame(budgetMs as Number) as Void {
         mLoads = 0;
+        mDeadline = System.getTimer() + budgetMs;
+    }
+
+    private function overTime() as Boolean {
+        return System.getTimer() - mDeadline >= 0;
+    }
+
+    // Evict cached layers in priority order (landcover -> contours -> basemap) before loadResource().
+    private function ensureFreeMem(need as Number, kind as Number) as Boolean {
+        var free = System.getSystemStats().freeMemory;
+        if (free >= need) { return true; }
+        if (mLCells.size() > 0) {
+            mLCells = {};
+            free = System.getSystemStats().freeMemory;
+            if (free >= need) { return true; }
+        }
+        if (kind != 2 && mECells.size() > 0) {
+            mECells = {};
+            free = System.getSystemStats().freeMemory;
+            if (free >= need) { return true; }
+        }
+        if (kind == 0 && mCells.size() > 0) {
+            mCells = {};
+            free = System.getSystemStats().freeMemory;
+        }
+        return free >= need;
     }
 
     private function lcell(key as Number, lv as Number) {
@@ -43,7 +75,8 @@ class AnfBase {
             mLCells.put(key, false);
             return false;
         }
-        if (mLoads >= MAX_LOADS) { return false; }
+        if (mLoads >= MAX_LOADS || overTime()) { return false; }
+        if (!ensureFreeMem(MIN_FREE_LC, 2)) { return false; }
         mLoads += 1;
         try {
             c = WatchUi.loadResource(id);
@@ -112,7 +145,7 @@ class AnfBase {
                 dc.setColor(pass == 0 ? 0x005500 : 0x0055AA, Graphics.COLOR_TRANSPARENT);
             }
             for (var k = 0; k < 4; k++) {
-                if (mOps >= MAX_LC_OPS) { break; }
+                if (mOps >= MAX_LC_OPS || overTime()) { break; }
                 var laCell = (BM_LAT0 + rows[k] * LC_CELL) * 1000.0;
                 var loCell = (BM_LON0 + cols[k] * LC_CELL) * 1000.0;
                 if (laCell > maxLat || laCell + 1000.0 * LC_CELL < minLat) { continue; }
@@ -127,13 +160,21 @@ class AnfBase {
                 var na = a.size();
                 for (var i = 0; i + 2 < na; i += 3) {
                     var r = a[i];
-                    if (r < rLo) { continue; }
+                    if (r < rLo) {
+                        mOps += 1;
+                        if (mOps >= MAX_LC_OPS || ((mOps & 31) == 0 && overTime())) { break; }
+                        continue;
+                    }
                     if (r > rHi) { break; }                    // runs are sorted by row
                     var la0 = laCell + r * step;
                     var la1 = la0 + step;
                     var lo0 = loCell + a[i + 1] * step;
                     var lo1 = lo0 + a[i + 2] * step;
-                    if (lo1 < minLon || lo0 > maxLon) { mOps += 1; continue; }
+                    if (lo1 < minLon || lo0 > maxLon) {
+                        mOps += 1;
+                        if (mOps >= MAX_LC_OPS || ((mOps & 31) == 0 && overTime())) { break; }
+                        continue;
+                    }
                     var q = mQ;
                     var p0 = q[0]; var p1 = q[1]; var p2 = q[2]; var p3 = q[3];
                     p0[0] = ox + lo0 * ax + la0 * bx; p0[1] = oy + lo0 * ay + la0 * by;
@@ -142,7 +183,7 @@ class AnfBase {
                     p3[0] = ox + lo0 * ax + la1 * bx; p3[1] = oy + lo0 * ay + la1 * by;
                     dc.fillPolygon(q);
                     mOps += 3;
-                    if (mOps >= MAX_LC_OPS) { break; }
+                    if (mOps >= MAX_LC_OPS || ((mOps & 31) == 0 && overTime())) { break; }
                 }
             }
         }
@@ -156,7 +197,8 @@ class AnfBase {
             mECells.put(key, false);
             return false;
         }
-        if (mLoads >= MAX_LOADS) { return false; }
+        if (mLoads >= MAX_LOADS || overTime()) { return false; }
+        if (!ensureFreeMem(MIN_FREE_CE, 1)) { return false; }
         mLoads += 1;
         try {
             c = WatchUi.loadResource(id);
@@ -176,7 +218,8 @@ class AnfBase {
             mCells.put(key, false);
             return false;
         }
-        if (mLoads >= MAX_LOADS) { return false; }
+        if (mLoads >= MAX_LOADS || overTime()) { return false; }
+        if (!ensureFreeMem(MIN_FREE_BM, 0)) { return false; }
         mLoads += 1;
         try {
             c = WatchUi.loadResource(id);
@@ -235,7 +278,7 @@ class AnfBase {
         mOps = 0;
         var paperDay = gPaper && !gNight;
         for (var k = 0; k < 4; k++) {
-            if (mOps >= MAX_CE_OPS) { break; }
+            if (mOps >= MAX_CE_OPS || overTime()) { break; }
             var laCell = BM_LAT0 + rows[k] * CE_CELL;
             var loCell = BM_LON0 + cols[k] * CE_CELL;
             if (laCell > lat + half || laCell + CE_CELL < lat - half) { continue; }
@@ -244,10 +287,10 @@ class AnfBase {
             if (lines == false || lines == null) { continue; }
             var nLines = lines.size();
             for (var i = 0; i < nLines; i++) {
-                if (mOps >= MAX_CE_OPS) { break; }
+                if (mOps >= MAX_CE_OPS || overTime()) { break; }
                 var ln = lines[i] as Array<Number>;
                 var lvl = ln[0];
-                if (rng > 20 && lvl % 10 != 0) { continue; }
+                if (rng > 20 && lvl % 10 != 0) { mOps += 1; continue; }
                 var nPts = ln.size();
                 if (nPts < 5) { continue; }
                 var colored = false;
@@ -259,6 +302,7 @@ class AnfBase {
                     if ((la0 < minLat && la1 < minLat) || (la0 > maxLat && la1 > maxLat) ||
                         (lo0 < minLon && lo1 < minLon) || (lo0 > maxLon && lo1 > maxLon)) {
                         mOps += 1;
+                        if (mOps >= MAX_CE_OPS || ((mOps & 31) == 0 && overTime())) { break; }
                     } else {
                         if (!colored) {
                             if (paperDay) {
@@ -273,7 +317,7 @@ class AnfBase {
                         dc.drawLine(ox + lo0 * ax + la0 * bx, oy + lo0 * ay + la0 * by,
                                     ox + lo1 * ax + la1 * bx, oy + lo1 * ay + la1 * by);
                         mOps += 4;
-                        if (mOps >= MAX_CE_OPS) { break; }
+                        if (mOps >= MAX_CE_OPS || ((mOps & 31) == 0 && overTime())) { break; }
                     }
                     la0 = la1;
                     lo0 = lo1;
@@ -338,7 +382,7 @@ class AnfBase {
 
         mOps = 0;
         for (var i = 0; i < 4; i++) {
-            if (mOps >= MAX_BM_OPS) { break; }
+            if (mOps >= MAX_BM_OPS || overTime()) { break; }
             var la = BM_LAT0 + rows[i] * BM_CELL;
             var lo = BM_LON0 + cols[i] * BM_CELL;
             if (la > lat + half || la + BM_CELL < lat - half) { continue; }
@@ -384,14 +428,14 @@ class AnfBase {
         var bx = mVBx;
         var ay = mVAy;
         var by = mVBy;
-        if (mOps >= MAX_BM_OPS) { return; }
+        if (mOps >= MAX_BM_OPS || overTime()) { return; }
         var lines = d.get(key);
         if (lines == null) { return; }
         dc.setColor(gPaper && !gNight ? color : nc(color), Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(pen);
         var nLines = lines.size();
         for (var i = 0; i < nLines; i++) {
-            if (mOps >= MAX_BM_OPS) { break; }
+            if (mOps >= MAX_BM_OPS || overTime()) { break; }
             var ln = lines[i] as Array<Number>;
             var nPts = ln.size();
             if (nPts < 4) { continue; }
@@ -403,11 +447,12 @@ class AnfBase {
                 if ((la0 < minLat && la1 < minLat) || (la0 > maxLat && la1 > maxLat) ||
                     (lo0 < minLon && lo1 < minLon) || (lo0 > maxLon && lo1 > maxLon)) {
                     mOps += 1;
+                    if (mOps >= MAX_BM_OPS || ((mOps & 31) == 0 && overTime())) { break; }
                 } else {
                     dc.drawLine(ox + lo0 * ax + la0 * bx, oy + lo0 * ay + la0 * by,
                                 ox + lo1 * ax + la1 * bx, oy + lo1 * ay + la1 * by);
                     mOps += 4;
-                    if (mOps >= MAX_BM_OPS) { break; }
+                    if (mOps >= MAX_BM_OPS || ((mOps & 31) == 0 && overTime())) { break; }
                 }
                 la0 = la1;
                 lo0 = lo1;
@@ -418,6 +463,7 @@ class AnfBase {
 
     // towns: bigger range -> only bigger towns (Natural Earth scalerank)
     private function towns(dc, d as Dictionary, rng as Number) as Void {
+        if (overTime()) { return; }
         // view transform from members (fenix 5/6: at most 9 arguments per method)
         var minLat = mVMinLat;
         var maxLat = mVMaxLat;
