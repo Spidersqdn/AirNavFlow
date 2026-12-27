@@ -71,6 +71,15 @@ def merge(my, sg, my_watch, sg_watch):
     watch_dates = {"MY": my_watch["v"], "SG": sg_watch["v"]}
     source_airports = my["airports"]
     sg_airports = sg["airports"]
+    def merge_ctr_tma(a, b):
+        return list({z["id"]: z for z in (a or []) + (b or [])}.values())
+    ctr_tma = merge_ctr_tma(my["airspace"].get("ctrTma"), sg["airspace"].get("ctrTma"))
+    airspace_out = {
+        "airspace": zones,
+        "training": my["airspace"].get("training", []) + sg["airspace"].get("training", []),
+    }
+    if ctr_tma:
+        airspace_out["ctrTma"] = ctr_tma
     db = {
         "code": "MS", "name": "ANF-Malaysia & Singapore",
         "effectiveDate": min(dates.values()), "sourceDates": dates,
@@ -79,8 +88,7 @@ def merge(my, sg, my_watch, sg_watch):
         "omittedAirspace": sg.get("omittedAirspace", []),
         "provinces": {**my["provinces"], "features": my["provinces"]["features"] + sg["provinces"]["features"]},
         "airports": {**source_airports, "airports": airports(source_airports["airports"], sg_airports["airports"])},
-        "airspace": {"airspace": zones,
-                     "training": my["airspace"].get("training", []) + sg["airspace"].get("training", [])},
+        "airspace": airspace_out,
     }
     watch = {
         **sg_watch, "v": min(watch_dates.values()), "sourceDates": watch_dates,

@@ -1650,8 +1650,11 @@ test('Thailand CTR•TMA layer data validates and draws blue TMA solid below CTR
     ctx
   );
 
-  // Valid Thailand pack + backward-compatible pack without ctrTma
+  // Valid Thailand & Singapore packs + backward-compatible pack without ctrTma
   assert.equal(ctx.validatePackData('airspace', thAirspace), thAirspace);
+  const sgDb = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/packs/SG/database.review.json'), 'utf8'));
+  assert.ok(Array.isArray(sgDb.airspace.ctrTma) && sgDb.airspace.ctrTma.length >= 5);
+  assert.equal(ctx.validatePackData('airspace', sgDb.airspace), sgDb.airspace);
   assert.ok(ctx.validatePackData('airspace', { airspace: [] }));
   assert.throws(() => ctx.validatePackData('airspace', {
     airspace: [],

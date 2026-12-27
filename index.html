@@ -13028,14 +13028,14 @@ async function countryDatabase(code){
   const saved=await storedPackResponse(code,'database').catch(()=>null);
   if(saved){
     const data=await saved.json();
-    if(code==='TH'&&data?.airspace&&!Array.isArray(data.airspace.ctrTma)){
+    if(packHasOnlineDatabase(code)&&data?.airspace&&!Array.isArray(data.airspace.ctrTma)){
       try{
-        const fresh=await fetchPackData('airspace','TH');
+        const fresh=await fetchPackData('airspace',code);
         if(Array.isArray(fresh?.ctrTma)){
           data.airspace=fresh;
           if('caches' in window){
             const cache=await caches.open(COUNTRY_DATA_CACHE);
-            await cache.put(packDataUrl('TH','database'),new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}}));
+            await cache.put(packDataUrl(code,'database'),new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}}));
           }
         }
       }catch(e){}
@@ -13047,9 +13047,9 @@ async function countryDatabase(code){
     const cached=await storedPackResponse(code,kind).catch(()=>null);
     if(cached){
       const parsed=validatePackData(kind,await cached.json());
-      if(code==='TH'&&kind==='airspace'&&!Array.isArray(parsed.ctrTma)){
+      if(packHasOnlineDatabase(code)&&kind==='airspace'&&!Array.isArray(parsed.ctrTma)){
         try{
-          const fresh=await fetchPackData('airspace','TH');
+          const fresh=await fetchPackData('airspace',code);
           if(Array.isArray(fresh?.ctrTma))return fresh;
         }catch(e){}
       }
