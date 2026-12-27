@@ -33,6 +33,7 @@ function paperColor(c) {
     if (c == 0x555555) { return 0xAAAAAA; }
     if (c == 0xFFFF00) { return 0xFF00FF; }   // own ship: magenta on white
     if (c == 0x55AAFF) { return 0x0055AA; }
+    if (c == 0x00AAFF) { return 0x0055FF; }
     if (c == 0xFFAA00) { return 0xAA5500; }
     return c;
 }

@@ -1346,20 +1346,23 @@ class AnfView extends WatchUi.View {
         return t.substring(0, n) + "..";
     }
 
-    // Airspace outlines (matching web app: P = red, R = orange, D = yellow/amber)
+    // Airspace outlines (matching web app: P = red, R = orange, D = yellow/amber, C/T = blue CTR/TMA)
     function asColor(t) {
         if (t.equals("P")) { return Graphics.COLOR_RED; }
         if (t.equals("R")) { return Graphics.COLOR_ORANGE; }
+        if (t.equals("C")) { return 0x00AAFF; }
+        if (t.equals("T")) { return 0x55AAFF; }
         return 0xFFAA00;
     }
 
     // 64-color MIP pastel fills drawn beneath basemap (roads/rivers/contours stay visible on top)
-    // Priority order: D (yellow) -> R (orange) -> P (red-pink)
+    // Priority order: D (yellow) -> R (orange) -> P (red-pink); CTR/TMA stays outline-only
     function drawAirspaceFills(dc, cx, cy, s, kx, ky, rng, refLat, refLon) {
         var lim = (rng * 1.4) / 60.0 + 0.45;
         var vis = [];
         for (var i = 0; i < mAs.size(); i++) {
             var z = mAs[i];
+            if (z[0].equals("C") || z[0].equals("T")) { continue; }
             var d = z[4];
             if ((d[0] - refLat).abs() > lim || (d[1] - refLon).abs() > lim) { continue; }
             var east = (d[1] - refLon) * kx;
@@ -1413,47 +1416,53 @@ class AnfView extends WatchUi.View {
 
     function drawAirspace(dc, cx, cy, s, kx, ky, rng, refLat, refLon) {
         var lim = (rng * 1.4) / 60.0 + 0.45;   // degrees: skip shapes far outside the view
-        for (var i = 0; i < mAs.size(); i++) {
-            var z = mAs[i];
-            var d = z[4];
-            if ((d[0] - refLat).abs() > lim || (d[1] - refLon).abs() > lim) { continue; }
-            var east = (d[1] - refLon) * kx;
-            var north = (d[0] - refLat) * ky;
-            var lx = cx + east * gMapCos - north * gMapSin;
-            var ly = cy - (east * gMapSin + north * gMapCos);
-            dc.setColor(nc(asColor(z[0])), Graphics.COLOR_TRANSPARENT);
-            dc.setPenWidth(2);
-            if (z[3].equals("C")) {
-                dc.drawCircle(lx, ly, d[2] * s);
-            } else if (z[3].equals("S")) {
-                var rr = d[2] * s;
-                // drawArc: degrees, 0 = east, counter-clockwise; bearings run clockwise from north
-                dc.drawArc(lx, ly, rr, Graphics.ARC_CLOCKWISE, 90 - d[3] + mMapAngle, 90 - d[4] + mMapAngle);
-                var b1 = Math.toRadians(d[3] - mMapAngle);
-                var b2 = Math.toRadians(d[4] - mMapAngle);
-                dc.drawLine(lx, ly, lx + rr * Math.sin(b1), ly - rr * Math.cos(b1));
-                dc.drawLine(lx, ly, lx + rr * Math.sin(b2), ly - rr * Math.cos(b2));
-            } else {
-                var n = d.size() / 2;
-                var px = lx;
-                var py = ly;
-                for (var j = 1; j <= n; j++) {
-                    var q = (j % n) * 2;
-                    var nextEast = (d[q + 1] - refLon) * kx;
-                    var nextNorth = (d[q] - refLat) * ky;
-                    var qx = cx + nextEast * gMapCos - nextNorth * gMapSin;
-                    var qy = cy - (nextEast * gMapSin + nextNorth * gMapCos);
-                    dc.drawLine(px, py, qx, qy);
-                    px = qx;
-                    py = qy;
+        // Pass 0: CTR/TMA (blue) underneath; Pass 1: P/R/D on top so hazard borders stay prominent
+        for (var pass = 0; pass < 2; pass++) {
+            for (var i = 0; i < mAs.size(); i++) {
+                var z = mAs[i];
+                var isCt = z[0].equals("C") || z[0].equals("T");
+                if ((pass == 0 && !isCt) || (pass == 1 && isCt)) { continue; }
+                var d = z[4];
+                var zLim = z[3].equals("C") ? lim + d[2] / 60.0 : lim;
+                if ((d[0] - refLat).abs() > zLim || (d[1] - refLon).abs() > zLim) { continue; }
+                var east = (d[1] - refLon) * kx;
+                var north = (d[0] - refLat) * ky;
+                var lx = cx + east * gMapCos - north * gMapSin;
+                var ly = cy - (east * gMapSin + north * gMapCos);
+                dc.setColor(nc(asColor(z[0])), Graphics.COLOR_TRANSPARENT);
+                dc.setPenWidth(z[0].equals("T") ? 1 : 2);
+                if (z[3].equals("C")) {
+                    dc.drawCircle(lx, ly, d[2] * s);
+                } else if (z[3].equals("S")) {
+                    var rr = d[2] * s;
+                    // drawArc: degrees, 0 = east, counter-clockwise; bearings run clockwise from north
+                    dc.drawArc(lx, ly, rr, Graphics.ARC_CLOCKWISE, 90 - d[3] + mMapAngle, 90 - d[4] + mMapAngle);
+                    var b1 = Math.toRadians(d[3] - mMapAngle);
+                    var b2 = Math.toRadians(d[4] - mMapAngle);
+                    dc.drawLine(lx, ly, lx + rr * Math.sin(b1), ly - rr * Math.cos(b1));
+                    dc.drawLine(lx, ly, lx + rr * Math.sin(b2), ly - rr * Math.cos(b2));
+                } else {
+                    var n = d.size() / 2;
+                    var px = lx;
+                    var py = ly;
+                    for (var j = 1; j <= n; j++) {
+                        var q = (j % n) * 2;
+                        var nextEast = (d[q + 1] - refLon) * kx;
+                        var nextNorth = (d[q] - refLat) * ky;
+                        var qx = cx + nextEast * gMapCos - nextNorth * gMapSin;
+                        var qy = cy - (nextEast * gMapSin + nextNorth * gMapCos);
+                        dc.drawLine(px, py, qx, qy);
+                        px = qx;
+                        py = qy;
+                    }
                 }
+                var ctr = anfAirspaceCenter(z[3], d);
+                var cEast = (ctr[1] - refLon) * kx;
+                var cNorth = (ctr[0] - refLat) * ky;
+                var tx = cx + cEast * gMapCos - cNorth * gMapSin;
+                var ty = cy - (cEast * gMapSin + cNorth * gMapCos);
+                dc.drawText(tx, ty, Graphics.FONT_XTINY, z[1], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             }
-            var ctr = anfAirspaceCenter(z[3], d);
-            var cEast = (ctr[1] - refLon) * kx;
-            var cNorth = (ctr[0] - refLat) * ky;
-            var tx = cx + cEast * gMapCos - cNorth * gMapSin;
-            var ty = cy - (cEast * gMapSin + cNorth * gMapCos);
-            dc.drawText(tx, ty, Graphics.FONT_XTINY, z[1], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
         dc.setPenWidth(1);
     }

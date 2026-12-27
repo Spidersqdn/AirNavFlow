@@ -10,6 +10,7 @@ Compact pack schema:
 """
 import datetime
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -45,7 +46,68 @@ EXTERNAL_PACKS = [
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 pack = Path(root, "data", "packs", "TH")
 aps = json.loads((pack / "airports.json").read_text(encoding="utf-8"))["airports"]
-zones = json.loads((pack / "airspace.json").read_text(encoding="utf-8"))["airspace"]
+airspace_doc = json.loads((pack / "airspace.json").read_text(encoding="utf-8"))
+zones = airspace_doc["airspace"]
+th_ctr_tma = airspace_doc.get("ctrTma") or []
+
+
+def _perp_dist(pt, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    if dx == 0.0 and dy == 0.0:
+        return math.hypot(pt[0] - a[0], pt[1] - a[1])
+    t = max(0.0, min(1.0, ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(pt[0] - (a[0] + t * dx), pt[1] - (a[1] + t * dy))
+
+
+def _rdp(pts, eps):
+    if len(pts) <= 2:
+        return pts
+    max_d, idx = -1.0, 0
+    for i in range(1, len(pts) - 1):
+        d = _perp_dist(pts[i], pts[0], pts[-1])
+        if d > max_d:
+            max_d, idx = d, i
+    if max_d > eps:
+        return _rdp(pts[: idx + 1], eps)[:-1] + _rdp(pts[idx:], eps)
+    return [pts[0], pts[-1]]
+
+
+def simplify_ring(pts, max_pts=24):
+    ring = list(pts)
+    if len(ring) > 1 and ring[0][0] == ring[-1][0] and ring[0][1] == ring[-1][1]:
+        ring.pop()
+    if len(ring) <= max_pts:
+        return ring
+    eps = 0.002
+    while eps <= 0.2:
+        simp = _rdp(ring + [ring[0]], eps)
+        if len(simp) > 1 and simp[0] == simp[-1]:
+            simp.pop()
+        if 3 <= len(simp) <= max_pts:
+            return simp
+        eps *= 1.5
+    step = len(ring) / float(max_pts)
+    return [ring[int(i * step)] for i in range(max_pts)]
+
+
+def convert_ctr_tma(items, max_pts=24):
+    out = []
+    for zone in items or []:
+        kind = (zone.get("kind") or "").upper()
+        if kind not in ("CTR", "TMA"):
+            continue
+        ztype = "C" if kind == "CTR" else "T"
+        head = [ztype, str(zone.get("id") or ""), str(zone.get("limits") or "")]
+        if zone.get("shape") == "circle":
+            out.append(head + ["C", [round(float(zone["lat"]), 4), round(float(zone["lng"]), 4), round(float(zone["radiusNM"]), 2)]])
+        elif zone.get("points"):
+            pts = [[float(p[0]), float(p[1])] for p in zone["points"] if len(p) >= 2]
+            if len(pts) < 3:
+                continue
+            simp = simplify_ring(pts, max_pts=max_pts)
+            if len(simp) >= 3:
+                out.append(head + ["P", [round(v, 4) for p in simp for v in p[:2]]])
+    return out
 
 
 def rows(name):
@@ -85,6 +147,7 @@ for zone in zones:
         asp.append(head + ["C" if zone["shape"] == "circle" else "S", data])
     elif zone.get("points"):
         asp.append(head + ["P", [round(value, 4) for point in zone["points"] for value in point[:2]]])
+asp.extend(convert_ctr_tma(th_ctr_tma))
 
 out, seen = [], set()
 for a in aps:
@@ -130,6 +193,7 @@ for zone in sg_db['airspace']['airspace']:
         assert 3 <= len(zone['points']) <= 64, zone['id']
         sg_as.append(head + ['P', [value for point in zone['points'] for value in point]])
 assert len(sg_ap) == 2 and len(sg_as) == 20 and not sg_db['omittedAirspace']
+sg_as.extend(convert_ctr_tma(sg_db['airspace'].get('ctrTma')))
 assert sg_db['approximateAirspace'] == ['WSR6']
 sg_payload = {'v': sg_db['effectiveDate'], 'ap': sg_ap, 'as': sg_as, 'notForNavigation': True, 'airspaceComplete': False, 'enr51RecordsComplete': True, 'approximateAirspace': sg_db['approximateAirspace'], 'omittedAirspace': []}
 (garmin_dir / 'SG.json').write_text(json.dumps(sg_payload, separators=(',', ':')), encoding='utf-8')
@@ -139,16 +203,17 @@ packs.append({'code': 'SG', 'name': 'Singapore', 'url': f'{ANF_BASE}/SG.json', '
 mm = json.loads((Path(root) / "data/packs/MM/garmin.review.json").read_text(encoding="utf-8"))
 assert mm["releaseReady"] is False and mm["notForNavigation"] is True
 assert mm["airspaceComplete"] is False and len(mm["withheldAirspace"]) == 12
-assert len(mm["ap"]) == 34 and len(mm["as"]) == 98
+mm_prd = [z for z in mm["as"] if z[0] in ("P", "R", "D")]
+assert len(mm["ap"]) == 34 and len(mm_prd) == 98
 assert len({a[0] for a in mm["ap"]}) == 34
-assert not set(mm["withheldAirspace"]) & {z[1].split("-S")[0] for z in mm["as"]}
+assert not set(mm["withheldAirspace"]) & {z[1].split("-S")[0] for z in mm_prd}
 for a in mm["ap"]:
     assert len(a) == 6 and len(a[0]) == 4 and -90 <= a[2] <= 90 and -180 <= a[3] <= 180
     assert all(len(row) == 2 and all(isinstance(x, str) for x in row) for row in a[5])
     a[5].insert(0, ["STATUS", "REVIEW - NOT FOR NAVIGATION"])
     a[5].insert(1, ["LAST REVIEW", mm["lastReviewedAt"]])
 for z in mm["as"]:
-    assert len(z) == 5 and z[0] in ("P", "R", "D")
+    assert len(z) == 5 and z[0] in ("P", "R", "D", "C", "T")
     d = z[4]
     if z[3] == "P":
         assert 6 <= len(d) <= 128 and len(d) % 2 == 0
