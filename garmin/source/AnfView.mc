@@ -86,6 +86,7 @@ class AnfView extends WatchUi.View {
     var mBattStep = null;      // battery / 10
     var mGpsOkAt = null;       // show green GPS banner for 3 s when GPS locks
     var mHadGps = false;
+    private var mSavedLastPos = false;
     private var mBase = null;  // AnfBase vector base map
 
     function initialize() {
@@ -94,6 +95,7 @@ class AnfView extends WatchUi.View {
         mTrk = new AnfTrack();
         loadPackState();
         anfInitPacks(self);
+        loadLastPos();
         mBattShowAt = System.getTimer();
         var b = System.getSystemStats().battery;
         if (b != null) { mBattStep = b.toNumber() / 10; }
@@ -559,14 +561,67 @@ class AnfView extends WatchUi.View {
     }
 
     // ---------- position ----------
+    private function validLatLon(lat, lon) as Boolean {
+        return lat >= -90.0 && lat <= 90.0 && lon >= -180.0 && lon <= 180.0 &&
+               !(lat == 180.0 && lon == 180.0) && !(lat == 0.0 && lon == 0.0);
+    }
+
+    private function loadLastPos() as Void {
+        try {
+            var info = Position.getInfo();
+            if (info != null && info.position != null && info.accuracy != null &&
+                info.accuracy >= Position.QUALITY_LAST_KNOWN) {
+                if (info.accuracy >= Position.QUALITY_POOR) {
+                    setPos(info);
+                    return;
+                }
+                var d = info.position.toDegrees();
+                if (validLatLon(d[0], d[1])) {
+                    mLat = d[0];
+                    mLon = d[1];
+                    mTrk.mLat = mLat;
+                    mTrk.mLon = mLon;
+                    mTrk.updateNext(mLat, mLon);
+                    return;
+                }
+            }
+        } catch (ex) {
+        }
+        try {
+            var slat = Application.Storage.getValue("lastLat");
+            var slon = Application.Storage.getValue("lastLon");
+            if ((slat instanceof Double || slat instanceof Float) &&
+                (slon instanceof Double || slon instanceof Float)) {
+                var lat = slat.toDouble();
+                var lon = slon.toDouble();
+                if (validLatLon(lat, lon)) {
+                    mLat = lat;
+                    mLon = lon;
+                    mTrk.mLat = mLat;
+                    mTrk.mLon = mLon;
+                    mTrk.updateNext(mLat, mLon);
+                }
+            }
+        } catch (ex) {
+        }
+    }
+
+    function saveLastPos() as Void {
+        if (!mHadGps || mLat == null || mLon == null) { return; }
+        try {
+            Application.Storage.setValue("lastLat", mLat.toDouble());
+            Application.Storage.setValue("lastLon", mLon.toDouble());
+        } catch (ex) {
+        }
+    }
+
     function setPos(info as Position.Info) as Void {
         var goodFix = false;
         if (info.position != null && info.accuracy != null && info.accuracy >= Position.QUALITY_POOR) {
             var d = info.position.toDegrees();
             var lat = d[0];
             var lon = d[1];
-            if (lat >= -90.0 && lat <= 90.0 && lon >= -180.0 && lon <= 180.0 &&
-                !(lat == 180.0 && lon == 180.0)) {
+            if (validLatLon(lat, lon)) {
                 goodFix = true;
                 var now = System.getTimer();
                 var wasLost = !mHadGps || !anfRecentMs(now, mFixMs, 10001);
@@ -575,6 +630,17 @@ class AnfView extends WatchUi.View {
                 if (wasLost) { mGpsOkAt = now; }
                 mLat = lat;
                 mLon = lon;
+                if (!mSavedLastPos) {
+                    mSavedLastPos = true;
+                    saveLastPos();
+                }
+            }
+        } else if (!mHadGps && info.position != null && info.accuracy != null &&
+                   info.accuracy == Position.QUALITY_LAST_KNOWN) {
+            var d = info.position.toDegrees();
+            if (validLatLon(d[0], d[1])) {
+                mLat = d[0];
+                mLon = d[1];
             }
         }
         if (goodFix && info.speed != null) {
@@ -595,7 +661,7 @@ class AnfView extends WatchUi.View {
             if (mTopoTrack < 0) { mTopoTrack += 360; }
             mLastTrack = mTopoTrack;
         }
-        mTrk.onPos(info, mLat, mLon, mGsKt);
+        mTrk.onPos(info, mLat, mLon, mGsKt, goodFix);
         // MAP/TRACK/HSI already refresh on the 1 Hz onTick timer; avoid doubling redraws to 2 Hz.
         if (mMode != 0 && mMode != 3 && mMode != 4) {
             WatchUi.requestUpdate();

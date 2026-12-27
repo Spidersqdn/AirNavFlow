@@ -276,6 +276,71 @@ class AnfApp extends Application.AppBase {
         var pv = Application.Storage.getValue("paper"); gPaperOn = (pv == null) ? true : (pv == true);
         var cv = Application.Storage.getValue("cover"); gCover = (cv == null) ? true : (cv == true);
         loadQnh();
+        startGps();
+    }
+
+    private function bestGpsConfig() {
+        if (!(Position has :hasConfigurationSupport)) { return null; }
+        if ((Position has :CONFIGURATION_GPS_GLONASS_GALILEO_BEIDOU_L1_L5) &&
+            Position.hasConfigurationSupport(Position.CONFIGURATION_GPS_GLONASS_GALILEO_BEIDOU_L1_L5)) {
+            return Position.CONFIGURATION_GPS_GLONASS_GALILEO_BEIDOU_L1_L5;
+        }
+        if ((Position has :CONFIGURATION_SAT_IQ_MAX_ACCURACY) &&
+            Position.hasConfigurationSupport(Position.CONFIGURATION_SAT_IQ_MAX_ACCURACY)) {
+            return Position.CONFIGURATION_SAT_IQ_MAX_ACCURACY;
+        }
+        if ((Position has :CONFIGURATION_SAT_IQ) &&
+            Position.hasConfigurationSupport(Position.CONFIGURATION_SAT_IQ)) {
+            return Position.CONFIGURATION_SAT_IQ;
+        }
+        if ((Position has :CONFIGURATION_GPS_GLONASS_GALILEO_BEIDOU_L1) &&
+            Position.hasConfigurationSupport(Position.CONFIGURATION_GPS_GLONASS_GALILEO_BEIDOU_L1)) {
+            return Position.CONFIGURATION_GPS_GLONASS_GALILEO_BEIDOU_L1;
+        }
+        if ((Position has :CONFIGURATION_GPS_GLONASS) &&
+            Position.hasConfigurationSupport(Position.CONFIGURATION_GPS_GLONASS)) {
+            return Position.CONFIGURATION_GPS_GLONASS;
+        }
+        if ((Position has :CONFIGURATION_GPS_GALILEO) &&
+            Position.hasConfigurationSupport(Position.CONFIGURATION_GPS_GALILEO)) {
+            return Position.CONFIGURATION_GPS_GALILEO;
+        }
+        return null;
+    }
+
+    private function startGps() as Void {
+        var cfg = bestGpsConfig();
+        var opts = { :acquisitionType => Position.LOCATION_CONTINUOUS } as Dictionary;
+        var useOpts = false;
+        if (Position has :POSITIONING_MODE_AVIATION) {
+            opts[:mode] = Position.POSITIONING_MODE_AVIATION;
+            useOpts = true;
+        }
+        if (cfg != null) {
+            opts[:configuration] = cfg;
+            useOpts = true;
+        } else if (!(Position has :hasConfigurationSupport) && (Position has :CONSTELLATION_GLONASS)) {
+            opts[:constellations] = [Position.CONSTELLATION_GPS, Position.CONSTELLATION_GLONASS];
+            useOpts = true;
+        }
+        if (useOpts) {
+            try {
+                Position.enableLocationEvents(opts, method(:onPos));
+                return;
+            } catch (ex) {
+                // Fall through if device rejects :mode or :constellations combination.
+            }
+            if (cfg != null) {
+                try {
+                    Position.enableLocationEvents({
+                        :acquisitionType => Position.LOCATION_CONTINUOUS,
+                        :configuration => cfg
+                    }, method(:onPos));
+                    return;
+                } catch (ex) {
+                }
+            }
+        }
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPos));
     }
 
@@ -286,7 +351,10 @@ class AnfApp extends Application.AppBase {
 
     // save the REC session so the FIT file is not lost when the app closes
     function finish() {
-        if (mView != null) { mView.mTrk.finish(); }
+        if (mView != null) {
+            mView.saveLastPos();
+            mView.mTrk.finish();
+        }
     }
 
     function onPos(info as Position.Info) as Void {

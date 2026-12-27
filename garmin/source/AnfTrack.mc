@@ -195,18 +195,18 @@ class AnfTrack {
         updateNext(mLat, mLon);
     }
 
-    function onPos(info as Position.Info, lat, lon, gsKt) {
+    function onPos(info as Position.Info, lat, lon, gsKt, isLive) {
         mGs = gsKt;
         if (lat != null) { mLat = lat; mLon = lon; }
         if (info.altitude != null) {
             mAltFt = info.altitude * 3.28084;
         }
         updateNext(lat, lon);
-        if (lat != null) {
+        if (isLive && lat != null) {
             var now = System.getTimer();
             if (hasFlight() && (mSaveMs == null || now - mSaveMs > RESUME_EVERY_MS)) { saveResume(); }
         }
-        if (!mOn || lat == null) { return; }
+        if (!mOn || !isLive || lat == null) { return; }
         if (mPrev == null) {
             mPrev = [lat, lon];
             mPath.add([lat, lon]);
