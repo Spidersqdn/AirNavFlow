@@ -80,6 +80,7 @@ class AnfView extends WatchUi.View {
     var mTopoPanMode = false;  // explicit PAN mode entered from Hold UP menu
     var mTopoPanTool = 0;      // in PAN mode, START cycles UP/DN: 0 ZOOM, 1 UP/DN, 2 L/R
     var mTopoDragging = false; // true while finger is dragging: skip heavy basemap until lift
+    private var mLastPanDrawMs = null;
     var mFixMs = null;         // System.getTimer() of the last usable GPS fix
     var mResumeAsked = false;
     var mBattShowAt = null;    // show top battery banner for 5 s on start + every 10% drop
@@ -139,6 +140,10 @@ class AnfView extends WatchUi.View {
         if (!BM_ON) { tickIqMap(); }
         mBlink = !mBlink;
         var now = System.getTimer();
+        // Recover if firmware dropped DRAG_TYPE_STOP when finger slid off the screen edge.
+        if (mTopoDragging && !anfRecentMs(now, anfDragMs, 1200)) {
+            mTopoDragging = false;
+        }
         var b = System.getSystemStats().battery;
         if (b != null) {
             var step = b.toNumber() / 10;
@@ -898,13 +903,20 @@ class AnfView extends WatchUi.View {
         var vLat = mLat + mPanLat;
         if (vLat > 85.0) { mPanLat = 85.0 - mLat; }
         else if (vLat < -85.0) { mPanLat = -85.0 - mLat; }
-        WatchUi.requestUpdate();
+        var now = System.getTimer();
+        if (!mTopoDragging || !anfRecentMs(now, mLastPanDrawMs, 120)) {
+            mLastPanDrawMs = now;
+            WatchUi.requestUpdate();
+        }
     }
 
     function setTopoDragging(on as Boolean) as Void {
         if (mTopoDragging == on) { return; }
         mTopoDragging = on;
-        if (!on) { WatchUi.requestUpdate(); }
+        if (!on) {
+            mLastPanDrawMs = null;
+            WatchUi.requestUpdate();
+        }
     }
 
     function exitTopoPan() as Boolean {
@@ -1171,6 +1183,7 @@ class AnfView extends WatchUi.View {
         mProj = [cx, cy, kx, ky];
         var skipBase = mTopoDragging || (mUsbSync != null && mUsbSync.isBusy());
         if (BM_ON && !skipBase && mBase == null) { mBase = new AnfBase(); }
+        if (BM_ON && !skipBase && mBase != null) { mBase.beginFrame(); }
         var screenCy = h / 2;
         var centerLat = viewLat + (cy - screenCy) * gMapCos / ky;
         var centerLon = viewLon + (cy - screenCy) * gMapSin / kx;
@@ -1195,7 +1208,9 @@ class AnfView extends WatchUi.View {
         if (BM_ON && !skipBase && mBase != null) {
             mBase.draw(dc, cx, screenCy, kx, ky, centerLat, centerLon, rng);
         }
-        drawAirspace(dc, cx, cy, s, kx, ky, rng, viewLat, viewLon);
+        if (!mTopoDragging) {
+            drawAirspace(dc, cx, cy, s, kx, ky, rng, viewLat, viewLon);
+        }
         mTrk.drawWpts(dc, cx, cy, kx, ky, viewLat, viewLon, shipX, shipY);
         mTrk.drawPath(dc, cx, cy, kx, ky, viewLat, viewLon);
 

@@ -470,7 +470,7 @@ class AnfDelegate extends WatchUi.BehaviorDelegate {
                 } else if (mDragX != null && mDragY != null) {
                     var dx = c[0] - mDragX;
                     var dy = c[1] - mDragY;
-                    if (dx.abs() >= 3 || dy.abs() >= 3) {
+                    if (dx.abs() >= 6 || dy.abs() >= 6) {
                         mDragX = c[0];
                         mDragY = c[1];
                         mV.panTopo(dx, dy);

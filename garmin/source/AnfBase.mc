@@ -19,7 +19,7 @@ class AnfBase {
     private var mLoads = 0;     // cap new WatchUi.loadResource calls per frame
     private var mOps = 0;       // instruction-budget guard against VM watchdog
 
-    private const MAX_LOADS = 2;
+    private const MAX_LOADS = 1;
     private const MAX_CE_OPS = 1200;
     private const MAX_BM_OPS = 2200;
     private const MAX_LC_OPS = 1350;   // <= 450 fills per frame (worst case found: 430 at 20 NM)
@@ -28,6 +28,10 @@ class AnfBase {
         mIds = bmIds();
         mEIds = ceIds();
         mLIds = lcIds();
+    }
+
+    function beginFrame() as Void {
+        mLoads = 0;
     }
 
     private function lcell(key as Number, lv as Number) {
@@ -55,7 +59,6 @@ class AnfBase {
     // Call BEFORE draw() so contours, rivers, airspace and airports stay on top. Not in night mode, not at 80 NM.
     function drawCover(dc as Graphics.Dc, cx as Number, cy as Number, kx as Numeric, ky as Numeric,
                        lat as Numeric, lon as Numeric, rng as Number) as Void {
-        mLoads = MAX_LOADS - 1;     // at most 1 new cover cell per frame (draw() resets the counter)
         if (!gCover || gNight || rng > 40) {   // 80 NM view is wider than the 2x2 cells kept in memory
             mLCells = {};
             mLLevel = -1;
@@ -283,7 +286,6 @@ class AnfBase {
     // kx, ky = pixels per degree of longitude / latitude; rng = map range NM
     function draw(dc as Graphics.Dc, cx as Number, cy as Number, kx as Numeric, ky as Numeric,
                   lat as Numeric, lon as Numeric, rng as Number) as Void {
-        mLoads = 0;
         var fr = (lat - BM_LAT0) / BM_CELL;
         var fc = (lon - BM_LON0) / BM_CELL;
         var cr = Math.floor(fr).toNumber();
