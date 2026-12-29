@@ -127,7 +127,7 @@ function buildSandbox() {
 
   const fns = [
     'esc', 'dms', 'dm',
-    'parseCoordInput', 'formatDDM', 'formatDigitsInput', 'formatDDMInput',
+    'parseCoordInput', 'parseCoordPair', 'formatDDM', 'formatDigitsInput', 'formatDDMInput',
     'parseMetar', 'rwyWindComponents', 'densityAltitudeFt', 'windTriangle',
     'formatRawMetar', 'formatRawTaf', 'isValidMetar', 'isValidTaf', 'parseNoaaJson', 'pickBestWx',
     'normalizeBearing', 'smoothBearing', 'rotateMapDelta',
@@ -247,6 +247,35 @@ test('parseCoordInput handles digits-only, DDM, DMS, decimal, and rejects invali
   assert.ok(Number.isNaN(app.parseCoordInput('181 00.0 E', false)));
   assert.ok(Number.isNaN(app.parseCoordInput('13 54.0 E', true))); // wrong hemisphere for lat
   assert.ok(Number.isNaN(app.parseCoordInput('not-a-coord', true)));
+});
+
+test('parseCoordPair handles Google Maps (lat, lng), plain decimal pairs, and N/E pairs', () => {
+  const gm = app.parseCoordPair('(17.8990635, 102.1586898)');
+  assert.ok(gm);
+  assert.equal(gm.latStr, '17.8990635');
+  assert.equal(gm.lngStr, '102.1586898');
+  assert.ok(Math.abs(gm.lat - 17.8990635) < 1e-9);
+  assert.ok(Math.abs(gm.lng - 102.1586898) < 1e-9);
+
+  const gmPlain = app.parseCoordPair('17.8990635, 102.1586898');
+  assert.ok(gmPlain);
+  assert.ok(Math.abs(gmPlain.lat - 17.8990635) < 1e-9);
+  assert.ok(Math.abs(gmPlain.lng - 102.1586898) < 1e-9);
+
+  const gmNeg = app.parseCoordPair('(-33.8688, -151.2093)');
+  assert.ok(gmNeg);
+  assert.ok(Math.abs(gmNeg.lat + 33.8688) < 1e-9);
+  assert.ok(Math.abs(gmNeg.lng + 151.2093) < 1e-9);
+
+  const ne = app.parseCoordPair('N13 54.750 E099 45.000');
+  assert.ok(ne);
+  assert.ok(Math.abs(ne.lat - (13 + 54.75 / 60)) < 1e-6);
+  assert.ok(Math.abs(ne.lng - (99 + 45 / 60)) < 1e-6);
+
+  assert.equal(app.parseCoordPair('(95.0, 102.15)'), null);
+  assert.equal(app.parseCoordPair('(17.89, 185.0)'), null);
+  assert.equal(app.parseCoordPair('17.8990635'), null);
+  assert.equal(app.parseCoordPair('วัดป่านาคำน้อย'), null);
 });
 
 test('formatDDM / formatDigitsInput / ddmShort formatting', () => {
