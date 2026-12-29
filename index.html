@@ -1580,7 +1580,7 @@ html.night-mode .app-dlg-box button.app-dlg-pri{background:#8f1d14!important;bor
       <button type="button" class="wp-add backtrack-add" title="Reverse the route: destination becomes departure (no new waypoints)">BACK TRACK</button>
       <button type="button" class="wp-add offroute-add" id="wpAddLatLonOffRoute">Add Off-ROUTE W.Pt</button>
     </div>
-    <div class="wp-help">Use Degrees Decimal Minutes (DDM), e.g. 13°54.750'N / 100°36.400'E.</div>
+    <div class="wp-help">รองรับ DDMMmm, DDM (13°54.750'N) หรือวางพิกัดจาก Google Maps เช่น (17.8990635, 102.1586898)</div>
   </div>
 
   <div class="wp-mode" id="wpModeRadial">
@@ -1872,7 +1872,7 @@ function dms(d,m,s){ return d + m/60 + (s||0)/3600; }
 function dm(d,m){ return d + m/60; }
 
 function parseCoordInput(value,isLat){
-  var s=String(value||'').trim().toUpperCase();
+  var s=String(value||'').trim().toUpperCase().replace(/^\(\s*|\s*\)$/g,'');
   if(!s) return NaN;
   // Digits only: LAT 6 = DDMMmm (N), LONG 7 = DDDMMmm (E)
   if(isLat && /^\d{6}$/.test(s)) s=s.slice(0,2)+' '+s.slice(2,4)+'.'+s.slice(4)+'N';
@@ -1983,16 +1983,34 @@ function formatDDMInput(value,isLat){
   return m[3]+m[1]+' '+m[2];
 }
 
-// Coordinate inputs accept only digits, '.', space, and N S (lat) / E W (lng).
-// Pasting a combined "N13 54.750 E099 45.000" into either box fills both.
+// Coordinate inputs accept only digits, '.', '-', space, and N S (lat) / E W (lng).
+// Pasting a combined "N13 54.750 E099 45.000" or Google Maps "(17.8990635, 102.1586898)" into either box fills both.
 var COORD_INPUT_PAIRS={wpLat:'wpLng',offEditLatVal:'offEditLngVal',editWpLat:'editWpLng'};
 function coordPairOf(id){
   if(COORD_INPUT_PAIRS[id])return {lat:id,lng:COORD_INPUT_PAIRS[id]};
   for(var k in COORD_INPUT_PAIRS)if(COORD_INPUT_PAIRS[k]===id)return {lat:k,lng:id};
   return null;
 }
+function parseCoordPair(value){
+  var raw=String(value||'').trim().toUpperCase();
+  if(!raw)return null;
+  var gm=raw.match(/^\(?\s*([+-]?\d{1,2}(?:\.\d+)?)\s*,\s*([+-]?\d{1,3}(?:\.\d+)?)\s*\)?$/);
+  if(gm){
+    var gLat=Number(gm[1]), gLng=Number(gm[2]);
+    if(isFinite(gLat)&&isFinite(gLng)&&Math.abs(gLat)<=90&&Math.abs(gLng)<=180){
+      return {latStr:gm[1],lngStr:gm[2],lat:gLat,lng:gLng};
+    }
+    return null;
+  }
+  var both=raw.replace(/[^0-9. NSEW,\/]/g,'').trim().match(/^([NS]\s*[\d. ]*\d|[\d. ]*\d\s*[NS])\s*[,\/]?\s*([EW]\s*[\d. ]*\d|[\d. ]*\d\s*[EW])$/);
+  if(both){
+    var lat=parseCoordInput(both[1],true), lng=parseCoordInput(both[2],false);
+    if(isFinite(lat)&&isFinite(lng))return {latStr:both[1],lngStr:both[2],lat:lat,lng:lng};
+  }
+  return null;
+}
 function filterCoordText(v,isLat){
-  return String(v||'').toUpperCase().replace(isLat?/[^0-9. NS]/g:/[^0-9. EW]/g,'');
+  return String(v||'').toUpperCase().replace(isLat?/[^0-9. NS-]/g:/[^0-9. EW-]/g,'');
 }
 document.addEventListener('input',function(e){
   var el=e.target;
@@ -2001,11 +2019,11 @@ document.addEventListener('input',function(e){
   if(!pair)return;
   var isLat=(el.id===pair.lat);
   var raw=String(el.value||'').toUpperCase();
-  var both=raw.replace(/[^0-9. NSEW]/g,'').trim().match(/^([NS]\s*[\d. ]*\d|[\d. ]*\d\s*[NS])\s*[,\/]?\s*([EW]\s*[\d. ]*\d|[\d. ]*\d\s*[EW])$/);
-  if(both){
+  var parsedPair=parseCoordPair(raw);
+  if(parsedPair){
     var latEl=document.getElementById(pair.lat), lngEl=document.getElementById(pair.lng);
     if(latEl&&lngEl){
-      latEl.value=both[1]; lngEl.value=both[2];
+      latEl.value=parsedPair.latStr; lngEl.value=parsedPair.lngStr;
       var other=isLat?lngEl:latEl;
       other.dispatchEvent(new Event('change',{bubbles:true}));
       return;
@@ -11154,7 +11172,7 @@ function chartParseOne(s,isLat){
   return (isFinite(v)&&Math.abs(v)<=(isLat?90:180))?v:NaN;
 }
 function chartParseLL(txt){
-  var t=String(txt||'').trim().toUpperCase().replace(/[,\/;]+/g,' ').replace(/\s+/g,' ');
+  var t=String(txt||'').trim().toUpperCase().replace(/^\(\s*|\s*\)$/g,'').replace(/[,\/;]+/g,' ').replace(/\s+/g,' ');
   var m=t.match(/^N?\s*(.+?)\s+E\s*(.+)$/)||null;
   var a,b,parts=t.split(' ');
   if(m&&/^N/.test(t)){a=m[1];b=m[2];}
@@ -12089,6 +12107,12 @@ document.getElementById('searchForm').addEventListener('submit',function(e){
     return;
   }
 
+  var cp=parseCoordPair(q);
+  if(cp){
+    showFound(cp.lat,cp.lng,'COORDINATE',formatDDM(cp.lat,true)+' '+formatDDM(cp.lng,false),'');
+    return;
+  }
+
   /* online: OSM search as before (offline index only as backup); no signal: offline index from Download Map */
   if(navigator.onLine)searchOnline(q,true);
   else searchOffline(q);
@@ -12168,12 +12192,14 @@ document.getElementById('wpAddAirportOffRoute').onclick=function(){
 };
 
 document.getElementById('wpAddLatLon').onclick=function(){
-  var lat=parseCoordInput(document.getElementById('wpLat').value,true);
-  var lng=parseCoordInput(document.getElementById('wpLng').value,false);
+  var latVal=document.getElementById('wpLat').value, lngVal=document.getElementById('wpLng').value;
+  var pair=parseCoordPair(latVal)||parseCoordPair(lngVal);
+  var lat=pair?pair.lat:parseCoordInput(latVal,true);
+  var lng=pair?pair.lng:parseCoordInput(lngVal,false);
   var name=document.getElementById('wpName').value.trim();
 
   if(!isFinite(lat) || !isFinite(lng)){
-    alert("Invalid LAT / LONG format. e.g. 135475 / 0994500 (or N13 54.750 / E099 45.000)");
+    alert("Invalid LAT / LONG format. e.g. 135475 / 0994500, N13 54.750 / E099 45.000, or (17.8990635, 102.1586898)");
     return;
   }
 
@@ -12182,12 +12208,14 @@ document.getElementById('wpAddLatLon').onclick=function(){
 };
 
 document.getElementById('wpAddLatLonOffRoute').onclick=function(){
-  var lat=parseCoordInput(document.getElementById('wpLat').value,true);
-  var lng=parseCoordInput(document.getElementById('wpLng').value,false);
+  var latVal=document.getElementById('wpLat').value, lngVal=document.getElementById('wpLng').value;
+  var pair=parseCoordPair(latVal)||parseCoordPair(lngVal);
+  var lat=pair?pair.lat:parseCoordInput(latVal,true);
+  var lng=pair?pair.lng:parseCoordInput(lngVal,false);
   var name=document.getElementById('wpName').value.trim();
 
   if(!isFinite(lat)||!isFinite(lng)){
-    alert("Invalid LAT / LONG format. e.g. 135475 / 0994500 (or N13 54.750 / E099 45.000)");
+    alert("Invalid LAT / LONG format. e.g. 135475 / 0994500, N13 54.750 / E099 45.000, or (17.8990635, 102.1586898)");
     return;
   }
 
